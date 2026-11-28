@@ -174,6 +174,10 @@ public class RecordatorioKmJdbcDao {
                 toInstant(rs.getObject("proximo_envio_utc"))), Timestamp.from(ahora));
     }
 
+    /**
+     * Un solo aviso PENDIENTE KILOMETRAJE por vehículo: si ya existe, lo refresca
+     * (título/fecha); no apila uno por cada día/ciclo.
+     */
     public boolean insertarNotificacionKm(
             long idUsuario,
             long idVehiculo,
@@ -181,6 +185,44 @@ public class RecordatorioKmJdbcDao {
             String cuerpo,
             String claveIdempotencia
     ) {
+        Long idExistente = jdbc.query("""
+                SELECT id_notificacion
+                FROM mycar.notificacion
+                WHERE id_usuario = ?
+                  AND id_vehiculo = ?
+                  AND categoria = 'KILOMETRAJE'
+                  AND estado_gestion = 'PENDIENTE'
+                ORDER BY fecha_emision_utc DESC, id_notificacion DESC
+                LIMIT 1
+                """, rs -> rs.next() ? rs.getLong(1) : null, idUsuario, idVehiculo);
+        if (idExistente != null) {
+            // Cierra duplicados viejos del mismo vehículo (ciclos anteriores apilados).
+            jdbc.update("""
+                    UPDATE mycar.notificacion
+                    SET estado_gestion = 'CERRADA',
+                        leida = TRUE,
+                        fecha_actualizacion_utc = clock_timestamp()
+                    WHERE id_usuario = ?
+                      AND id_vehiculo = ?
+                      AND categoria = 'KILOMETRAJE'
+                      AND estado_gestion = 'PENDIENTE'
+                      AND id_notificacion <> ?
+                    """, idUsuario, idVehiculo, idExistente);
+            int u = jdbc.update("""
+                    UPDATE mycar.notificacion
+                    SET titulo = ?,
+                        cuerpo = ?,
+                        clave_idempotencia = ?,
+                        leida = FALSE,
+                        destino = 'ACTUALIZAR_KILOMETRAJE',
+                        fecha_emision_utc = clock_timestamp(),
+                        fecha_actualizacion_utc = clock_timestamp()
+                    WHERE id_notificacion = ?
+                      AND id_usuario = ?
+                    """, titulo, cuerpo, claveIdempotencia, idExistente, idUsuario);
+            return u == 1;
+        }
+        // Evitar choque si la clave de ciclo ya existió en historial.
         int n = jdbc.update("""
                 INSERT INTO mycar.notificacion(
                     id_usuario, categoria, id_alerta, id_vehiculo,
@@ -189,9 +231,15 @@ public class RecordatorioKmJdbcDao {
                 SELECT ?, 'KILOMETRAJE', NULL, ?, 'PENDIENTE', FALSE, ?, ?, 'ACTUALIZAR_KILOMETRAJE',
                        ?, clock_timestamp(), clock_timestamp()
                 WHERE NOT EXISTS (
+                    SELECT 1 FROM mycar.notificacion n
+                    WHERE n.id_usuario = ? AND n.id_vehiculo = ?
+                      AND n.categoria = 'KILOMETRAJE' AND n.estado_gestion = 'PENDIENTE'
+                )
+                AND NOT EXISTS (
                     SELECT 1 FROM mycar.notificacion n WHERE n.clave_idempotencia = ?
                 )
-                """, idUsuario, idVehiculo, titulo, cuerpo, claveIdempotencia, claveIdempotencia);
+                """, idUsuario, idVehiculo, titulo, cuerpo, claveIdempotencia,
+                idUsuario, idVehiculo, claveIdempotencia);
         return n == 1;
     }
 
