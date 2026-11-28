@@ -195,6 +195,27 @@ public class NotificacionJdbcDao {
                 WHERE id_usuario = ?
                   AND leida = FALSE
                   AND estado_gestion IN ('ATENDIDA', 'CERRADA')
+                """, usuario)
+                // Un solo KILOMETRAJE PENDIENTE por vehículo: cierra duplicados viejos.
+                + jdbc.update("""
+                UPDATE mycar.notificacion n
+                SET estado_gestion = 'CERRADA',
+                    leida = TRUE,
+                    fecha_actualizacion_utc = clock_timestamp()
+                WHERE n.id_usuario = ?
+                  AND n.categoria = 'KILOMETRAJE'
+                  AND n.estado_gestion = 'PENDIENTE'
+                  AND n.id_vehiculo IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1 FROM mycar.notificacion m
+                    WHERE m.id_usuario = n.id_usuario
+                      AND m.id_vehiculo = n.id_vehiculo
+                      AND m.categoria = 'KILOMETRAJE'
+                      AND m.estado_gestion = 'PENDIENTE'
+                      AND (m.fecha_emision_utc > n.fecha_emision_utc
+                           OR (m.fecha_emision_utc = n.fecha_emision_utc
+                               AND m.id_notificacion > n.id_notificacion))
+                  )
                 """, usuario);
     }
 
