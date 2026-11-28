@@ -10,13 +10,15 @@ BACKEND_URL = "https://mycar-backend-1dxi.onrender.com"
 # Producción autorizada: COMPLETO (Dashboard ya activo). No bajar a SIMULAR.
 # No desplegar con crons=[]: borraría los triggers del Dashboard.
 EVAL_MODO = "COMPLETO"
-MAX_ATTEMPTS = "4"
-RETRY_BASE_MS = "8000"
-FETCH_TIMEOUT_MS = "25000"
+# Render Free en cold start a las 05:00 puede superar 90s; más intentos + timeout.
+MAX_ATTEMPTS = "8"
+RETRY_BASE_MS = "12000"
+FETCH_TIMEOUT_MS = "60000"
 
-# Conservar exactamente: 00:10 eval (RF23+RF43) + 05:00 push (America/Lima = UTC-5).
+# 00:10 eval + 05:00 push (America/Lima = UTC-5) + keep-alive cada 8 min
+# (Render Free duerme ~15 min sin tráfico; keepalive también calienta Neon y drena FCM).
 [triggers]
-crons = ["10 5 * * *", "0 10 * * *"]
+crons = ["10 5 * * *", "0 10 * * *", "*/8 * * * *"]
 
 # Secretos (NO en este archivo):
 #   npx wrangler secret put CRON_SECRET

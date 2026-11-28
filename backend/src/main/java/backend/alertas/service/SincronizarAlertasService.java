@@ -210,7 +210,8 @@ public class SincronizarAlertasService {
      * Debounce solo en listados. Detalle siempre fuerza sync (forzar=true).
      * Tras actualizar KM el hook ya sincroniza; el debounce evita N syncs al abrir «Todos».
      */
-    private static final long SYNC_DEBOUNCE_MS = 12_000L;
+    /** Bajo tráfico concurrente (varios usuarios abriendo listados): menos sync SQL repetido. */
+    private static final long SYNC_DEBOUNCE_MS = 25_000L;
     private final java.util.concurrent.ConcurrentHashMap<Long, Long> ultimoSyncVehiculoMs =
             new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.concurrent.ConcurrentHashMap<Long, Long> ultimoSyncLicenciaMs =
