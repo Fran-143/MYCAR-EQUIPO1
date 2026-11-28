@@ -13,9 +13,26 @@ import com.mycar.app.features.autenticacion.data.SessionRequired
 import java.util.concurrent.TimeUnit
 
 object ClientesSesion {
+    private fun httpPublico(): OkHttpClient {
+        val dispatcher = Dispatcher().apply {
+            maxRequests = 32
+            maxRequestsPerHost = 8
+        }
+        return OkHttpClient.Builder()
+            .dispatcher(dispatcher)
+            .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
+            .retryOnConnectionFailure(true)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(45, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(90, TimeUnit.SECONDS)
+            .build()
+    }
+
     fun publico(baseUrl: String): Retrofit = Retrofit.Builder().baseUrl(baseUrl)
-        .client(OkHttpClient.Builder().retryOnConnectionFailure(false).followRedirects(false)
-            .followSslRedirects(false).callTimeout(60, TimeUnit.SECONDS).build())
+        .client(httpPublico())
         .addConverterFactory(GsonConverterFactory.create()).build()
 }
 
@@ -26,8 +43,16 @@ class ClienteVehiculosAutenticado(baseUrl: String, autorizacion: () -> String, a
     private val activo = AtomicBoolean(true)
     private val origen = baseUrl.toHttpUrl()
     // Render Free puede superar 30s en arranque en frío; 90s evita abortar POST TIVE/SOAT a medias.
-    private val cliente = OkHttpClient.Builder().retryOnConnectionFailure(false).followRedirects(false)
-        .followSslRedirects(false).callTimeout(90, TimeUnit.SECONDS)
+    private val cliente = OkHttpClient.Builder()
+        .dispatcher(Dispatcher().apply { maxRequests = 32; maxRequestsPerHost = 8 })
+        .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
+        .retryOnConnectionFailure(true)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .connectTimeout(45, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .writeTimeout(90, TimeUnit.SECONDS)
+        .callTimeout(90, TimeUnit.SECONDS)
         .addInterceptor { cadena ->
             val r = cadena.request()
             if (r.url.scheme != origen.scheme || r.url.host != origen.host || r.url.port != origen.port)

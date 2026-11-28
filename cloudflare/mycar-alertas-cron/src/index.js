@@ -17,9 +17,12 @@
 const EVAL_ALERTAS_PATH = "/api/v1/interno/alertas/evaluar-programadas";
 const EVAL_RF43_PATH = "/api/v1/interno/recordatorios-km/evaluar";
 const PUSH_PATH = "/api/v1/interno/push/despachar-recordatorios";
+const KEEPALIVE_PATH = "/api/v1/interno/sistema/keepalive";
 const WORKER_NAME = "mycar-alertas-cron";
 const CRON_EVAL = "10 5 * * *";
 const CRON_PUSH = "0 10 * * *";
+/** Evita que Render Free duerma (~15 min): ping cada 8 min + calienta Neon. */
+const CRON_KEEPALIVE = "*/8 * * * *";
 
 function num(env, key, fallback) {
   const n = Number.parseInt(String(env[key] ?? ""), 10);
@@ -151,9 +154,15 @@ async function runEval(env, { modoForzado, origen }) {
     body: { modo },
     modoLabel: `EVAL_RF43_${modo}`,
   });
+<<<<<<< HEAD
   // Tras evaluación COMPLETO: encolar push (el backend difiere FCM si está fuera de ventana).
   let pushEncolar = null;
   if (modo === "COMPLETO" && rf23.ok) {
+=======
+  // Tras evaluación COMPLETO: encolar push (RF23 y/o RF43). Fuera de ventana solo encola.
+  let pushEncolar = null;
+  if (modo === "COMPLETO" && (rf23.ok || rf43.ok)) {
+>>>>>>> d6a8ab8 (fix(ops): keep-alive robusto y más capacidad para tráfico concurrente)
     pushEncolar = await runPush(env, `${origen}:push-encolar`);
   }
   return {
@@ -162,7 +171,11 @@ async function runEval(env, { modoForzado, origen }) {
     rf23,
     rf43,
     pushEncolar,
+<<<<<<< HEAD
     nota: "SIMULAR no escribe estados ni RF43; COMPLETO encola push tras RF23.",
+=======
+    nota: "SIMULAR no escribe; COMPLETO encola push tras RF23/RF43. Despacho FCM a las 05:00.",
+>>>>>>> d6a8ab8 (fix(ops): keep-alive robusto y más capacidad para tráfico concurrente)
   };
 }
 
@@ -175,9 +188,51 @@ async function runPush(env, origen) {
   });
 }
 
+/**
+ * Despierta Render (health) + calienta Neon (SELECT 1) + drena outbox FCM en ventana.
+ * Sin CRON_SECRET solo hace health (sigue evitando el sueño de 15 min).
+ */
+async function runKeepAlive(env, origen) {
+  const base = String(env.BACKEND_URL || "").replace(/\/+$/, "");
+  if (!base) {
+    console.log(`${origen} abort: BACKEND_URL ausente`);
+    return { ok: false, reason: "NO_BACKEND" };
+  }
+  const timeoutMs = num(env, "FETCH_TIMEOUT_MS", 45000);
+  const attempts = Math.min(num(env, "MAX_ATTEMPTS", 4), 3);
+  const baseDelay = num(env, "RETRY_BASE_MS", 8000);
+  const wake = await wakeBackend(base, timeoutMs, attempts, baseDelay);
+  if (!wake.ok) {
+    console.log(`${origen} keep-alive FAIL attempt=${wake.attempt || 0} err=${wake.error || "-"}`);
+    return { ok: false, reason: "WAKE_FAIL", detail: wake.error };
+  }
+
+  let neon = null;
+  if (env.CRON_SECRET) {
+    try {
+      const res = await postInterno(base, env, KEEPALIVE_PATH, null, timeoutMs);
+      const text = await res.text();
+      neon = { status: res.status, body: text.slice(0, 240) };
+      console.log(`${origen} neon/keepalive HTTP ${res.status} body=${text.slice(0, 200)}`);
+    } catch (e) {
+      neon = { error: String(e) };
+      console.log(`${origen} neon/keepalive error: ${e}`);
+    }
+  } else {
+    console.log(`${origen} skip neon: CRON_SECRET ausente`);
+  }
+
+  console.log(`${origen} keep-alive OK attempt=${wake.attempt}`);
+  return { ok: true, attempt: wake.attempt, neon };
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const cron = String(event.cron || "");
+    if (cron === CRON_KEEPALIVE) {
+      ctx.waitUntil(runKeepAlive(env, "scheduled-keepalive"));
+      return;
+    }
     if (cron === CRON_PUSH) {
       ctx.waitUntil(runPush(env, "scheduled-push"));
       return;
@@ -194,13 +249,15 @@ export default {
         accountHint: "mycargrupo1.workers.dev",
         backend: env.BACKEND_URL || null,
         evalModoVars: String(env.EVAL_MODO || "SIMULAR"),
-        cronTriggersEsperados: [CRON_EVAL, CRON_PUSH],
+        cronTriggersEsperados: [CRON_EVAL, CRON_PUSH, CRON_KEEPALIVE],
         cronEvalUtc: CRON_EVAL,
         cronPushUtc: CRON_PUSH,
+        cronKeepAliveUtc: CRON_KEEPALIVE,
         evalPaths: [EVAL_ALERTAS_PATH, EVAL_RF43_PATH],
         pushPath: PUSH_PATH,
+        keepAlivePath: KEEPALIVE_PATH,
         runManualFuerza: "SIMULAR",
-        hint: "POST /run → EVAL SIMULAR (RF23+RF43). POST /run-push → despacho. Crons Dashboard: 10 5 / 0 10 UTC.",
+        hint: "Keep-alive */8: Render despierto + Neon caliente + drain FCM. POST /run SIMULAR. POST /run-push.",
       });
     }
 
