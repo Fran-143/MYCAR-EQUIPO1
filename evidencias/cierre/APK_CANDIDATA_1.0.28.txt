@@ -1,0 +1,16 @@
+APK candidata MyCar 1.0.28 (versionCode 100)
+Fecha build: 2026-11-28
+Rama: cierre/mycar-release
+Commit tip al build: 6311990
+
+Archivo local:
+  android/app/build/outputs/apk/release/app-release.apk
+Copia evidencia:
+  evidencias/cierre/app-release-1.0.28-vc100.apk
+
+SHA-256:
+  F3DB311EFDA2F5FB489DDB09A0DC8C7BC6611DE7966287E5E8868B48422CBA85
+Tamaño: 6894558 bytes
+
+Nota: el binario .apk no se versiona en git (peso); conservar copia local / Release humano.
+Release GitHub 1.0.8: NO modificada.
