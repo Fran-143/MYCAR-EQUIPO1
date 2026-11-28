@@ -325,7 +325,7 @@ private fun PagoSimuladoConfirmarScreen(estado: EstadoPlanes, vm: PlanesViewMode
         Spacer(Modifier.height(8.dp))
         Surface(color = Color(0xFFE8F4FC), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
             Text(
-                "Pago simulado — Proyecto académico",
+                "Pago simulado — Proyecto académico\nEsta operación no genera ningún cobro real.",
                 color = Blue, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                 modifier = Modifier.padding(12.dp)
             )

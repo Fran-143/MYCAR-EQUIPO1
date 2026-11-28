@@ -9,6 +9,7 @@ import backend.push.dao.DispositivoPushJdbcDao;
 import backend.recordatorioskm.dao.RecordatorioKmJdbcDao;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -22,18 +23,27 @@ public class DispositivoPushService {
     private final PreferenciaNotificacionJdbcDao preferencias;
     private final RecordatorioKmJdbcDao recordatoriosKm;
     private final JdbcTemplate jdbc;
+    private final boolean probarHabilitado;
 
     public DispositivoPushService(
             DispositivoPushJdbcDao dao,
             @Lazy PushNotificationSender sender,
             PreferenciaNotificacionJdbcDao preferencias,
             RecordatorioKmJdbcDao recordatoriosKm,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc,
+            @Value("${mycar.fcm.probar-habilitado:false}") boolean probarHabilitado) {
         this.dao = dao;
         this.sender = sender;
         this.preferencias = preferencias;
         this.recordatoriosKm = recordatoriosKm;
         this.jdbc = jdbc;
+        this.probarHabilitado = probarHabilitado;
+    }
+
+    private void exigirProbarHabilitado() {
+        if (!probarHabilitado) {
+            throw new IllegalStateException("Push de prueba deshabilitado en este entorno");
+        }
     }
 
     @Transactional
@@ -79,9 +89,11 @@ public class DispositivoPushService {
     /**
      * Envía un push de prueba únicamente a los tokens activos del usuario autenticado.
      * No hace broadcast ni usa outbox (verificación FCM controlada).
+     * En producción (mycar.fcm.probar-habilitado=false) el controller lo deniega.
      */
     @Transactional
     public ContratoPush.ProbarResponse probar(long usuario, ContratoPush.ProbarRequest body) {
+        exigirProbarHabilitado();
         if ("NONE".equals(sender.proveedor())) {
             throw new IllegalStateException("FCM no configurado (sin credenciales SA)");
         }
@@ -119,6 +131,7 @@ public class DispositivoPushService {
      */
     @Transactional
     public ContratoPush.ProbarKmResponse probarKm(long usuario, ContratoPush.ProbarRequest body) {
+        exigirProbarHabilitado();
         if ("NONE".equals(sender.proveedor())) {
             throw new IllegalStateException("FCM no configurado (sin credenciales SA)");
         }

@@ -51,6 +51,7 @@ public class AdminIncidenciasVinController {
 
     @PostMapping("/{codigo}/iniciar-revision")
     public ContratoSoporte.AccionResponse iniciar(Authentication auth, @PathVariable String codigo) {
+        exigirMfaReciente(auth);
         return soporte.iniciarRevision(adminId(auth), codigo);
     }
 

@@ -52,24 +52,41 @@ public class DispositivoPushController {
     @PostMapping("/probar")
     public ContratoPush.ProbarResponse probar(
             Authentication auth, @RequestBody(required = false) ContratoPush.ProbarRequest body) {
+        exigirAdminParaProbar(auth);
         try {
             return servicio.probar(usuario(auth), body);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         } catch (IllegalStateException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+            String msg = e.getMessage() == null ? "" : e.getMessage();
+            if (msg.contains("deshabilitado")) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, msg);
+            }
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, msg);
         }
     }
 
     @PostMapping("/probar-km")
     public ContratoPush.ProbarKmResponse probarKm(
             Authentication auth, @RequestBody(required = false) ContratoPush.ProbarRequest body) {
+        exigirAdminParaProbar(auth);
         try {
             return servicio.probarKm(usuario(auth), body);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         } catch (IllegalStateException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+            String msg = e.getMessage() == null ? "" : e.getMessage();
+            if (msg.contains("deshabilitado")) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, msg);
+            }
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, msg);
+        }
+    }
+
+    private void exigirAdminParaProbar(Authentication auth) {
+        if (auth == null || auth.getAuthorities() == null
+                || auth.getAuthorities().stream().noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo administrador puede usar push de prueba");
         }
     }
 
