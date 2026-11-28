@@ -154,15 +154,9 @@ async function runEval(env, { modoForzado, origen }) {
     body: { modo },
     modoLabel: `EVAL_RF43_${modo}`,
   });
-<<<<<<< HEAD
-  // Tras evaluación COMPLETO: encolar push (el backend difiere FCM si está fuera de ventana).
-  let pushEncolar = null;
-  if (modo === "COMPLETO" && rf23.ok) {
-=======
   // Tras evaluación COMPLETO: encolar push (RF23 y/o RF43). Fuera de ventana solo encola.
   let pushEncolar = null;
   if (modo === "COMPLETO" && (rf23.ok || rf43.ok)) {
->>>>>>> d6a8ab8 (fix(ops): keep-alive robusto y más capacidad para tráfico concurrente)
     pushEncolar = await runPush(env, `${origen}:push-encolar`);
   }
   return {
@@ -171,11 +165,7 @@ async function runEval(env, { modoForzado, origen }) {
     rf23,
     rf43,
     pushEncolar,
-<<<<<<< HEAD
-    nota: "SIMULAR no escribe estados ni RF43; COMPLETO encola push tras RF23.",
-=======
     nota: "SIMULAR no escribe; COMPLETO encola push tras RF23/RF43. Despacho FCM a las 05:00.",
->>>>>>> d6a8ab8 (fix(ops): keep-alive robusto y más capacidad para tráfico concurrente)
   };
 }
 

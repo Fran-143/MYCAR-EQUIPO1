@@ -10,17 +10,10 @@ BACKEND_URL = "https://mycar-backend-1dxi.onrender.com"
 # Producción autorizada: COMPLETO (Dashboard ya activo). No bajar a SIMULAR.
 # No desplegar con crons=[]: borraría los triggers del Dashboard.
 EVAL_MODO = "COMPLETO"
-<<<<<<< HEAD
-# Render Free puede tardar >60s en despertar; 6× con backoff cubre el cold start observado.
-MAX_ATTEMPTS = "6"
-RETRY_BASE_MS = "10000"
-FETCH_TIMEOUT_MS = "45000"
-=======
 # Render Free en cold start a las 05:00 puede superar 90s; más intentos + timeout.
 MAX_ATTEMPTS = "8"
 RETRY_BASE_MS = "12000"
 FETCH_TIMEOUT_MS = "60000"
->>>>>>> d6a8ab8 (fix(ops): keep-alive robusto y más capacidad para tráfico concurrente)
 
 # 00:10 eval + 05:00 push (America/Lima = UTC-5) + keep-alive cada 8 min
 # (Render Free duerme ~15 min sin tráfico; keepalive también calienta Neon y drena FCM).
