@@ -1,6 +1,8 @@
 package backend.planes;
 
 import java.time.Duration;
+import java.util.Locale;
+import java.util.Optional;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "mycar.planes")
@@ -20,6 +22,11 @@ public class PlanesProperties {
         private boolean enabled = true;
         /** Duration ISO-8601 para Premium pago sandbox. Vacío = CONFIGURACION_PENDIENTE. */
         private String vigencia = "";
+        /**
+         * Si true, el pago simulado académico activa Premium en la misma operación
+         * (sin esperar aprobación admin). Sigue sin cobro real.
+         */
+        private boolean activacionInmediata = false;
 
         public boolean isEnabled() {
             return enabled;
@@ -37,8 +44,40 @@ public class PlanesProperties {
             this.vigencia = vigencia;
         }
 
+        public boolean isActivacionInmediata() {
+            return activacionInmediata;
+        }
+
+        public void setActivacionInmediata(boolean activacionInmediata) {
+            this.activacionInmediata = activacionInmediata;
+        }
+
         public Duration vigenciaOrThrow() {
-            return parseDuration(vigencia, "mycar.planes.sandbox.vigencia");
+            return vigenciaOpcional()
+                    .orElseThrow(() -> new backend.planes.model.ErrorPlanes(
+                            "CONFIGURACION_PENDIENTE",
+                            "mycar.planes.sandbox.vigencia es ILIMITADA; no hay duración fija."));
+        }
+
+        /**
+         * Vacío / ILIMITADA / NONE → Optional.empty() (sin vencimiento automático).
+         * Duration ISO-8601 → Optional.of(duration).
+         */
+        public Optional<Duration> vigenciaOpcional() {
+            if (vigencia == null || vigencia.isBlank()) {
+                return Optional.empty();
+            }
+            String raw = vigencia.strip();
+            String upper = raw.toUpperCase(Locale.ROOT);
+            if ("ILIMITADA".equals(upper) || "NONE".equals(upper) || "INFINITA".equals(upper)
+                    || "0".equals(raw)) {
+                return Optional.empty();
+            }
+            return Optional.of(parseDuration(raw, "mycar.planes.sandbox.vigencia"));
+        }
+
+        public boolean esIlimitada() {
+            return vigenciaOpcional().isEmpty();
         }
     }
 
