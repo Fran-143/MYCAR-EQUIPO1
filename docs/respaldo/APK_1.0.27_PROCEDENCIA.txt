@@ -1,0 +1,23 @@
+MyCar 1.0.27 — registro de procedencia APK
+
+CODIGO (confirmado):
+  Commit: d6a8ab83564e11753504515dccc8dd61165ff202
+  Branch respaldo: respaldo/mycar-v1.0.27-validada
+  versionName: 1.0.27
+  versionCode: 99
+  applicationId: com.mycar.app
+
+APK ORIGINAL MEDIDA EN AUDITORIA (2026-11-28):
+  Ruta histórica: android/app/build/outputs/apk/release/app-release.apk
+  SHA-256: 0538A90165D8C2BFDE353FBF58408449E6725CB2625F4FC41593A6528DD4635A
+  Firma: CN=MyCar Release, OU=MyCar, O=MyCar, L=Lima, ST=Lima, C=PE
+  Cert SHA-256: b71e6b47bfd91d741433287d5750ca75d2f5909317ceaf6d88b9717b574345fd
+
+ESTADO 2026-11-29:
+  Binario con ese SHA: NO ENCONTRADO en disco (sobrescrito por build 1.0.28).
+  Copia nombrada MyCar-1.0.27*.apk en dist/release: NO EXISTE.
+  Samsung adb: sin dispositivo — no se extrajo APK instalada.
+  Por tanto: NO se adjunta en Release un APK pretendiendo ser el original.
+
+RECUPERACION:
+  Extraer desde Samsung si aún tiene versionCode 99 (sin downgrade si ya hay vc superior).
