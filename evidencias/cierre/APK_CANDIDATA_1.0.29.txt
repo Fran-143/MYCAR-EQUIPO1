@@ -1,0 +1,12 @@
+MyCar candidata 1.0.29 (versionCode 101)
+Rama: cierre/desde-1.0.27-hardening
+Base funcional: d6a8ab8 (1.0.27)
+SHA-256: 99FEC41ED792AEBF02F0B0731A7B90AC66C92F493E2A9A6A2EC3E06258FA53DA
+applicationId: com.mycar.app
+Firma: CN=MyCar Release … Cert SHA-256 b71e6b47…574345fd
+Artefacto: android/app/build/outputs/apk/release/app-release.apk
+Copia: evidencias/cierre/app-release-1.0.29-vc101.apk (gitignored *.apk)
+
+NO es bit-idéntica a la APK 1.0.27 histórica (0538A901…).
+NO publicar Release sin autorización.
+NO tocar v1.0.8 ni tag/rama de respaldo 1.0.27.
