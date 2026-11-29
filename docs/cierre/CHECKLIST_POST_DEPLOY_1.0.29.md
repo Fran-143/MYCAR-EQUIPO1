@@ -1,23 +1,37 @@
 # Checklist post-deploy (PENDIENTE hasta ejecutar)
 
-Usar **solo** cuentas/vehículos/placas de prueba. No datos reales.
+Usar **solo** cuentas/vehículos/placas de prueba. No datos reales.  
+Deploy esperado: `integracion/hardening-p1-sobre-render-free` @ `795cb05`.
 
-- [ ] Health `/actuator/health` UP + liveness UP  
-- [ ] Registro + OTP (cuenta ficticia)  
-- [ ] Login sesión 1.0.29 Samsung  
-- [ ] Vehículos listado / detalle / km  
-- [ ] Plan Free cupo  
-- [ ] Premium sandbox  
-- [ ] Prueba gratuita 14d (si aplica a cuenta nueva de prueba)  
-- [ ] Admin + MFA step-up  
-- [ ] Foto vehículo → persistencia tras reinicio (Supabase)  
-- [ ] Documento SOAT/TIVE privado (subida + descarga firmada)  
-- [ ] IDOR A≠B (dos cuentas ficticias)  
+## API / salud
+- [ ] `GET /actuator/health` → UP  
+- [ ] `GET /actuator/health/liveness` → UP  
+
+## Cuenta
+- [ ] Registro **con OTP** (`/registro/verificacion/*`, no POST directo 410)  
+- [ ] Login Samsung 1.0.29 (sesión conservada o cuenta ficticia)  
+- [ ] Recuperación (si se prueba: solo cuenta ficticia)  
+
+## Planes
+- [ ] Free cupo  
+- [ ] Premium sandbox académico  
+- [ ] Prueba gratuita 14d (cuenta nueva de prueba)  
+- [ ] Aprobación admin + **MFA step-up**  
+
+## Datos / storage
+- [ ] Foto vehículo/perfil → subir → reiniciar app → **persiste** (Supabase)  
+- [ ] Documento SOAT/TIVE privado: subida + descarga firmada  
+- [ ] IDOR A≠B (dos cuentas ficticias; sin datos reales)  
+
+## Operación vehículo
+- [ ] Listado / detalle / km  
 - [ ] Mantenimientos  
-- [ ] Alertas + notificaciones internas  
-- [ ] Push FCM en Samsung (ventana 05–21:59 Lima)  
-- [ ] Eliminar **vehículo ficticio** → outbox OMITIDO / sin push fantasma  
+- [ ] Alertas  
+- [ ] Notificaciones internas  
+- [ ] Push FCM Samsung (ventana Lima 05–21:59)  
+- [ ] Eliminar **vehículo ficticio** → sin push fantasma (outbox OMITIDO)  
 - [ ] Re-registro de placa liberada  
-- [ ] Sin regresiones UI núcleo  
 
-Rollback si falla crítico: redeploy `48c65fa`.
+## Cierre
+- [ ] Sin regresiones UI núcleo  
+- [ ] Si falla crítico → rollback `48c65fa`  
