@@ -109,7 +109,9 @@ class IdorCruzadoUsuariosTest {
             OperacionVehiculoDao operaciones = mock(OperacionVehiculoDao.class);
             when(dao.obtenerPropio(B, VEH_A)).thenReturn(Optional.empty());
             EliminacionVehiculoService svc = new EliminacionVehiculoService(
-                    condiciones, vehiculos, dao, operaciones, new ObjectMapper());
+                    condiciones, vehiculos, dao, operaciones, new ObjectMapper(),
+                    mock(backend.documentos.AlmacenamientoDocumentos.class),
+                    mock(backend.fotos.AlmacenamientoFotos.class));
             ErrorRegistroVehiculo ex = assertThrows(
                     ErrorRegistroVehiculo.class, () -> svc.preparar(B, VEH_A));
             assertEquals("VEHICULO_NO_ENCONTRADO", ex.codigo());
