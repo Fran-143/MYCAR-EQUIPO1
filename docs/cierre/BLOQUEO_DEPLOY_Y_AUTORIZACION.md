@@ -1,21 +1,19 @@
 # Bloqueo de despliegue — acciones humanas
 
-## Por qué NO se desplegó
+## Por qué aún NO se despliega
 
-1. **No hay autorización expresa** en este encargo para actualizar Render.  
-2. **Supabase no confirmado** en Dashboard (`MYCAR_FOTOS_MODO` / `MYCAR_DOCUMENTOS_MODO` / buckets).  
-3. IT MFA/Registro con Postgres desechable **pendiente** (Docker Desktop no estaba en ejecución).
+1. **Falta autorización expresa** para actualizar Render.  
+2. (Recomendado) Confirmar buckets **Private** + nombres esperados en Supabase Storage.  
+3. (Opcional pre-deploy) Arrancar Docker Desktop → MFA/Registro IT + Postgres RF08.
 
-## Qué ya está listo (no repetir)
+**Modos** `MYCAR_FOTOS_MODO` / `MYCAR_DOCUMENTOS_MODO` = **supabase** — ya confirmados por el propietario (no reabrir).
 
-- Rama `integracion/hardening-p1-sobre-render-free` @ `2b74ae1` publicada en origin.  
-- Base prod `48c65fa` preservada.  
-- Hardening P1 selectivo + tests unitarios/amplios PASS.  
-- Samsung 1.0.29 intacto. Release 1.0.8 intacta.
+## Listo (no repetir)
 
-## Autorizar en este orden
+- Tip `19a5a02` · P1 + keepalive · 41 críticos PASS · Samsung 1.0.29 · Release 1.0.8  
+- Veredicto técnico: **GO** (`PREDEPLOY_GO_NOGO_1.0.29.md`)
 
-1. Confirmar Dashboard Supabase (solo modos/buckets, sin secretos).  
-2. (Recomendado) Arrancar Docker Desktop y ejecutar `python scripts/test_rf02.py` + `MfaAdminIntegrationTest`.  
-3. Escribir OK explícito: *desplegar `integracion/hardening-p1-sobre-render-free` @ `2b74ae1` en Render Free*.  
-4. Tras smoke: opcional merge/PR hacia `deploy/render-free` **sin force-push**.
+## Para autorizar deploy
+
+Escribir OK: *desplegar `integracion/hardening-p1-sobre-render-free` @ `19a5a02` en Render Free*.  
+Tras smoke: merge/PR a `deploy/render-free` sin force-push (opcional).
