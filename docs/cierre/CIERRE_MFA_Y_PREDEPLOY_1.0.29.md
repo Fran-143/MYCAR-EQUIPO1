@@ -42,7 +42,8 @@ Modos confirmados `supabase`. Buckets esperados: `mycar-fotos-privadas`, `mycar-
 
 ## SHA exacto a desplegar
 
-**`d7fb9b955e553e15fda4e26d4b0ffbbd2a8adc63`**  
+**Tip de rama (usar este):** `dab951e9abd4b52e0f826e1faf87987626af9c95`  
+Incluye fix MFA test `d7fb9b955e553e15fda4e26d4b0ffbbd2a8adc63` + docs.  
 Rama: `integracion/hardening-p1-sobre-render-free`.  
 Prod actual: `48c65fadc016736d882fb770648510d0f19d11cf`.
 
