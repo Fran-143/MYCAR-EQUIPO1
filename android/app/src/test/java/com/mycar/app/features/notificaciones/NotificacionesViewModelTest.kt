@@ -5,6 +5,7 @@ import com.mycar.app.features.notificaciones.domain.DetalleNotificacion
 import com.mycar.app.features.notificaciones.domain.NotificacionItem
 import com.mycar.app.features.notificaciones.domain.NotificacionesRepository
 import com.mycar.app.features.notificaciones.domain.ResultadoLectura
+import com.mycar.app.features.notificaciones.domain.ResultadoLecturaMasiva
 import com.mycar.app.features.notificaciones.viewmodel.CategoriaNotificaciones
 import com.mycar.app.features.notificaciones.viewmodel.FaseNotificaciones
 import com.mycar.app.features.notificaciones.viewmodel.FiltroLecturaNotificaciones
@@ -165,5 +166,8 @@ class NotificacionesViewModelTest {
             val n = items.first { it.id == idNotificacion }
             return ResultadoLectura(n.id, true, "PENDIENTE", n.destino, n.idAlerta, n.idVehiculo)
         }
+
+        override suspend fun marcarTodasLeidas() =
+            ResultadoLecturaMasiva(marcadas = 1, contadorNoLeidasGlobal = 0, contadorLeidasGlobal = 2)
     }
 }

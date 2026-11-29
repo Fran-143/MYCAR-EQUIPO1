@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.mycar.app.features.mantenimiento.domain.ValidacionFormularioMantenimiento
 import com.mycar.app.features.mantenimiento.viewmodel.MantenimientoUiState
 import com.mycar.app.features.mantenimiento.viewmodel.MantenimientoViewModel
 import com.mycar.app.ui.theme.MyCarBlue
@@ -41,11 +42,12 @@ internal fun RegistrarMantenimientoScreen(
     s: MantenimientoUiState, vm: MantenimientoViewModel, modifier: Modifier,
     onCerrar: () -> Unit, onCerrarConfirmado: () -> Unit,
     onActualizarKm: ((Long) -> Unit)?, onSesionRequerida: (() -> Unit)?,
-    onProgramarAlerta: ((com.mycar.app.features.mantenimiento.viewmodel.OfertaProgramarAlerta) -> Unit)? = null
+    onProgramarAlerta: ((com.mycar.app.features.mantenimiento.viewmodel.OfertaProgramarAlerta) -> Unit)? = null,
+    onVerMisAlertas: ((idVehiculo: Long) -> Unit)? = null
 ) {
     val acciones = remember(vm) { AccionesDesdeViewModel(vm) }
     FormularioRegistroMantenimiento(s, acciones, modifier, onCerrar, onCerrarConfirmado,
-        onActualizarKm, onSesionRequerida, onProgramarAlerta)
+        onActualizarKm, onSesionRequerida, onProgramarAlerta, onVerMisAlertas)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,21 +56,31 @@ internal fun FormularioRegistroMantenimiento(
     s: MantenimientoUiState, vm: AccionesMantenimiento, modifier: Modifier,
     onCerrar: () -> Unit, onCerrarConfirmado: () -> Unit,
     onActualizarKm: ((Long) -> Unit)?, onSesionRequerida: (() -> Unit)?,
-    onProgramarAlerta: ((com.mycar.app.features.mantenimiento.viewmodel.OfertaProgramarAlerta) -> Unit)? = null
+    onProgramarAlerta: ((com.mycar.app.features.mantenimiento.viewmodel.OfertaProgramarAlerta) -> Unit)? = null,
+    onVerMisAlertas: ((idVehiculo: Long) -> Unit)? = null
 ) {
     val b = s.borrador
     val vehiculo = s.contexto?.vehiculos?.firstOrNull { it.idVehiculo == b.idVehiculo }
     val enabled = s.editable && !s.cargando
-    s.resultado?.let {
+    s.resultado?.let { resultado ->
+        val idAlertaVehiculo = s.resumenConfirmacion?.idVehiculoAlerta
+        val irAAlertas = if (idAlertaVehiculo != null && onVerMisAlertas != null) {
+            {
+                onCerrarConfirmado()
+                onVerMisAlertas(idAlertaVehiculo)
+            }
+        } else null
+        // El usuario elige en el resumen: Mis alertas o quedarse / ver historial (sin salto automático).
         ResultadoMantenimientoScreen(
-            r = it,
+            r = resultado,
             modifier = modifier,
-            oferta = if (s.modoDesdeAlerta) null else s.ofertaProgramarAlerta,
+            resumen = s.resumenConfirmacion,
+            // La creación de alerta ocurre dentro de RF17; no se abre RF22 ni un segundo diálogo.
+            oferta = null,
             atencionDesdeAlerta = s.modoDesdeAlerta,
             onVolver = onCerrarConfirmado,
-            onProgramarAlerta = { oferta ->
-                onProgramarAlerta?.invoke(oferta) ?: onCerrarConfirmado()
-            }
+            onProgramarAlerta = { },
+            onVerMisAlertas = irAAlertas
         )
         return
     }
@@ -116,6 +128,11 @@ internal fun FormularioRegistroMantenimiento(
                             contentColor = scheme.onPrimary
                         )
                         if (hayRecomendacion) {
+                            Text(
+                                "¿Deseas crear una alerta preventiva para tu próximo mantenimiento?",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant
+                            )
                             Button(
                                 onClick = { vm.guardar(programarAlerta = true) },
                                 enabled = puedeGuardar,
@@ -124,7 +141,7 @@ internal fun FormularioRegistroMantenimiento(
                                 contentPadding = PaddingValues(14.dp),
                                 colors = primario
                             ) {
-                                Text(if (s.enviando && s.programarAlertaTrasExito) "Guardando…" else "Sí, programar alerta")
+                                Text(if (s.enviando && s.programarAlertaTrasExito) "Guardando…" else "Sí, crear alerta")
                             }
                             OutlinedButton(
                                 onClick = { vm.guardar(programarAlerta = false) },
@@ -324,6 +341,11 @@ internal fun FormularioRegistroMantenimiento(
                 }
                 FechaMantenimiento("Fecha del servicio *", b.fecha, enabled, s.contexto?.fechaServidor,
                     vm::fecha, error = s.errores["fechaServicio"])
+                Text(
+                    "Solo fechas de hoy o del pasado (no futuras).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
                 SelectorMantenimiento("Origen del kilometraje *",
                     if (b.origen == "LECTURA") "Lectura existente" else "Kilometraje histórico declarado",
                     listOf("LECTURA" to "Lectura existente", "HISTORICO_MANUAL" to "Kilometraje histórico declarado"),
@@ -342,18 +364,20 @@ internal fun FormularioRegistroMantenimiento(
                 }
                 CampoMantenimiento("Kilometraje real del servicio *", b.km, enabled && b.origen == "HISTORICO_MANUAL",
                     s.errores["kmServicio"], KeyboardType.Number, modifier = Modifier.testTag("rf17.km"),
-                    icono = Icons.Outlined.Speed) {
-                    v -> vm.actualizar { it.copy(km = v) }
+                    icono = Icons.Outlined.Speed,
+                    placeholder = "Máx. ${ValidacionFormularioMantenimiento.MAX_KM_ENTERO}") {
+                    v -> vm.actualizar { it.copy(km = ValidacionFormularioMantenimiento.filtrarKmEntero(v)) }
                 }
                 Text("Corresponde al servicio realizado. No modifica el kilometraje vigente.",
                     style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
             SeccionMantenimiento("3", "Información adicional", "Opcional.", icono = Icons.Outlined.Payments) {
                 CampoMantenimiento("Costo total", b.costo, enabled, s.errores["costoTotal"], KeyboardType.Decimal,
-                    icono = Icons.Outlined.Payments) {
-                    v -> vm.actualizar { it.copy(costo = v) }
+                    icono = Icons.Outlined.Payments,
+                    placeholder = "Ej. 150.00 (máx. ${ValidacionFormularioMantenimiento.MAX_IMPORTE.toPlainString()})") {
+                    v -> vm.actualizar { it.copy(costo = ValidacionFormularioMantenimiento.filtrarImporte(v)) }
                 }
-                Text("Puedes dejarlo vacío o indicar 0. Usa hasta dos decimales, sin separador de miles.",
+                Text("Puedes dejarlo vacío o 0.00. Usa hasta dos decimales (ej. 12.50), sin separador de miles.",
                     style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 CampoMantenimiento("Descripción u observaciones", b.observaciones, enabled,
                     s.errores["observaciones"], singleLine = false, icono = Icons.Outlined.Edit) {
@@ -427,13 +451,44 @@ internal fun FormularioRegistroMantenimiento(
             }
             if (!s.modoDesdeAlerta) {
                 SeccionMantenimiento("5", "Próximo mantenimiento (opcional)", "Se conserva como referencia.", icono = Icons.Outlined.CalendarMonth) {
-                    FechaMantenimiento("Próxima fecha sugerida", b.proximaFecha, enabled, null,
-                        { v -> vm.actualizar { it.copy(proximaFecha = v) } }, opcional = true,
-                        error = s.errores["proximaFechaSugerida"])
-                    CampoMantenimiento("Próximo kilometraje sugerido", b.proximoKm, enabled,
-                        s.errores["proximoKmSugerido"], KeyboardType.Number, icono = Icons.Outlined.Speed) {
-                        v -> vm.actualizar { it.copy(proximoKm = v) }
+                    FechaMantenimiento(
+                        "Próxima fecha sugerida",
+                        b.proximaFecha,
+                        enabled,
+                        maximo = null,
+                        onValue = { v -> vm.actualizar { it.copy(proximaFecha = v) } },
+                        opcional = true,
+                        error = s.errores["proximaFechaSugerida"],
+                        // Solo fechas futuras: mínimo = mañana (hoy no genera alerta útil).
+                        minimo = s.contexto?.fechaServidor?.take(10)?.let { hoyIso ->
+                            runCatching {
+                                java.time.LocalDate.parse(hoyIso).plusDays(1).toString()
+                            }.getOrNull()
+                        }
+                    )
+                    Text(
+                        "Solo fechas futuras (después de hoy). Así la alerta tiene sentido.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                    CampoMantenimiento(
+                        "Próximo kilometraje sugerido",
+                        b.proximoKm,
+                        enabled,
+                        s.errores["proximoKmSugerido"],
+                        KeyboardType.Number,
+                        icono = Icons.Outlined.Speed,
+                        placeholder = "Máximo ${ValidacionFormularioMantenimiento.MAX_KM_ENTERO} km"
+                    ) {
+                        v -> vm.actualizar {
+                            it.copy(proximoKm = ValidacionFormularioMantenimiento.filtrarKmEntero(v))
+                        }
                     }
+                    Text(
+                        "Máximo permitido: ${ValidacionFormularioMantenimiento.MAX_KM_ENTERO} km (igual que la actualización de kilometraje).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
                     if (b.proximaFecha.isNotBlank() || b.proximoKm.isNotBlank()) {
                         Text("Puedes guardar y programar una alerta preventiva con esta recomendación.",
                             style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)

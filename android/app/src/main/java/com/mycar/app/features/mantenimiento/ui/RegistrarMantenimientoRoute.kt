@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mycar.app.features.mantenimiento.data.ArchivoRegistroPendiente
 import com.mycar.app.features.mantenimiento.domain.ContextoDesdeAlerta
 import com.mycar.app.features.mantenimiento.domain.MantenimientoRepository
+import com.mycar.app.features.alertas.domain.AlertasRepository
 import com.mycar.app.features.mantenimiento.viewmodel.AtenderAlertaDesdeFormulario
 import com.mycar.app.features.mantenimiento.viewmodel.MantenimientoViewModel
 import com.mycar.app.features.mantenimiento.viewmodel.OfertaProgramarAlerta
@@ -42,13 +43,15 @@ fun RegistrarMantenimientoRoute(
     desdeAlerta: ContextoDesdeAlerta? = null,
     atenderAlerta: AtenderAlertaDesdeFormulario? = null,
     talleresRepository: com.mycar.app.features.talleres.domain.TalleresRepository? = null,
+    alertasRepository: AlertasRepository? = null,
     /** false mientras el overlay de kilometraje cubre el formulario (el atrás no cierra el registro). */
-    retrocesoHabilitado: Boolean = true
+    retrocesoHabilitado: Boolean = true,
+    onVerMisAlertas: ((idVehiculo: Long) -> Unit)? = null
 ) {
     val context = LocalContext.current.applicationContext
     val factory = remember(
         repository, claveCuentaBorrador, idVehiculoInicial, archivoPendiente, estadoEnSistema,
-        desdeAlerta, atenderAlerta, talleresRepository
+        desdeAlerta, atenderAlerta, talleresRepository, alertasRepository
     ) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -61,7 +64,8 @@ fun RegistrarMantenimientoRoute(
                     idVehiculoInicial ?: desdeAlerta?.idVehiculo,
                     desdeAlerta,
                     atenderAlerta,
-                    talleresRepository
+                    talleresRepository,
+                    alertasRepository
                 ) as T
             }
         }
@@ -104,5 +108,6 @@ fun RegistrarMantenimientoRoute(
         onProgramarAlerta = { oferta ->
             vm.finalizarConfirmacion()
             onProgramarAlerta?.invoke(oferta) ?: onCerrar()
-        })
+        },
+        onVerMisAlertas = onVerMisAlertas)
 }

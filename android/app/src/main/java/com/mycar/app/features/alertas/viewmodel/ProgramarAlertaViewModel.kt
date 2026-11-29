@@ -20,11 +20,11 @@ data class BorradorAlerta(
     val origenCalculo: String = "DESDE_HOY",
     val unidadTiempo: String = "MESES",
     val cantidadTiempo: String = "6",
-    /** Intervalo km (API). Se sincroniza con [kmObjetivoTexto]. */
-    val intervaloKm: String = "5000",
+    /** Intervalo km (API). Vacío hasta que el usuario escriba el km objetivo. */
+    val intervaloKm: String = "",
     /** Fecha objetivo ISO elegida en calendario (espejo del intervalo). */
     val fechaObjetivoIso: String = "",
-    /** Km objetivo absoluto (como en mantenimiento); deriva [intervaloKm]. */
+    /** Km objetivo absoluto (usuario lo completa; no autollenar). */
     val kmObjetivoTexto: String = "",
     val servicioOtro: String = "",
     val idReferencia: Long? = null
@@ -216,28 +216,21 @@ class ProgramarAlertaViewModel(
 
         if (CriterioAlerta.usaKm(out.criterio) && kmBase != null) {
             val kmObjCambio = out.kmObjetivoTexto != prev.kmObjetivoTexto
-            val intervaloKmCambio = out.intervaloKm != prev.intervaloKm
-                || out.origenCalculo != prev.origenCalculo
-                || out.idReferencia != prev.idReferencia
-                || out.criterio != prev.criterio
-            when {
-                kmObjCambio && out.kmObjetivoTexto.isNotBlank() -> {
+            // Solo el usuario escribe el km objetivo; no rellenar desde un intervalo por defecto.
+            if (kmObjCambio) {
+                if (out.kmObjetivoTexto.isBlank()) {
+                    out = out.copy(intervaloKm = "")
+                } else {
                     val kmObj = out.kmObjetivoTexto.toIntOrNull()
-                    if (kmObj != null && kmObj > kmBase) {
-                        out = out.copy(intervaloKm = (kmObj - kmBase).toString())
-                    }
-                }
-                intervaloKmCambio || out.kmObjetivoTexto.isBlank() -> {
-                    val intervalo = out.intervaloKm.toIntOrNull()
-                    if (intervalo != null && intervalo > 0) {
-                        out = out.copy(
-                            kmObjetivoTexto = sumarKmSeguro(kmBase, intervalo)?.toString().orEmpty()
-                        )
+                    out = if (kmObj != null && kmObj > kmBase) {
+                        out.copy(intervaloKm = (kmObj - kmBase).toString())
+                    } else {
+                        out.copy(intervaloKm = "")
                     }
                 }
             }
         } else if (!CriterioAlerta.usaKm(out.criterio)) {
-            out = out.copy(kmObjetivoTexto = "")
+            out = out.copy(kmObjetivoTexto = "", intervaloKm = "")
         }
         return out
     }
@@ -546,10 +539,20 @@ class ProgramarAlertaViewModel(
                 put("cantidadTiempo", "Indica una cantidad de tiempo válida")
             if (CriterioAlerta.usaTiempo(b.criterio) && b.unidadTiempo !in setOf("DIAS", "SEMANAS", "MESES"))
                 put("unidadTiempo", "Elige días, semanas o meses")
-            if (CriterioAlerta.usaKm(b.criterio) && b.intervaloKm.toIntOrNull()?.let { it > 0 } != true)
-                put("intervaloKm", "Indica un intervalo de kilómetros válido")
+            if (CriterioAlerta.usaKm(b.criterio)) {
+                val kmObj = b.kmObjetivoTexto.toIntOrNull()
+                val intervalo = b.intervaloKm.toIntOrNull()
+                when {
+                    kmObj == null || kmObj <= 0 ->
+                        put("kmObjetivo", "Indica el kilometraje objetivo")
+                    kmActual != null && kmObj <= kmActual ->
+                        put("kmObjetivo", "Debe ser mayor al kilometraje de la base ($kmActual km)")
+                    intervalo == null || intervalo <= 0 ->
+                        put("kmObjetivo", "El kilometraje objetivo debe ser mayor a la base")
+                }
+            }
             if (CriterioAlerta.usaKm(b.criterio) && b.origenCalculo == "DESDE_HOY" && kmActual == null)
-                put("intervaloKm", "Se necesita kilometraje vigente para este criterio")
+                put("kmObjetivo", "Se necesita kilometraje vigente para este criterio")
             if (b.codigoTipo == "OTRO" && b.servicioOtro.isBlank())
                 put("servicioOtro", "Describe el servicio OTRO")
         }

@@ -46,7 +46,8 @@ data class EstadoNotificaciones(
     val mensaje: String? = null,
     val abriendoId: Long? = null,
     val detalle: DetalleNotificacion? = null,
-    val idResaltar: Long? = null
+    val idResaltar: Long? = null,
+    val marcandoTodas: Boolean = false
 )
 
 class NotificacionesViewModel(
@@ -84,6 +85,33 @@ class NotificacionesViewModel(
     }
 
     fun recargar() = cargar()
+
+    /** Marca todas las no leídas del titular como leídas. */
+    fun marcarTodasLeidas() {
+        if (_estado.value.marcandoTodas) return
+        if (_estado.value.contadorNoLeidasGlobal <= 0) return
+        viewModelScope.launch {
+            _estado.update { it.copy(marcandoTodas = true, mensaje = null) }
+            try {
+                val r = repository.marcarTodasLeidas()
+                _estado.update {
+                    it.copy(
+                        marcandoTodas = false,
+                        contadorNoLeidasGlobal = r.contadorNoLeidasGlobal,
+                        contadorLeidasGlobal = r.contadorLeidasGlobal
+                    )
+                }
+                cargar(silencioso = true)
+            } catch (e: Exception) {
+                _estado.update {
+                    it.copy(
+                        marcandoTodas = false,
+                        mensaje = (e as? IOException)?.message ?: "No se pudieron marcar como leídas."
+                    )
+                }
+            }
+        }
+    }
 
     /** Abre ficha de detalle (marca LEÍDA solo ese aviso; no navega aún). */
     fun abrirDetalle(item: NotificacionItem) {
