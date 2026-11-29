@@ -9,7 +9,7 @@ Desplegar **únicamente** el commit de `fix/soat-otra-perfil-recursion` (padre =
 | Rol | SHA |
 |-----|-----|
 | Producción actual (rollback) | `7f0bc9ef0d8edae6aafd27af4104a0268b3d6682` |
-| Candidato deploy | *(rellenar tras commit — ver INFORME_CIERRE_SOAT_OTRA_1.0.29.md)* |
+| Candidato deploy | `71f013f6fd2296e8416bb6b60b88fdd19997699a` |
 
 ## Conservar (sin tocar)
 

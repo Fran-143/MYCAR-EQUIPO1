@@ -4,6 +4,7 @@
 |------|--------|
 | APK | 1.0.29 / vc 101 (sin nueva APK) |
 | Backend prod actual | `7f0bc9ef0d8edae6aafd27af4104a0268b3d6682` |
+| Candidato (nuevo) | `71f013f6fd2296e8416bb6b60b88fdd19997699a` |
 | Delta | Solo anti-recursión `AseguradoraCatalogoService.perfil` + tests |
 | Rama | `fix/soat-otra-perfil-recursion` |
 | Migraciones nuevas | Ninguna |
