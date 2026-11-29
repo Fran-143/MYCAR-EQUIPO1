@@ -139,6 +139,10 @@ class MfaAdminIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.secciones.length()").value(4));
 
+        // Enroll ya consumió ultimo_paso_aceptado: esperar el siguiente periodo TOTP (30s)
+        // para no disparar MFA_PASO_REUSADO (401) en el login habitual — contrato de seguridad intacto.
+        awaitNextTotpPeriod();
+
         // Logout + login habitual + TOTP
         mvc.perform(post("/api/v1/auth/logout").header("Authorization","Bearer "+adminToken)).andExpect(status().isNoContent());
         JsonNode login2=json.readTree(mvc.perform(post("/api/v1/auth/login").contentType("application/json")
@@ -151,12 +155,16 @@ class MfaAdminIntegrationTest {
         mvc.perform(post("/api/v1/auth/mfa/verificar").header("Authorization","Bearer "+challenge2)
                 .contentType("application/json")
                 .content(json.writeValueAsBytes(Map.of("desafioId",desafio2,"codigo","000000"))))
-                .andExpect(status().isUnauthorized());
-        // TOTP ok
-        JsonNode ok=json.readTree(mvc.perform(post("/api/v1/auth/mfa/verificar").header("Authorization","Bearer "+challenge2)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("MFA_CODIGO_INVALIDO"));
+        // TOTP ok (paso nuevo; anti-reuso sigue activo)
+        var totpOk=mvc.perform(post("/api/v1/auth/mfa/verificar").header("Authorization","Bearer "+challenge2)
                 .contentType("application/json")
                 .content(json.writeValueAsBytes(Map.of("desafioId",desafio2,"codigo",currentTotp(secret)))))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+                .andReturn();
+        String totpBody=totpOk.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(200,totpOk.getResponse().getStatus(),"verificar TOTP: "+totpBody);
+        JsonNode ok=json.readTree(totpBody);
         assertEquals("ADMIN",ok.get("alcance").asText());
 
         // Recovery → reenroll sin panel
@@ -183,9 +191,15 @@ class MfaAdminIntegrationTest {
         assertThrows(MfaFailure.class,disabled::exigir);
     }
 
+    /** Evita colisión con ultimo_paso_aceptado del enroll en el mismo periodo de 30s. */
+    private static void awaitNextTotpPeriod()throws InterruptedException{
+        long periodMs=30_000L;
+        long wait=periodMs-(System.currentTimeMillis()%periodMs)+750L;
+        Thread.sleep(wait);
+    }
+
     private static String currentTotp(String secretBase32)throws Exception{
-        TotpService svc=new TotpService();
-        // Use same decode path as service by generating via eatthepath with decoded key from verify helper:
+        // Misma generación que TotpService (SHA1, 30s, 6 dígitos) — no relaja verificación.
         TimeBasedOneTimePasswordGenerator gen=new TimeBasedOneTimePasswordGenerator(Duration.ofSeconds(30),6);
         byte[] key=decode32(secretBase32);
         SecretKey sk=new SecretKeySpec(key,gen.getAlgorithm());
