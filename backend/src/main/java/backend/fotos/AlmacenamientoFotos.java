@@ -8,12 +8,32 @@ import backend.documentos.AlmacenamientoDocumentos;
  */
 public final class AlmacenamientoFotos {
     private final AlmacenamientoDocumentos delegate;
+    private final boolean persistente;
+    private final boolean rechazarFakeEnHosting;
 
     public AlmacenamientoFotos(AlmacenamientoDocumentos delegate) {
+        this(delegate, true, false);
+    }
+
+    public AlmacenamientoFotos(
+            AlmacenamientoDocumentos delegate,
+            boolean persistente,
+            boolean rechazarFakeEnHosting) {
         this.delegate = delegate;
+        this.persistente = persistente;
+        this.rechazarFakeEnHosting = rechazarFakeEnHosting;
+    }
+
+    public boolean esPersistente() {
+        return persistente;
     }
 
     public void guardar(String objectKey, byte[] contenido, String contentType) {
+        if (!persistente && rechazarFakeEnHosting) {
+            throw FotoException.storage(
+                    "Almacenamiento de fotos no configurado (modo fake). "
+                            + "Configure MYCAR_FOTOS_MODO=supabase y credenciales en el servidor.");
+        }
         delegate.guardar(objectKey, contenido, contentType);
     }
 

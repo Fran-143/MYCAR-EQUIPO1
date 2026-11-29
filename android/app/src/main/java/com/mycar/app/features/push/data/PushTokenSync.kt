@@ -260,30 +260,59 @@ object PushTokenSync {
         }
     }
 
-    /** Persiste rotación FCM hasta el próximo registro autenticado. */
+    /** Persiste rotación FCM en noBackupFilesDir (no SharedPreferences / no backup). */
     fun guardarTokenPendiente(context: Context, token: String) {
         if (token.isBlank()) return
-        context.applicationContext
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_PENDING_TOKEN, token)
-            .apply()
-        Log.i(TAG, "token pendiente guardado (enmascarado=${enmascarar(token)})")
+        try {
+            archivoTokenPendiente(context).writeText(token.trim())
+            // Limpia legado en prefs si existía.
+            context.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .remove(KEY_PENDING_TOKEN)
+                .apply()
+            Log.i(TAG, "token pendiente guardado (enmascarado=${enmascarar(token)})")
+        } catch (e: Exception) {
+            Log.i(TAG, "no se pudo guardar token pendiente: ${e.message}")
+        }
     }
 
-    private fun tokenPendiente(context: Context): String? =
-        context.applicationContext
+    private fun tokenPendiente(context: Context): String? {
+        try {
+            val f = archivoTokenPendiente(context)
+            if (f.isFile) {
+                return f.readText().trim().takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            /* ignore */
+        }
+        // Migración one-shot desde prefs antiguas.
+        val legacy = context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_PENDING_TOKEN, null)
             ?.takeIf { it.isNotBlank() }
+        if (legacy != null) {
+            guardarTokenPendiente(context, legacy)
+            return legacy
+        }
+        return null
+    }
 
     private fun limpiarTokenPendiente(context: Context) {
+        try {
+            archivoTokenPendiente(context).delete()
+        } catch (_: Exception) {
+            /* ignore */
+        }
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .remove(KEY_PENDING_TOKEN)
             .apply()
     }
+
+    private fun archivoTokenPendiente(context: Context): java.io.File =
+        java.io.File(context.applicationContext.noBackupFilesDir, "pending_fcm_token.txt")
 
     /**
      * Si el SO ya concedió POST_NOTIFICATIONS, actualiza RF48 a CONCEDIDO.

@@ -31,7 +31,8 @@ class DispositivoPushServiceTest {
         when(preferencias.consultar(12L)).thenReturn(Optional.of(
                 new ContratoPreferenciasNotificacion.PreferenciasResponse(true, true, true, "DENEGADO")));
         servicio = new DispositivoPushService(
-                dao, sender, preferencias, mock(RecordatorioKmJdbcDao.class), mock(JdbcTemplate.class));
+                dao, sender, preferencias, mock(RecordatorioKmJdbcDao.class), mock(JdbcTemplate.class),
+                true);
     }
 
     @Test

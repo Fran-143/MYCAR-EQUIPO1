@@ -39,10 +39,11 @@ public class PushSecurityConfiguration {
                         .authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/dispositivos-push/desvincular")
                         .authenticated()
+                        // Prueba técnica: solo ROLE_ADMIN (+ flag mycar.fcm.probar-habilitado).
                         .requestMatchers(HttpMethod.POST, "/api/v1/dispositivos-push/probar")
-                        .authenticated()
+                        .hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/dispositivos-push/probar-km")
-                        .authenticated()
+                        .hasAuthority("ROLE_ADMIN")
                         .anyRequest().denyAll())
                 .addFilterBefore(new SessionBearerFilter(sesiones, json), AnonymousAuthenticationFilter.class)
                 .build();

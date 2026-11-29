@@ -95,7 +95,9 @@ public class AdminSuscripcionesController {
     }
 
     @PostMapping(value = "/operaciones/{referencia}/verificar", produces = "application/json")
-    public ResponseEntity<ContratoPlanes.VerificarResponse> verificar(@PathVariable String referencia) {
+    public ResponseEntity<ContratoPlanes.VerificarResponse> verificar(
+            Authentication auth, @PathVariable String referencia) {
+        exigirMfaAdmin(principal(auth));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(service.verificarAdmin(referencia));
     }
