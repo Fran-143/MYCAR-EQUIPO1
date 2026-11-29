@@ -35,6 +35,41 @@ class ReglasResumenInicioTest {
         assertEquals(3L,elegido?.id)
         assertNull(ReglasResumenInicio.ultimoRealizado(listOf(m(9,"ANULADO","2026-10-27"))))
     }
+    @Test fun inicioPriorizaVencidasYLimitaTresSinCambiarListaOriginal() {
+        val lista = listOf(
+            ResumenAlertaInicio(1, "Próxima 1", "PROXIMA"),
+            ResumenAlertaInicio(2, "Vencida 2", "VENCIDA"),
+            ResumenAlertaInicio(3, "Próxima 3", "PROXIMA"),
+            ResumenAlertaInicio(4, "Vencida 4", "VENCIDA"),
+            ResumenAlertaInicio(5, "Vencida 5", "VENCIDA"),
+            ResumenAlertaInicio(6, "Atendida", "REALIZADA")
+        )
+        assertEquals(listOf(2L, 4L, 5L), ReglasResumenInicio.alertasDestacadas(lista).map { it.id })
+        assertEquals(6, lista.size)
+        assertEquals(listOf(2L, 1L), ReglasResumenInicio.alertasDestacadas(lista.take(2)).map { it.id })
+    }
+
+    @Test fun inicioMuestraTresMantenimientosRealizadosMasRecientes() {
+        fun m(id: Long, estado: String, fecha: String) =
+            MantenimientoHistorial(id, "FRENOS", "Frenos", null, LocalDate.parse(fecha), 50000, estado, null)
+        val lista = listOf(
+            m(1, "REALIZADO", "2026-11-25"),
+            m(2, "REALIZADO", "2026-11-28"),
+            m(3, "REALIZADO", "2026-11-28"),
+            m(4, "ANULADO", "2026-11-30"),
+            m(5, "REALIZADO", "2026-11-29"),
+            m(6, "REALIZADO", "2026-11-27")
+        )
+        assertEquals(listOf(5L, 3L, 2L), ReglasResumenInicio.mantenimientosRecientes(lista).map { it.id })
+        assertEquals(5L, ReglasResumenInicio.ultimoRealizado(lista)?.id)
+    }
+
+    @Test fun inicioMuestraTresTalleresRegistradosMasRecientes() {
+        val lista = listOf(4L, 1L, 3L, 2L).map { ResumenTallerInicio(it, "Taller $it") }
+        assertEquals(listOf(4L, 3L, 2L), ReglasResumenInicio.talleresRecientes(lista).map { it.id })
+        assertTrue(ReglasResumenInicio.talleresRecientes(emptyList()).isEmpty())
+    }
+
     @Test fun barraTieneExactamenteLasCuatroSeccionesSolicitadas() {
         assertEquals(listOf("Inicio","Vehículos","Historial","Alertas"),SeccionMyCar.entries.map { it.titulo })
     }

@@ -191,7 +191,7 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
                             bAlertas.alertas.isEmpty() ->
                                 EstadoBloqueInicio("No tienes alertas próximas o vencidas.")
                             else -> {
-                                bAlertas.alertas.forEach { a ->
+                                ReglasResumenInicio.alertasDestacadas(bAlertas.alertas).forEach { a ->
                                     val tono = colorEstadoInicio(a.estado)
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -216,15 +216,16 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
                     TarjetaInicio(acento = true) {
                         EncabezadoBloqueInicio("Talleres", Icons.Outlined.Storefront)
                         val bTaller = estado.bloques
-                        val taller = bTaller?.ultimoTaller
+                        val talleres = bTaller?.talleresRecientes.orEmpty()
+                            .ifEmpty { listOfNotNull(bTaller?.ultimoTaller) }.take(3)
                         when {
                             bTaller == null || bTaller.talleresDisponibilidad == DisponibilidadInicio.CARGANDO ->
                                 EstadoBloqueInicio("Consultando talleres…", cargando = true)
                             bTaller.talleresDisponibilidad == DisponibilidadInicio.NO_DISPONIBLE ->
                                 EstadoBloqueInicio("No se pudieron cargar los talleres.")
-                            taller == null ->
+                            talleres.isEmpty() ->
                                 EstadoBloqueInicio("Aún no tienes talleres registrados.")
-                            else -> {
+                            else -> talleres.forEach { taller ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -250,27 +251,30 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
                     TarjetaInicio(acento = true) {
                         EncabezadoBloqueInicio("Mantenimientos", Icons.Outlined.Handyman)
                         val b = estado.bloques
-                        val m = b?.ultimoMantenimiento
+                        val recientes = b?.mantenimientosRecientes.orEmpty()
+                            .ifEmpty { listOfNotNull(b?.ultimoMantenimiento) }.take(3)
                         when {
                             b == null || b.historial == DisponibilidadInicio.CARGANDO ->
                                 EstadoBloqueInicio("Consultando último servicio…", cargando = true)
                             b.historial == DisponibilidadInicio.NO_DISPONIBLE ->
                                 EstadoBloqueInicio("No se pudo consultar el último mantenimiento.")
-                            m == null ->
+                            recientes.isEmpty() ->
                                 EstadoBloqueInicio("Aún no tienes mantenimientos registrados.")
-                            else -> Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                IconoAcento(Icons.Outlined.Build)
-                                Column(Modifier.weight(1f)) {
-                                    Text(m.titulo, color = tinta, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        m.fecha.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-PE"))) +
-                                            " · " + String.format(Locale.US, "%,d", m.kmServicio).replace(',', ' ') + " km",
-                                        color = muted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
+                            else -> recientes.forEach { m ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    IconoAcento(Icons.Outlined.Build)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(m.titulo, color = tinta, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            m.fecha.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-PE"))) +
+                                                " · " + String.format(Locale.US, "%,d", m.kmServicio).replace(',', ' ') + " km",
+                                            color = muted,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
                                 }
                             }
                         }

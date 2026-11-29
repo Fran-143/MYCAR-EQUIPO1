@@ -27,7 +27,11 @@ data class BloquesInicio(
     val alertasDisponibilidad: DisponibilidadInicio = DisponibilidadInicio.CARGANDO,
     val totalAlertas: Int = 0,
     val ultimoTaller: ResumenTallerInicio? = null,
-    val talleresDisponibilidad: DisponibilidadInicio = DisponibilidadInicio.CARGANDO
+    val talleresDisponibilidad: DisponibilidadInicio = DisponibilidadInicio.CARGANDO,
+    /** Hasta tres registros para Inicio; no limita el historial completo. */
+    val mantenimientosRecientes: List<MantenimientoHistorial> = emptyList(),
+    /** Hasta tres talleres del catálogo; no limita la lista completa. */
+    val talleresRecientes: List<ResumenTallerInicio> = emptyList()
 )
 data class EstadoResumenInicio(
     val fase: FaseInicio = FaseInicio.SIN_SESION,
@@ -55,7 +59,22 @@ object ReglasResumenInicio {
         return anterior?.takeIf { id -> vehiculos.any { it.idVehiculo == id } }
             ?: vehiculos.single { it.principal }.idVehiculo
     }
-    fun ultimoRealizado(lista: List<MantenimientoHistorial>): MantenimientoHistorial? = lista
-        .filter { it.estado == "REALIZADO" }
-        .maxWithOrNull(compareBy<MantenimientoHistorial> { it.fecha }.thenBy { it.id })
+    /** El Inicio muestra solo los tres últimos servicios realizados, sin anulados. */
+    fun mantenimientosRecientes(lista: List<MantenimientoHistorial>): List<MantenimientoHistorial> =
+        lista.filter { it.estado.equals("REALIZADO", ignoreCase = true) }
+            .sortedWith(compareByDescending<MantenimientoHistorial> { it.fecha }.thenByDescending { it.id })
+            .take(3)
+
+    fun ultimoRealizado(lista: List<MantenimientoHistorial>): MantenimientoHistorial? =
+        mantenimientosRecientes(lista).firstOrNull()
+
+    /** Primero vencidas; dentro del mismo estado se conserva el orden devuelto por el backend. */
+    fun alertasDestacadas(lista: List<ResumenAlertaInicio>): List<ResumenAlertaInicio> =
+        lista.filter { it.estado.equals("VENCIDA", ignoreCase = true) || it.estado.equals("PROXIMA", ignoreCase = true) }
+            .sortedBy { if (it.estado.equals("VENCIDA", ignoreCase = true)) 0 else 1 }
+            .take(3)
+
+    /** Los tres talleres activos más recientemente registrados (id descendente). */
+    fun talleresRecientes(lista: List<ResumenTallerInicio>): List<ResumenTallerInicio> =
+        lista.sortedByDescending { it.id }.take(3)
 }
