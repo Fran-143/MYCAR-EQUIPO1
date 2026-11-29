@@ -1,0 +1,5 @@
+0538A90165D8C2BFDE353FBF58408449E6725CB2625F4FC41593A6528DD4635A
+# SHA-256 del APK 1.0.27 (vc 99) medido en auditoría 2026-11-28
+# sobre android/app/build/outputs/apk/release/app-release.apk
+# Firma: CN=MyCar Release … Cert SHA-256: b71e6b47bfd91d741433287d5750ca75d2f5909317ceaf6d88b9717b574345fd
+# Binario original: NO disponible en este respaldo (recuperar desde Samsung).
