@@ -8,22 +8,22 @@
 | Campo | Valor |
 |-------|-------|
 | Rama | `integracion/hardening-p1-sobre-render-free` |
-| Tip (docs+código) | **`795cb05`** (o tip actual de la rama; backend idéntico a `19a5a02`) |
-| Hardening código | `19a5a02` / `b9ae5ec` |
-| Prod actual | `deploy/render-free` @ **`48c65fa`** |
+| Tip a desplegar | **`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`** |
+| Hardening código | incluido en ese tip (`19a5a02` / `b9ae5ec` + MFA test fix) |
+| Prod / rollback | **`48c65fadc016736d882fb770648510d0f19d11cf`** |
 | Migraciones nuevas en el tip | **Ninguna** (Flyway off en Render) |
 
-`git diff 19a5a02..795cb05 -- backend/src/main` → vacío (solo docs después).
+APK objetivo: MyCar **1.0.29 / versionCode 101** (sin regenerar).
 
 ## Cómo desplegar sin sobrescribir `deploy/render-free`
 
 1. En Render Dashboard → servicio `mycar-backend` → Settings.  
 2. Anotar SHA desplegado (esperado `48c65fa`) y si Auto-Deploy está ON/OFF.  
 3. **Opción recomendada (sin tocar la rama de prod):**  
-   - Branch de deploy temporal = `integracion/hardening-p1-sobre-render-free`  
-   - Manual Deploy del commit **`795cb05`** (o tip).  
+   - Branch = `integracion/hardening-p1-sobre-render-free`  
+   - Manual Deploy del commit **`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`**.  
 4. **No** force-push. **No** reset de `deploy/render-free`.  
-5. Tras smoke OK (opcional): PR/merge **fast-forward o merge commit** de integración → `deploy/render-free` desde GitHub; o dejar Render apuntando a la rama de integración.  
+5. Tras smoke OK (opcional): PR/merge a `deploy/render-free`; o dejar Render en la rama de integración.  
 6. No rotar secretos · plan Free · Neon intacto.
 
 ### Efecto de cambiar de rama en Render
@@ -32,7 +32,7 @@ Render construye el Dockerfile del SHA elegido. La app pasa de `48c65fa` → tip
 
 ## Rollback
 
-Manual Deploy de **`48c65fa`**. Samsung mantiene APK 1.0.29.
+Manual Deploy de **`48c65fadc016736d882fb770648510d0f19d11cf`**. Samsung mantiene APK 1.0.29.
 
 ## Autodeploy
 
@@ -52,11 +52,13 @@ Registro vía verificación/OTP (POST directo `/registro` = 410 por diseño), lo
 
 | Ítem | Estado |
 |------|--------|
-| Modos FOTOS/DOCUMENTOS | **Confirmados supabase** (propietario) |
-| Buckets esperados en código | `mycar-fotos-privadas`, `mycar-documentos-privados` |
-| Existencia + Private en Dashboard Storage | **PENDIENTE humano** |
-| Persistencia E2E | **PENDIENTE post-deploy** (cuenta ficticia) |
+| Modos FOTOS/DOCUMENTOS | **Confirmados supabase** (propietario, Render) |
+| Buckets | `mycar-fotos-privadas`, `mycar-documentos-privados` |
+| Existencia + Private (Dashboard) | **VERIFICADO** — Public desactivado; fotos 5 MB JPG/PNG; docs 10 MB JPG/PNG/PDF |
+| Persistencia / subida / lectura E2E | **PENDIENTE post-deploy** (cuenta ficticia; ≠ comprobación Dashboard) |
 | IDOR paths / firmadas / borrado | Código + unitarios OK |
+
+Ver `SUPABASE_BUCKETS_VERIFICADOS_DASHBOARD.md`.
 
 ## Pruebas esta sesión (Docker Desktop OK)
 
@@ -65,9 +67,9 @@ Registro vía verificación/OTP (POST directo `/registro` = 410 por diseño), lo
 | IDOR + outbox + probar* + fotos (previos) | PASS |
 | `RegistroVehiculoServicePostgresTest` + `ConsultaRegistroVehiculoPostgresTest` | **PASS** (PG desechable) |
 | `RegistroMantenimientoJdbcDaoTest` + `RegistroMantenimientoConcurrenciaTest` | **PASS** (PG desechable) |
-| `MfaAdminIntegrationTest` | **4 PASS / 1 FAIL** (`ea04a12` TOTP→401; no tocamos MFA) |
-| `scripts/test_rf02.py` (registro directo) | **FAIL esperado por contrato** — `/api/v1/auth/registro` responde **410** `REGISTRO_REQUIERE_VERIFICACION` (OTP); tests RF02 antiguos. **No es regresión del hardening** (registro no modificado vs `48c65fa`). |
-| `MvpDatabaseTest` vía script RF08 | FAIL aserción count 25→52 (suite obsoleta); migraciones reales OK |
+| `MfaAdminIntegrationTest` | **5/5 PASS** (test alineado a anti-reuso TOTP) |
+| Registro HTTP OTP (410) + servicio Free | **PASS** |
+| Migraciones MVP conteo actualizado | **PASS** (asserción fija 25 retirada) |
 
 Neon producción: **no usada**.
 
@@ -77,5 +79,6 @@ Ver `CHECKLIST_POST_DEPLOY_1.0.29.md` (ampliado abajo).
 
 ## Veredicto
 
-**GO** para autorizar deploy de `integracion/hardening-p1-sobre-render-free` @ **`795cb05`**.  
-**GO ≠ autorización.** Esperar OK explícito del propietario.
+**GO** para autorizar deploy de `integracion/hardening-p1-sobre-render-free` @ **`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`**.  
+Buckets privados **verificados** en Dashboard; E2E persistencia **pendiente post-deploy**.  
+**GO ≠ autorización.** Esperar OK explícito del propietario. **No desplegado.**

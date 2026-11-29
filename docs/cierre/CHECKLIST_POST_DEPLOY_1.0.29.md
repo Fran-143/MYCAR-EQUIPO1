@@ -1,7 +1,8 @@
 # Checklist post-deploy (PENDIENTE hasta ejecutar)
 
 Usar **solo** cuentas/vehículos/placas de prueba. No datos reales.  
-Deploy esperado: `integracion/hardening-p1-sobre-render-free` @ `795cb05`.
+Deploy esperado: `integracion/hardening-p1-sobre-render-free` @ `7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`.  
+Buckets PRIVATE ya verificados en Dashboard; esta lista cubre **E2E** (persistencia, etc.).
 
 ## API / salud
 - [ ] `GET /actuator/health` → UP  
@@ -34,4 +35,4 @@ Deploy esperado: `integracion/hardening-p1-sobre-render-free` @ `795cb05`.
 
 ## Cierre
 - [ ] Sin regresiones UI núcleo  
-- [ ] Si falla crítico → rollback `48c65fa`  
+- [ ] Si falla crítico → rollback `48c65fadc016736d882fb770648510d0f19d11cf`  

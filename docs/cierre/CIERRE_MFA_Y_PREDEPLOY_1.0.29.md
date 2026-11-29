@@ -37,15 +37,20 @@ Registro OTP, sandbox P14D/ILIMITADA: **intactos** en código de producto.
 
 ## Supabase
 
-Modos confirmados `supabase`. Buckets esperados: `mycar-fotos-privadas`, `mycar-documentos-privados`.  
-**Private/existencia Dashboard Storage: PENDIENTE humano.** Persistencia E2E: post-deploy.
+| Control | Estado |
+|---------|--------|
+| `MYCAR_FOTOS_MODO` / `MYCAR_DOCUMENTOS_MODO` | **Confirmados = supabase** (Render) |
+| `mycar-fotos-privadas` | **Existe + PRIVATE** (Dashboard; Public desactivado; 5 MB JPG/PNG) |
+| `mycar-documentos-privados` | **Existe + PRIVATE** (Dashboard; Public desactivado; 10 MB JPG/PNG/PDF) |
+| Persistencia / subida / lectura E2E | **PENDIENTE post-deploy** (no confundir con lo anterior) |
+
+Detalle: `SUPABASE_BUCKETS_VERIFICADOS_DASHBOARD.md`.
 
 ## SHA exacto a desplegar
 
-**Tip de rama (usar este):** `dab951e9abd4b52e0f826e1faf87987626af9c95`  
-Incluye fix MFA test `d7fb9b955e553e15fda4e26d4b0ffbbd2a8adc63` + docs.  
+**`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`**  
 Rama: `integracion/hardening-p1-sobre-render-free`.  
-Prod actual: `48c65fadc016736d882fb770648510d0f19d11cf`.
+Prod / rollback: **`48c65fadc016736d882fb770648510d0f19d11cf`**.
 
 ## Procedimiento Render (commit específico)
 
@@ -60,9 +65,8 @@ Redeploy SHA **`48c65fadc016736d882fb770648510d0f19d11cf`**.
 
 ## Riesgos abiertos
 
-- Buckets Private sin evidencia Dashboard.  
-- Persistencia fotos/docs E2E post-deploy.  
-- Auth IT RF02 (`AuthenticationIntegrationTest` / `LoginFlowTest`) aún con aserciones antiguas de códigos de cuenta — **fuera del alcance OTP/MFA**; no bloquean este cierre.
+- Persistencia fotos/docs E2E post-deploy (buckets ya privados verificados).  
+- Auth IT RF02 (`AuthenticationIntegrationTest` / `LoginFlowTest`) aserciones antiguas de códigos de cuenta — fuera de OTP/MFA; no bloquean este cierre.
 
 ## Veredicto
 

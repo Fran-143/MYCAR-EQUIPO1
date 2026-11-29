@@ -7,7 +7,7 @@
 | Vehículos PG (`Registro*` + `Consulta*`) | **31 PASS** |
 | Mantenimientos PG (JdbcDao + Concurrencia) | **15 PASS** |
 | IDOR A≠B | **11 PASS** |
-| MFA admin IT | **4 PASS / 1 FAIL** (`ea04a12` verificar TOTP 401) |
+| MFA admin IT | **5/5 PASS** (fix test anti-reuso TOTP) |
 | Seguridad unitaria previa (outbox, probar*, fotos) | PASS |
 | Docker Desktop | Arrancado y usable |
 
@@ -23,14 +23,14 @@
 
 ## C. Buckets Supabase
 
-Código/blueprint: `mycar-fotos-privadas`, `mycar-documentos-privados`.  
-Modos: **confirmados supabase**.  
-Private/existencia Dashboard Storage: **PENDIENTE humano**.
+Modos supabase + buckets **existen y son PRIVATE** — **verificados en Dashboard** por el propietario  
+(`mycar-fotos-privadas` 5 MB; `mycar-documentos-privados` 10 MB).  
+Persistencia E2E: **sigue pendiente** (post-deploy).
 
 ## D. Rama / commit
 
-`integracion/hardening-p1-sobre-render-free` · tip con docs de cierre (código = `19a5a02`).  
-Desplegar tip de esa rama (p. ej. `795cb05` o tip docs posterior).
+`integracion/hardening-p1-sobre-render-free` @ **`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`**.  
+Rollback: **`48c65fadc016736d882fb770648510d0f19d11cf`**.
 
 ## E. Procedimiento
 
@@ -38,7 +38,7 @@ Manual Deploy de la rama de integración · no force-push · no reemplazar destr
 
 ## F. Rollback
 
-Redeploy **`48c65fa`**.
+Redeploy **`48c65fadc016736d882fb770648510d0f19d11cf`**.
 
 ## G. Compatibilidad Android
 
@@ -50,10 +50,10 @@ Conservadas (incl. OTP/verificación, sandbox, P14D, push reales, keepalive). Ha
 
 ## I. Riesgos
 
-Buckets Private sin ver · persistencia E2E · 1 fallo MFA IT · cold start Free.
+Persistencia E2E fotos/docs (post-deploy; buckets PRIVATE ya verificados) · cold start Free.
 
 ## J. Veredicto
 
 # **GO**
 
-Listo para **tu** autorización explícita de deploy. **No desplegado.**
+Buckets Dashboard verificados. Listo para **tu** autorización explícita de deploy. **No desplegado.**

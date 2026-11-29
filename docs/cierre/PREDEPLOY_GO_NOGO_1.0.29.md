@@ -2,8 +2,8 @@
 
 **Fecha:** 2026-11-29  
 **Rama:** `integracion/hardening-p1-sobre-render-free`  
-**Commit a desplegar:** `19a5a02`  
-**Prod actual:** `deploy/render-free` @ `48c65fa`  
+**Commit a desplegar:** `7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`  
+**Prod / rollback:** `48c65fadc016736d882fb770648510d0f19d11cf`  
 **Despliegue:** **NO ejecutado** (sin autorización expresa)
 
 ---
@@ -20,19 +20,18 @@ Con `modo=supabase` el bean **fake no se selecciona**.
 
 ## B. Buckets — privados / verificados
 
-| Esperado (blueprint) | Verificación en vivo |
-|----------------------|----------------------|
-| `mycar-fotos-privadas` | **PENDIENTE** confirmación humana: existe + **Private** |
-| `mycar-documentos-privados` | **PENDIENTE** confirmación humana: existe + **Private** |
+| Bucket | Dashboard (propietario) |
+|--------|-------------------------|
+| `mycar-fotos-privadas` | **VERIFICADO**: existe · Public desactivado (PRIVATE) · 5 MB JPG/PNG |
+| `mycar-documentos-privados` | **VERIFICADO**: existe · Public desactivado (PRIVATE) · 10 MB JPG/PNG/PDF |
 
-Sin acceso al Dashboard Supabase Storage desde este agente.  
-Confirmar solo: `fotos_bucket=…`, `docs_bucket=…`, `private=sí/no` — **sin secretos**.
+Ver `SUPABASE_BUCKETS_VERIFICADOS_DASHBOARD.md`.
 
 ## C. Persistencia
 
-**PENDIENTE prueba de extremo a extremo** (subida → reinicio app → recuperación).  
-Motivo: requiere sesión autenticada + objeto real en Storage; no se tocarán datos reales ni se cambiarán variables.  
-Queda en smoke **post-deploy** con cuenta/vehículo **ficticios**.
+**PENDIENTE E2E** (subida → reinicio app → recuperación).  
+**No** equivale a la verificación de existencia/privacidad del Dashboard (§B).  
+Smoke **post-deploy** con cuenta/vehículo **ficticios**.
 
 ### Controles de código ya verificados
 
@@ -106,30 +105,28 @@ Registro/OTP/login, vehículos/km/mantenimientos, SOAT/TIVE/licencia, alertas/no
 
 ## J. Commit exacto a desplegar
 
-`integracion/hardening-p1-sobre-render-free` @ **`19a5a02`**
+`integracion/hardening-p1-sobre-render-free` @ **`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`**
 
 ## K. Procedimiento de despliegue (solo con OK humano)
 
-1. Anotar SHA actual en Render Events (esperado `48c65fa`).  
-2. Confirmar buckets privados (§B) si aún no.  
-3. Render → Manual Deploy desde rama `integracion/hardening-p1-sobre-render-free` @ `19a5a02`.  
+1. Anotar SHA actual en Render Events (esperado `48c65fadc016736d882fb770648510d0f19d11cf`).  
+2. Buckets privados ya verificados (§B).  
+3. Render → Manual Deploy @ **`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`**.  
 4. **No** force-push; **no** sobrescribir `deploy/render-free` destructivamente (merge/PR opcional tras smoke).  
 5. No rotar secretos; plan Free; Flyway off.  
 6. Esperar health/liveness UP.  
-7. Ejecutar checklist post-deploy (§N docs).
+7. Ejecutar checklist post-deploy (E2E persistencia, etc.).
 
-Autodeploy: blueprint **no** declara `autoDeploy`; usar **manual** salvo que el Dashboard diga lo contrario (verificar humano).
+Autodeploy: blueprint **no** declara `autoDeploy`; preferir **manual**.
 
 ## L. Rollback
 
-Redeploy **`48c65fa`**. Mantener APK 1.0.29. Neon/secretos sin cambio.
+Redeploy **`48c65fadc016736d882fb770648510d0f19d11cf`**. Mantener APK 1.0.29. Neon/secretos sin cambio.
 
 ## M. Riesgos residuales
 
-1. Buckets Private no verificados desde este agente.  
-2. Persistencia E2E fotos/docs pendiente (post-deploy, cuenta ficticia).  
-3. 52 skips JDBC/MFA IT sin Docker.  
-4. Cold start Free.
+1. Persistencia E2E fotos/docs pendiente (post-deploy; buckets ya PRIVATE verificados).  
+2. Cold start Free.
 
 ## N. Veredicto
 
