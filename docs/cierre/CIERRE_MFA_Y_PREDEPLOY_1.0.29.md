@@ -42,9 +42,9 @@ Modos confirmados `supabase`. Buckets esperados: `mycar-fotos-privadas`, `mycar-
 
 ## SHA exacto a desplegar
 
-Se publica en el commit de este cierre (ver `git rev-parse HEAD` tras push).  
+**`d7fb9b955e553e15fda4e26d4b0ffbbd2a8adc63`**  
 Rama: `integracion/hardening-p1-sobre-render-free`.  
-Prod: `48c65fadc016736d882fb770648510d0f19d11cf`.
+Prod actual: `48c65fadc016736d882fb770648510d0f19d11cf`.
 
 ## Procedimiento Render (commit específico)
 
