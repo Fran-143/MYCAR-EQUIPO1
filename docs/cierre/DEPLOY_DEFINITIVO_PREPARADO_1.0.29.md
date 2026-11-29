@@ -18,13 +18,15 @@ APK objetivo: MyCar **1.0.29 / versionCode 101** (sin regenerar).
 ## Cómo desplegar sin sobrescribir `deploy/render-free`
 
 1. En Render Dashboard → servicio `mycar-backend` → Settings.  
-2. Anotar SHA desplegado (esperado `48c65fa`) y si Auto-Deploy está ON/OFF.  
-3. **Opción recomendada (sin tocar la rama de prod):**  
-   - Branch = `integracion/hardening-p1-sobre-render-free`  
-   - Manual Deploy del commit **`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`**.  
-4. **No** force-push. **No** reset de `deploy/render-free`.  
-5. Tras smoke OK (opcional): PR/merge a `deploy/render-free`; o dejar Render en la rama de integración.  
-6. No rotar secretos · plan Free · Neon intacto.
+2. Anotar SHA desplegado (esperado `48c65fadc016736d882fb770648510d0f19d11cf`) y Auto-Deploy ON/OFF (**preferir off**).  
+3. **Sin tocar Git `deploy/render-free`:**  
+   - Branch del servicio = `integracion/hardening-p1-sobre-render-free` **o**  
+   - Manual Deploy del commit exacto **`7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`**.  
+4. Alternativa API: `scripts/deploy_commit_render.ps1` + `RENDER_API_KEY` (nunca en chat).  
+5. **No** force-push. **No** reset de `deploy/render-free`.  
+6. Tras smoke OK (opcional): PR/merge a `deploy/render-free`.  
+7. No rotar secretos · plan Free · Neon intacto.  
+8. Estado actual del intento autorizado: ver `INFORME_DEPLOY_AUTORIZADO_BLOQUEO_AUTH.md`.
 
 ### Efecto de cambiar de rama en Render
 
