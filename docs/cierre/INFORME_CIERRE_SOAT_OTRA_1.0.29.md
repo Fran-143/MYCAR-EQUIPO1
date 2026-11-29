@@ -33,12 +33,13 @@ Auditoría RO: ambas PENDIENTE MANTENIMIENTO del mismo usuario (13 / QAA101), pr
 
 ## H. Nuevo commit completo
 
-`71f013f6fd2296e8416bb6b60b88fdd19997699a`  
-Padre: `7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`
+- Fix código SOAT: `71f013f6fd2296e8416bb6b60b88fdd19997699a`  
+  Padre: `7f0bc9ef0d8edae6aafd27af4104a0268b3d6682`
+- Tip rama (docs A–O + fix): `1747a9b9b30337152281b3b6be801c26793859ad`
 
 ## I. Rama de despliegue
 
-`fix/soat-otra-perfil-recursion`
+`fix/soat-otra-perfil-recursion` → `origin/fix/soat-otra-perfil-recursion`
 
 ## J. Compatibilidad Android
 
@@ -46,7 +47,7 @@ APK **1.0.29 / vc 101** — sin cambios de contrato; solo elimina 500 en OTRA/no
 
 ## K. Plan de despliegue
 
-Manual Deploy en Render del SHA **H** cuando el usuario autorice. Conservar env, Neon, Supabase, Firebase, Cloudflare. Ver `DEPLOY_SOAT_OTRA_PREPARADO_1.0.29.md`.  
+Manual Deploy en Render del **tip** `1747a9b9b30337152281b3b6be801c26793859ad` (incluye el fix) cuando el usuario autorice. Conservar env, Neon, Supabase, Firebase, Cloudflare. Ver `DEPLOY_SOAT_OTRA_PREPARADO_1.0.29.md`.  
 **No desplegado en esta sesión.**
 
 ## L. Rollback
