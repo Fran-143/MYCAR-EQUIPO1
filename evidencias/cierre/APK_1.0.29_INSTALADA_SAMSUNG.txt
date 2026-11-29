@@ -1,0 +1,4 @@
+﻿APK candidata 1.0.29 vc101
+SHA-256: 99FEC41ED792AEBF02F0B0731A7B90AC66C92F493E2A9A6A2EC3E06258FA53DA
+Instalada Samsung: SAME=True (pull post-update)
+Firma: CN=MyCar Release cert b71e6b47...574345fd
