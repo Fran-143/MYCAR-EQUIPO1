@@ -73,7 +73,7 @@ class RemoteResumenInicioRepository(
             }
         }
         val talleresAsync = async {
-            val repo = talleres ?: return@async null to DisponibilidadInicio.NO_DISPONIBLE
+            val repo = talleres ?: return@async emptyList<ResumenTallerInicio>() to DisponibilidadInicio.NO_DISPONIBLE
             try {
                 val recientes = ReglasResumenInicio.talleresRecientes(repo.listarActivos().map { t ->
                     ResumenTallerInicio(
