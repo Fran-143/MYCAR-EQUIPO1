@@ -283,28 +283,29 @@ public class OutboxPushService {
                     """, rs -> rs.next() && rs.getBoolean(1), f.idNotificacion());
             return Boolean.TRUE.equals(ok);
         }
-        // Resumen: si tiene alertas vinculadas, al menos una debe seguir operativa
+        // Resumen: exige al menos una alerta vinculada aún operativa.
+        // Junction vacío tras purga RF65 ≠ “válido” (H-P1-09).
         List<Long> ids = outbox.alertasDeOutbox(f.idOutbox());
-        if (!ids.isEmpty()) {
-            for (Long idAlerta : ids) {
-                Boolean ok = jdbc.query("""
-                        SELECT EXISTS (
-                            SELECT 1
-                            FROM mycar.alerta a
-                            JOIN mycar.vehiculo v ON v.id_vehiculo = a.id_vehiculo
-                            WHERE a.id_alerta = ?
-                              AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
-                              AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
-                              AND v.estado_vehiculo = 'ACTIVO'
-                        )
-                        """, rs -> rs.next() && rs.getBoolean(1), idAlerta);
-                if (Boolean.TRUE.equals(ok)) {
-                    return true;
-                }
-            }
+        if (ids.isEmpty()) {
             return false;
         }
-        return true;
+        for (Long idAlerta : ids) {
+            Boolean ok = jdbc.query("""
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM mycar.alerta a
+                        JOIN mycar.vehiculo v ON v.id_vehiculo = a.id_vehiculo
+                        WHERE a.id_alerta = ?
+                          AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
+                          AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
+                          AND v.estado_vehiculo = 'ACTIVO'
+                    )
+                    """, rs -> rs.next() && rs.getBoolean(1), idAlerta);
+            if (Boolean.TRUE.equals(ok)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean rf48Permite(long usuario, String categoria) {

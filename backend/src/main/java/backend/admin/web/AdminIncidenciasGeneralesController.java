@@ -59,6 +59,7 @@ public class AdminIncidenciasGeneralesController {
             Authentication auth,
             @PathVariable String codigo,
             @RequestBody(required = false) ContratoSoporte.ObservacionRequest body) {
+        exigirMfaReciente(auth);
         String obs = body == null ? null : body.observacion();
         return soporte.aceptarGeneral(adminId(auth), codigo, obs);
     }
@@ -68,6 +69,7 @@ public class AdminIncidenciasGeneralesController {
             Authentication auth,
             @PathVariable String codigo,
             @RequestBody(required = false) ContratoSoporte.ObservacionRequest body) {
+        exigirMfaReciente(auth);
         String obs = body == null ? null : body.observacion();
         return soporte.iniciarAtencionGeneral(adminId(auth), codigo, obs);
     }

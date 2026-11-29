@@ -106,28 +106,21 @@ public class EliminacionVehiculoDao {
                 WHERE id_vehiculo = ? AND foto_storage_object_key IS NOT NULL AND btrim(foto_storage_object_key) <> ''
                 """, (rs, n) -> rs.getString(1), idVehiculo, idVehiculo, idVehiculo);
 
-        // Alertas → historial / notificaciones / outbox (RESTRICT antes de borrar alerta)
+        // H-P1-09: invalidar outbox ANTES de borrar junctions (evita push fantasma).
+        // 1) Resúmenes/individuales ligados por junction alerta del vehículo.
         jdbc.update("""
-                DELETE FROM mycar.historial_alerta h
-                USING mycar.alerta a
-                WHERE h.id_alerta = a.id_alerta AND a.id_vehiculo = ?
+                UPDATE mycar.outbox_push o
+                SET estado = 'OMITIDO',
+                    ultimo_error = COALESCE(ultimo_error, 'vehiculo_eliminado'),
+                    actualizado_utc = clock_timestamp()
+                WHERE o.estado IN ('PENDIENTE', 'ERROR')
+                  AND EXISTS (
+                    SELECT 1 FROM mycar.outbox_push_alerta opa
+                    JOIN mycar.alerta a ON a.id_alerta = opa.id_alerta
+                    WHERE opa.id_outbox = o.id_outbox AND a.id_vehiculo = ?
+                  )
                 """, idVehiculo);
-        jdbc.update("""
-                DELETE FROM mycar.outbox_push_alerta o
-                USING mycar.alerta a
-                WHERE o.id_alerta = a.id_alerta AND a.id_vehiculo = ?
-                """, idVehiculo);
-        jdbc.update("""
-                DELETE FROM mycar.alerta_push_control c
-                USING mycar.alerta a
-                WHERE c.id_alerta = a.id_alerta AND a.id_vehiculo = ?
-                """, idVehiculo);
-        // Outbox → notificaciones del vehículo (RF43 KM y resúmenes)
-        jdbc.update("""
-                DELETE FROM mycar.outbox_push_notificacion opn
-                USING mycar.notificacion n
-                WHERE opn.id_notificacion = n.id_notificacion AND n.id_vehiculo = ?
-                """, idVehiculo);
+        // 2) Outbox con id_alerta / id_notificacion del vehículo.
         jdbc.update("""
                 UPDATE mycar.outbox_push o
                 SET id_alerta = NULL,
@@ -136,21 +129,34 @@ public class EliminacionVehiculoDao {
                             SELECT n.id_notificacion FROM mycar.notificacion n WHERE n.id_vehiculo = ?
                         ) THEN NULL ELSE o.id_notificacion END,
                     estado = CASE WHEN o.estado IN ('PENDIENTE', 'ERROR') THEN 'OMITIDO' ELSE o.estado END,
+                    ultimo_error = CASE
+                        WHEN o.estado IN ('PENDIENTE', 'ERROR')
+                        THEN COALESCE(o.ultimo_error, 'vehiculo_eliminado')
+                        ELSE o.ultimo_error END,
                     actualizado_utc = clock_timestamp()
                 WHERE o.id_alerta IN (SELECT id_alerta FROM mycar.alerta WHERE id_vehiculo = ?)
                    OR o.id_notificacion IN (SELECT id_notificacion FROM mycar.notificacion WHERE id_vehiculo = ?)
                 """, idVehiculo, idVehiculo, idVehiculo);
-        // Resúmenes pendientes que aún referencian alertas de este vehículo (junction)
+        // 3) Junctions y control (ya no hacen falta para el drain).
         jdbc.update("""
-                UPDATE mycar.outbox_push o
-                SET estado = 'OMITIDO',
-                    actualizado_utc = clock_timestamp()
-                WHERE o.estado IN ('PENDIENTE', 'ERROR')
-                  AND EXISTS (
-                    SELECT 1 FROM mycar.outbox_push_alerta opa
-                    JOIN mycar.alerta a ON a.id_alerta = opa.id_alerta
-                    WHERE opa.id_outbox = o.id_outbox AND a.id_vehiculo = ?
-                  )
+                DELETE FROM mycar.outbox_push_alerta o
+                USING mycar.alerta a
+                WHERE o.id_alerta = a.id_alerta AND a.id_vehiculo = ?
+                """, idVehiculo);
+        jdbc.update("""
+                DELETE FROM mycar.outbox_push_notificacion opn
+                USING mycar.notificacion n
+                WHERE opn.id_notificacion = n.id_notificacion AND n.id_vehiculo = ?
+                """, idVehiculo);
+        jdbc.update("""
+                DELETE FROM mycar.alerta_push_control c
+                USING mycar.alerta a
+                WHERE c.id_alerta = a.id_alerta AND a.id_vehiculo = ?
+                """, idVehiculo);
+        jdbc.update("""
+                DELETE FROM mycar.historial_alerta h
+                USING mycar.alerta a
+                WHERE h.id_alerta = a.id_alerta AND a.id_vehiculo = ?
                 """, idVehiculo);
         jdbc.update("""
                 DELETE FROM mycar.notificacion
