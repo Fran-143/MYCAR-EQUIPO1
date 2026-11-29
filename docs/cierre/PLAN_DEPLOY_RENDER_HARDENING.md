@@ -22,4 +22,14 @@
 
 ## Rollback
 
-Redeploy commit previo conocido de `deploy/render-free`; APK: no forzar downgrade si Samsung ya tiene vc≥101.
+1. Render: redeploy commit previo conocido de `deploy/render-free` (anotar SHA antes del deploy).  
+2. APK: no forzar downgrade si Samsung ya tiene vc≥101; conservar 1.0.27 original en `evidencias/cierre/MyCar-1.0.27-from-samsung-base.apk`.  
+3. Worker CF: no cambiar cron sin plan; keep-alive `*/8` debe seguir.
+
+## Precondiciones de validación 1.0.29 (antes de autorizar)
+
+- [ ] Suite IDOR unitaria PASS (hecho en tip)  
+- [ ] Health UP  
+- [ ] Confirmar `MYCAR_FOTOS_MODO` / documentos en dashboard (humano)  
+- [ ] E2E Samsung 1.0.29 checklist PASS  
+- [ ] OK explícito por escrito para deploy
