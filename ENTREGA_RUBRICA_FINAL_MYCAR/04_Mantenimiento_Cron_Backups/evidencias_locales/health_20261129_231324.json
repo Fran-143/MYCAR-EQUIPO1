@@ -1,0 +1,8 @@
+﻿{
+    "stamp":  "20261129_231324",
+    "url":  "https://mycar-backend-1dxi.onrender.com/actuator/health",
+    "http":  200,
+    "ok":  true,
+    "body":  "{\"status\":\"UP\",\"groups\":[\"liveness\",\"readiness\"]}",
+    "created_utc":  "2026-11-30T04:13:25.2894817Z"
+}

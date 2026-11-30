@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MyCar: conserva appenders por defecto de Spring Boot.
+  Los logs estructurados JSON se activan con:
+    logging.structured.format.console=logstash
+  (profile observabilidad / application-observabilidad.properties)
+  Sin dependencia logstash-logback-encoder — compatible con Boot 3.5.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/base.xml"/>
+</configuration>

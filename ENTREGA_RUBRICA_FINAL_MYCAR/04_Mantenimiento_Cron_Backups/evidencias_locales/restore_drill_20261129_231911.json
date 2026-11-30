@@ -1,0 +1,9 @@
+﻿{
+    "container":  "mycar-restore-drill",
+    "stamp":  "20261129_231911",
+    "ok":  true,
+    "note":  "Contenedor desechable; destruir con docker rm -f mycar-restore-drill",
+    "dump":  "restore_drill_minimo.sql",
+    "tables_mycar":  "1",
+    "log":  "C:\\Users\\3795f\\AppData\\Local\\MyCar\\ops-evidence\\restore_drill_20261129_231911.log"
+}

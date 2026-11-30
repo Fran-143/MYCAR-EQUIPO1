@@ -1,0 +1,29 @@
+# Backup Neon — DESACTIVADO en schedule hasta autorización humana.
+# Solo workflow_dispatch. No subir dumps al repositorio.
+name: mycar-backup-neon
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Escribir AUTORIZADO para ejecutar (requiere secrets configurados)"
+        required: true
+        default: ""
+  # schedule:
+  #   - cron: "0 6 * * 0"   # Domingo 06:00 UTC — HABILITAR SOLO CON AUTORIZACIÓN
+
+jobs:
+  backup:
+    if: github.event.inputs.confirm == 'AUTORIZADO'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Aviso
+        run: |
+          echo "Este job requiere secrets Neon y debe escribir el dump fuera de git."
+          echo "Implementación del dump: usar pg_dump en el runner con secrets."
+          echo "PENDIENTE: completar steps de dump + upload artifact privado tras autorización."
+      - name: Placeholder seguro
+        run: |
+          echo "No se ejecutó pg_dump: falta configuración de secrets y autorización de schedule."
+          exit 0
