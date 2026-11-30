@@ -27,10 +27,12 @@ import org.springframework.transaction.annotation.Transactional;
  * MANTENIMIENTO — PROXIMA 1×; PENDIENTE 1× + cada 3d; VENCIDA 1× + diario.
  * SOAT — hitos −30/−7/−1/+1 y semanal si VENCIDA.
  * KILOMETRAJE — según RF43 (no kilometraje_on); agrupación por categoría.
+ * LICENCIA — PROXIMA/PENDIENTE solo entrada de estado; VENCIDA entrada + diario;
+ *   máximo 1 push/día; sin cadencia PENDIENTE cada 3d (eso es solo MANTENIMIENTO).
+ *   Todos los usuarios con licencia ACTUAL y recordatorio_activo (renovada → no encola).
  * Encolado: puede ocurrir tras RF23 / sync (sin depender solo del cron 05:00).
  * Despacho FCM: solo dentro de 05:00–21:59 Lima (salvo forzar-ventana).
  * Agrupación: usuario + categoría + fecha Lima → 1 push si ≥2 avisos.
- * LICENCIA: sin emisor push dedicado en esta versión (documentado).
  */
 @Service
 public class RecordatorioPushService {
@@ -223,6 +225,24 @@ public class RecordatorioPushService {
                     .add(Candidato.km(n));
         }
 
+        for (AlertaActiva a : alertas.listarLicenciaActivasPush()) {
+            evaluadas++;
+            if (!prefLicenciaOk(a.idUsuario())) {
+                omitidosRf48++;
+                continue;
+            }
+            Control c = control.obtener(a.idAlerta()).orElse(null);
+            if (silenciada(c, hoy)) {
+                continue;
+            }
+            Elegibilidad el = evaluarLicencia(a, c, hoy);
+            if (el == null) {
+                continue;
+            }
+            grupos.computeIfAbsent(new ClaveGrupo(a.idUsuario(), "LICENCIA"), k -> new ArrayList<>())
+                    .add(Candidato.alerta(a, el.motivo()));
+        }
+
         int encolados = 0;
         for (var e : grupos.entrySet()) {
             List<Candidato> lista = e.getValue();
@@ -255,6 +275,13 @@ public class RecordatorioPushService {
         if (cand.alerta() != null) {
             AlertaActiva a = cand.alerta();
             String cat = a.categoria();
+            if ("LICENCIA".equals(cat)) {
+                // Clave diaria estable + supersede de PENDIENTE previos (p. ej. 00:10 PENDIENTE → VENCIDA).
+                return outbox.encolarLicenciaDia(
+                        a.idUsuario(), a.idAlerta(),
+                        tituloLicencia(a.estado()), cuerpoLicencia(a.estado()),
+                        "DETALLE_ALERTA", hoy) ? 1 : 0;
+            }
             String pref = "SOAT".equals(cat) ? "SOAT" : "MANT";
             String clave = claveIndividual(pref, a.idAlerta(), hoy, cand.motivo(), a.estado());
             String titulo;
@@ -309,6 +336,10 @@ public class RecordatorioPushService {
             case "KILOMETRAJE" -> {
                 titulo = "Actualiza el kilometraje de " + lista.size() + " vehículos";
                 cuerpo = "Tienes recordatorios pendientes para " + lista.size() + " vehículos";
+            }
+            case "LICENCIA" -> {
+                titulo = "Tienes avisos de licencia por revisar";
+                cuerpo = "Consulta el estado de tu licencia de conducir en MyCar";
             }
             default -> {
                 titulo = "Tienes avisos en MyCar";
@@ -376,6 +407,50 @@ public class RecordatorioPushService {
      */
     Elegibilidad evaluar(AlertaActiva a, Control c, LocalDate hoy) {
         return evaluarMantenimiento(a, c, hoy);
+    }
+
+    /**
+     * Política push LICENCIA (aprobada / distinta de mantenimiento):
+     * PROXIMA y PENDIENTE → solo entrada de estado (sin recordatorio cada 3d).
+     * VENCIDA → entrada + recordatorio diario.
+     * Tope duro: máximo 1 push por día Lima (también ante PROXIMA→PENDIENTE o
+     * PENDIENTE→VENCIDA el mismo día; no hay excepción aprobada por cambio de estado).
+     * Renovada/ANULADA no llega aquí (listado + vigencia outbox).
+     */
+    Elegibilidad evaluarLicencia(AlertaActiva a, Control c, LocalDate hoy) {
+        String estado = a.estado();
+        String ciclo = c == null ? null : c.estadoCiclo();
+        LocalDate ultimo = c == null ? null : c.fechaUltimoEnvioLima();
+        // Máximo 1/día Lima: bloquea cualquier segunda emisión (incl. cambio de estado).
+        if (ultimo != null && ultimo.equals(hoy)) {
+            return null;
+        }
+
+        return switch (estado) {
+            case "PROXIMA" -> {
+                if (ciclo == null || !"PROXIMA".equals(ciclo)) {
+                    yield new Elegibilidad(Motivo.ENTRADA_ESTADO);
+                }
+                yield null;
+            }
+            case "PENDIENTE" -> {
+                if (ciclo == null || !"PENDIENTE".equals(ciclo)) {
+                    yield new Elegibilidad(Motivo.ENTRADA_ESTADO);
+                }
+                // Sin cadencia cada 3 días (eso es mantenimiento).
+                yield null;
+            }
+            case "VENCIDA" -> {
+                if (ciclo == null || !"VENCIDA".equals(ciclo)) {
+                    yield new Elegibilidad(Motivo.ENTRADA_ESTADO);
+                }
+                if (ultimo != null && ChronoUnit.DAYS.between(ultimo, hoy) >= 1) {
+                    yield new Elegibilidad(Motivo.RECORDATORIO);
+                }
+                yield null;
+            }
+            default -> null;
+        };
     }
 
     /**
@@ -454,6 +529,13 @@ public class RecordatorioPushService {
         return pref != null && permisoPermiteEnvio(usuario, pref.permisoDispositivo());
     }
 
+    /** Push LICENCIA: permiso dispositivo (categoría sin interruptor RF48 dedicado). */
+    private boolean prefLicenciaOk(long usuario) {
+        preferencias.asegurarFila(usuario);
+        var pref = preferencias.consultar(usuario).orElse(null);
+        return pref != null && permisoPermiteEnvio(usuario, pref.permisoDispositivo());
+    }
+
     /**
      * DENEGADO bloquea. CONCEDIDO permite.
      * NO_SOLICITADO con tokens activos: cualquier celular ya registrado recibe (multi-dispositivo).
@@ -514,6 +596,24 @@ public class RecordatorioPushService {
             case "PENDIENTE" -> "El SOAT de " + p + " está por vencer.";
             case "VENCIDA" -> "El SOAT de " + p + " está vencido.";
             default -> "Revisa el SOAT de " + p + ".";
+        };
+    }
+
+    private static String tituloLicencia(String estado) {
+        return switch (estado) {
+            case "PROXIMA" -> "Próximo vencimiento de tu licencia";
+            case "PENDIENTE" -> "Licencia por vencer";
+            case "VENCIDA" -> "Licencia vencida";
+            default -> "Aviso de licencia";
+        };
+    }
+
+    private static String cuerpoLicencia(String estado) {
+        return switch (estado) {
+            case "PROXIMA" -> "Faltan 30 días o menos para el vencimiento de tu licencia de conducir.";
+            case "PENDIENTE" -> "Corresponde renovar tu licencia de conducir.";
+            case "VENCIDA" -> "Tu licencia de conducir está vencida.";
+            default -> "Revisa el vencimiento de tu licencia de conducir.";
         };
     }
 

@@ -64,6 +64,28 @@ public class RecordatorioPushJdbcDao {
                 """, this::mapAlerta);
     }
 
+    /**
+     * LICENCIA personal (todos los usuarios): alerta activa + licencia ACTUAL con
+     * recordatorio_activo. Renovada/HISTORICO o recordatorio off → no elegible.
+     */
+    public List<AlertaActiva> listarLicenciaActivasPush() {
+        return jdbc.query("""
+                SELECT a.id_alerta, a.id_usuario, a.id_vehiculo, a.categoria, a.estado,
+                       CAST(NULL AS VARCHAR) AS placa,
+                       'Licencia de conducir' AS etiqueta,
+                       a.fecha_objetivo
+                FROM mycar.alerta a
+                JOIN mycar.usuario u ON u.id_usuario = a.id_usuario AND u.estado_cuenta = 'ACTIVA'
+                JOIN mycar.licencia l ON l.id_licencia = a.id_licencia
+                WHERE a.categoria = 'LICENCIA'
+                  AND a.id_vehiculo IS NULL
+                  AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
+                  AND l.vigencia = 'ACTUAL'
+                  AND COALESCE(l.recordatorio_activo, TRUE) = TRUE
+                ORDER BY a.id_usuario, a.id_alerta
+                """, this::mapAlerta);
+    }
+
     public List<AlertaActiva> listarActivasVehiculo(long idVehiculo) {
         return jdbc.query("""
                 SELECT a.id_alerta, v.id_usuario, a.id_vehiculo, a.categoria, a.estado, v.placa,
@@ -88,29 +110,14 @@ public class RecordatorioPushJdbcDao {
     /**
      * Avisos RF43 del día Lima aún pendientes de gestión, con interruptor global ACTIVO
      * y vehículo ACTIVO. No usa preferencia heredada kilometraje_on.
+     * <p>
+     * Antiduplicado: bloquea si ya hay outbox ENVIADO (individual o resumen) vinculado
+     * a la misma notificación <em>el mismo día Lima</em>. No mira solo el prefijo de
+     * {@code clave_idempotencia}. Un {@code id_notificacion} reutilizado al día siguiente
+     * (refresh RF43) vuelve a ser elegible porque el ENVIADO previo es de otra fecha Lima.
      */
     public List<NotifKmElegible> listarKilometrajeElegiblesHoy(LocalDate hoyLima) {
-        return jdbc.query("""
-                SELECT n.id_notificacion, n.id_usuario, n.id_vehiculo,
-                       v.marca, v.modelo, v.placa, n.titulo
-                FROM mycar.notificacion n
-                JOIN mycar.vehiculo v ON v.id_vehiculo = n.id_vehiculo
-                JOIN mycar.config_recordatorio_km_usuario u ON u.id_usuario = n.id_usuario
-                WHERE n.categoria = 'KILOMETRAJE'
-                  AND n.estado_gestion = 'PENDIENTE'
-                  AND u.estado_recordatorios = 'ACTIVO'
-                  AND v.estado_vehiculo = 'ACTIVO'
-                  AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
-                  AND (n.fecha_emision_utc AT TIME ZONE 'America/Lima')::date = ?
-                  AND NOT EXISTS (
-                    SELECT 1 FROM mycar.outbox_push_notificacion opn
-                    JOIN mycar.outbox_push op ON op.id_outbox = opn.id_outbox
-                    WHERE opn.id_notificacion = n.id_notificacion
-                      AND op.estado = 'ENVIADO'
-                      AND op.clave_idempotencia LIKE 'KM:%:' || ?::text || '%'
-                  )
-                ORDER BY n.id_usuario, n.id_notificacion
-                """, (rs, i) -> new NotifKmElegible(
+        return jdbc.query(SQL_KILOMETRAJE_ELEGIBLES_HOY, (rs, i) -> new NotifKmElegible(
                 rs.getLong("id_notificacion"),
                 rs.getLong("id_usuario"),
                 rs.getLong("id_vehiculo"),
@@ -119,6 +126,32 @@ public class RecordatorioPushJdbcDao {
                 rs.getString("placa"),
                 rs.getString("titulo")), hoyLima, hoyLima);
     }
+
+    /**
+     * SQL expuesto para IT: emisión del día Lima + sin ENVIADO el mismo día Lima
+     * (junction outbox_push_notificacion; sirve individual y resumen).
+     */
+    static final String SQL_KILOMETRAJE_ELEGIBLES_HOY = """
+            SELECT n.id_notificacion, n.id_usuario, n.id_vehiculo,
+                   v.marca, v.modelo, v.placa, n.titulo
+            FROM mycar.notificacion n
+            JOIN mycar.vehiculo v ON v.id_vehiculo = n.id_vehiculo
+            JOIN mycar.config_recordatorio_km_usuario u ON u.id_usuario = n.id_usuario
+            WHERE n.categoria = 'KILOMETRAJE'
+              AND n.estado_gestion = 'PENDIENTE'
+              AND u.estado_recordatorios = 'ACTIVO'
+              AND v.estado_vehiculo = 'ACTIVO'
+              AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
+              AND (n.fecha_emision_utc AT TIME ZONE 'America/Lima')::date = ?
+              AND NOT EXISTS (
+                SELECT 1 FROM mycar.outbox_push_notificacion opn
+                JOIN mycar.outbox_push op ON op.id_outbox = opn.id_outbox
+                WHERE opn.id_notificacion = n.id_notificacion
+                  AND op.estado = 'ENVIADO'
+                  AND (op.actualizado_utc AT TIME ZONE 'America/Lima')::date = ?
+              )
+            ORDER BY n.id_usuario, n.id_notificacion
+            """;
 
     public boolean rf43GlobalActivo(long idUsuario) {
         Boolean on = jdbc.query("""

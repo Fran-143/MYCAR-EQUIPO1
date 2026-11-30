@@ -9,6 +9,7 @@ import backend.push.dao.DispositivoPushJdbcDao;
 import backend.push.dao.OutboxPushJdbcDao;
 import backend.push.dao.OutboxPushJdbcDao.OutboxFila;
 import backend.push.horario.VentanaPushLima;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -108,6 +109,23 @@ public class OutboxPushService {
         return id;
     }
 
+    /**
+     * LICENCIA: un solo outbox por alerta y día Lima. Actualiza contenido si ya estaba
+     * PENDIENTE (p. ej. PENDIENTE→VENCIDA antes de las 05:00) y omite hermanos legacy.
+     */
+    public boolean encolarLicenciaDia(
+            long usuario, long idAlerta, String titulo, String cuerpo, String destino, LocalDate hoyLima) {
+        Long idNotif = resolverIdNotificacion(usuario, idAlerta);
+        Optional<Long> id = outbox.encolarLicenciaDiaOActualizar(
+                usuario, idAlerta, idNotif, titulo, cuerpo, destino, hoyLima);
+        if (id.isEmpty()) {
+            return false;
+        }
+        outbox.vincularAlertas(id.get(), List.of(idAlerta));
+        outbox.omitirHermanosLicenciaPendientes(id.get(), idAlerta, hoyLima);
+        return true;
+    }
+
     private Long resolverIdNotificacion(long usuario, Long idAlerta) {
         if (idAlerta == null) {
             return null;
@@ -131,33 +149,44 @@ public class OutboxPushService {
         }
         List<OutboxFila> filas = outbox.reclamarPendientes(limite);
         int enviados = 0;
+        LocalDate hoyLima = ventana.hoyLima();
         for (OutboxFila f : filas) {
             if (!rf48Permite(f.idUsuario(), f.categoria())) {
                 outbox.marcar(f.idOutbox(), "OMITIDO", "rf48_off");
                 continue;
             }
-            if (!sigueVigenteParaEnvio(f)) {
-                outbox.marcar(f.idOutbox(), "OMITIDO", "vehiculo_o_alerta_no_vigente");
+            OutboxFila efectivo = f;
+            if ("LICENCIA".equals(f.categoria()) && f.idAlerta() != null) {
+                if (outbox.licenciaYaEnviadaHoy(f.idAlerta(), hoyLima)) {
+                    outbox.marcar(f.idOutbox(), "OMITIDO", "licencia_ya_enviada_hoy");
+                    continue;
+                }
+                // Un solo despacho/día: hermanos legacy (otra clave por estado) quedan OMITIDO.
+                outbox.omitirHermanosLicenciaPendientes(f.idOutbox(), f.idAlerta(), hoyLima);
+                efectivo = refrescarContenidoLicenciaSiAplica(f);
+            }
+            if (!sigueVigenteParaEnvio(efectivo)) {
+                outbox.marcar(efectivo.idOutbox(), "OMITIDO", "vehiculo_o_alerta_no_vigente");
                 continue;
             }
             if (simularEnvio || "NONE".equals(sender.proveedor())) {
-                outbox.marcar(f.idOutbox(), "ENVIADO", "simulado");
-                registrarControlTrasEnvio(f);
+                outbox.marcar(efectivo.idOutbox(), "ENVIADO", "simulado");
+                registrarControlTrasEnvio(efectivo);
                 enviados++;
                 continue;
             }
-            var tokens = dispositivos.listarActivos(f.idUsuario(), sender.proveedor());
+            var tokens = dispositivos.listarActivos(efectivo.idUsuario(), sender.proveedor());
             if (tokens.isEmpty()) {
-                outbox.marcar(f.idOutbox(), "OMITIDO", "sin_tokens");
+                outbox.marcar(efectivo.idOutbox(), "OMITIDO", "sin_tokens");
                 continue;
             }
             boolean algunOk = false;
             boolean temporal = false;
             for (var t : tokens) {
                 ResultadoEnvio r = sender.enviar(new MensajePush(
-                        t.token(), f.titulo(), f.cuerpo(),
-                        f.destino() == null ? "BANDEJA" : f.destino(),
-                        f.idAlerta(), f.idNotificacion(), null, f.categoria()));
+                        t.token(), efectivo.titulo(), efectivo.cuerpo(),
+                        efectivo.destino() == null ? "BANDEJA" : efectivo.destino(),
+                        efectivo.idAlerta(), efectivo.idNotificacion(), null, efectivo.categoria()));
                 switch (r) {
                     case ENVIADO -> algunOk = true;
                     case TOKEN_INVALIDO -> dispositivos.desactivarPorToken(sender.proveedor(), t.token());
@@ -166,21 +195,48 @@ public class OutboxPushService {
                 }
             }
             if (algunOk) {
-                outbox.marcar(f.idOutbox(), "ENVIADO", null);
-                registrarControlTrasEnvio(f);
+                outbox.marcar(efectivo.idOutbox(), "ENVIADO", null);
+                registrarControlTrasEnvio(efectivo);
                 enviados++;
             } else if (temporal) {
-                outbox.marcar(f.idOutbox(), "ERROR", "temporal");
+                outbox.marcar(efectivo.idOutbox(), "ERROR", "temporal");
             } else {
-                outbox.marcar(f.idOutbox(), "OMITIDO", "sin_entrega");
+                outbox.marcar(efectivo.idOutbox(), "OMITIDO", "sin_entrega");
             }
         }
         return enviados;
     }
 
+    /** Alinea título/cuerpo al estado actual de la alerta antes del FCM. */
+    private OutboxFila refrescarContenidoLicenciaSiAplica(OutboxFila f) {
+        String estado = estadoAlerta(f.idAlerta());
+        if (estado == null || estado.isBlank()) {
+            return f;
+        }
+        String titulo = switch (estado) {
+            case "PROXIMA" -> "Próximo vencimiento de tu licencia";
+            case "PENDIENTE" -> "Licencia por vencer";
+            case "VENCIDA" -> "Licencia vencida";
+            default -> f.titulo();
+        };
+        String cuerpo = switch (estado) {
+            case "PROXIMA" -> "Faltan 30 días o menos para el vencimiento de tu licencia de conducir.";
+            case "PENDIENTE" -> "Corresponde renovar tu licencia de conducir.";
+            case "VENCIDA" -> "Tu licencia de conducir está vencida.";
+            default -> f.cuerpo();
+        };
+        if (titulo.equals(f.titulo()) && cuerpo.equals(f.cuerpo())) {
+            return f;
+        }
+        outbox.actualizarContenido(f.idOutbox(), titulo, cuerpo, f.destino());
+        return new OutboxFila(
+                f.idOutbox(), f.idUsuario(), f.idAlerta(), f.idNotificacion(), f.categoria(),
+                titulo, cuerpo, f.destino(), f.intentos(), f.claveIdempotencia());
+    }
+
     private void registrarControlTrasEnvio(OutboxFila f) {
         String cat = f.categoria();
-        if (!"MANTENIMIENTO".equals(cat) && !"SOAT".equals(cat)) {
+        if (!"MANTENIMIENTO".equals(cat) && !"SOAT".equals(cat) && !"LICENCIA".equals(cat)) {
             return;
         }
         AlertaPushControlJdbcDao ctrl = pushControl.getIfAvailable();
@@ -213,7 +269,8 @@ public class OutboxPushService {
             return "ENTRADA_ESTADO";
         }
         if (clave.contains(":VENCIDAS:") || clave.startsWith("MANTENIMIENTO:USR:")
-                || clave.startsWith("SOAT:USR:") || clave.startsWith("KILOMETRAJE:USR:")) {
+                || clave.startsWith("SOAT:USR:") || clave.startsWith("KILOMETRAJE:USR:")
+                || clave.startsWith("LICENCIA:USR:")) {
             return clave.contains(":VENCIDAS:") ? "RESUMEN_VENCIDAS" : "RESUMEN_CATEGORIA";
         }
         if (clave.endsWith(":INMEDIATO_KM")) {
@@ -242,70 +299,82 @@ public class OutboxPushService {
     }
 
     /**
-     * Revalidación inmediata antes de envío.
-     * KILOMETRAJE: interruptor RF43 (config_recordatorio_km_usuario), no kilometraje_on heredado.
-     */
-    /**
-     * No despachar si la alerta ya no es operativa o el vehículo dejó de estar VIGENTE.
-     * Resúmenes sin id_alerta: se validan vía junction outbox_push_alerta.
+     * No despachar si la alerta/aviso ya no es operativo.
+     * Individual: id_alerta (MANT/SOAT/LICENCIA) o id_notificacion (KM).
+     * Resumen: junction outbox_push_alerta y/o outbox_push_notificacion
+     * (KM agrupado solo usa notificaciones; sin junction válido → omitir).
      */
     private boolean sigueVigenteParaEnvio(OutboxFila f) {
         if (f.idAlerta() != null) {
-            Boolean ok = jdbc.query("""
-                    SELECT EXISTS (
-                        SELECT 1
-                        FROM mycar.alerta a
-                        JOIN mycar.vehiculo v ON v.id_vehiculo = a.id_vehiculo
-                        WHERE a.id_alerta = ?
-                          AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
-                          AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
-                          AND v.estado_vehiculo = 'ACTIVO'
-                    )
-                    """, rs -> rs.next() && rs.getBoolean(1), f.idAlerta());
-            return Boolean.TRUE.equals(ok);
+            return alertaOperativaParaPush(f.idAlerta());
         }
         if (f.idNotificacion() != null) {
-            Boolean ok = jdbc.query("""
-                    SELECT EXISTS (
-                        SELECT 1
-                        FROM mycar.notificacion n
-                        LEFT JOIN mycar.vehiculo v ON v.id_vehiculo = n.id_vehiculo
-                        WHERE n.id_notificacion = ?
-                          AND n.estado_gestion = 'PENDIENTE'
-                          AND (
-                            n.id_vehiculo IS NULL
-                            OR (
-                              COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
-                              AND v.estado_vehiculo = 'ACTIVO'
-                            )
-                          )
-                    )
-                    """, rs -> rs.next() && rs.getBoolean(1), f.idNotificacion());
-            return Boolean.TRUE.equals(ok);
+            return notificacionOperativaParaPush(f.idNotificacion());
         }
-        // Resumen: exige al menos una alerta vinculada aún operativa.
-        // Junction vacío tras purga RF65 ≠ “válido” (H-P1-09).
-        List<Long> ids = outbox.alertasDeOutbox(f.idOutbox());
-        if (ids.isEmpty()) {
-            return false;
-        }
-        for (Long idAlerta : ids) {
-            Boolean ok = jdbc.query("""
-                    SELECT EXISTS (
-                        SELECT 1
-                        FROM mycar.alerta a
-                        JOIN mycar.vehiculo v ON v.id_vehiculo = a.id_vehiculo
-                        WHERE a.id_alerta = ?
-                          AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
-                          AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
-                          AND v.estado_vehiculo = 'ACTIVO'
-                    )
-                    """, rs -> rs.next() && rs.getBoolean(1), idAlerta);
-            if (Boolean.TRUE.equals(ok)) {
+        List<Long> idsAlerta = outbox.alertasDeOutbox(f.idOutbox());
+        for (Long idAlerta : idsAlerta) {
+            if (alertaOperativaParaPush(idAlerta)) {
                 return true;
             }
         }
+        List<Long> idsNotif = outbox.notificacionesDeOutbox(f.idOutbox());
+        for (Long idNotif : idsNotif) {
+            if (notificacionOperativaParaPush(idNotif)) {
+                return true;
+            }
+        }
+        // Junction vacío tras purga RF65 ≠ “válido” (H-P1-09).
         return false;
+    }
+
+    /**
+     * MANT/SOAT: vehículo ACTIVO+VIGENTE. LICENCIA: sin vehículo; exige licencia ACTUAL
+     * con recordatorio activo (renovada/HISTORICO → no envía).
+     */
+    private boolean alertaOperativaParaPush(long idAlerta) {
+        Boolean ok = jdbc.query("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM mycar.alerta a
+                    LEFT JOIN mycar.vehiculo v ON v.id_vehiculo = a.id_vehiculo
+                    LEFT JOIN mycar.licencia l ON l.id_licencia = a.id_licencia
+                    WHERE a.id_alerta = ?
+                      AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
+                      AND (
+                        (a.categoria <> 'LICENCIA'
+                          AND a.id_vehiculo IS NOT NULL
+                          AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
+                          AND v.estado_vehiculo = 'ACTIVO')
+                        OR
+                        (a.categoria = 'LICENCIA'
+                          AND a.id_vehiculo IS NULL
+                          AND l.id_licencia IS NOT NULL
+                          AND l.vigencia = 'ACTUAL'
+                          AND COALESCE(l.recordatorio_activo, TRUE) = TRUE)
+                      )
+                )
+                """, rs -> rs.next() && rs.getBoolean(1), idAlerta);
+        return Boolean.TRUE.equals(ok);
+    }
+
+    private boolean notificacionOperativaParaPush(long idNotificacion) {
+        Boolean ok = jdbc.query("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM mycar.notificacion n
+                    LEFT JOIN mycar.vehiculo v ON v.id_vehiculo = n.id_vehiculo
+                    WHERE n.id_notificacion = ?
+                      AND n.estado_gestion = 'PENDIENTE'
+                      AND (
+                        n.id_vehiculo IS NULL
+                        OR (
+                          COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
+                          AND v.estado_vehiculo = 'ACTIVO'
+                        )
+                      )
+                )
+                """, rs -> rs.next() && rs.getBoolean(1), idNotificacion);
+        return Boolean.TRUE.equals(ok);
     }
 
     private boolean rf48Permite(long usuario, String categoria) {
