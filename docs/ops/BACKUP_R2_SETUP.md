@@ -63,21 +63,33 @@ Repo → Settings → Secrets and variables → Actions:
 
 | Modo | Qué hace | Qué **no** hace |
 |---|---|---|
-| `r2_mode=dry-run` o `MYCAR_BACKUP_R2_DRY_RUN=true` | Puede **subir y verificar** objetos reales en R2 | **No elimina** ni completa rotación destructiva |
+| `r2_mode=dry-run` o `MYCAR_BACKUP_R2_DRY_RUN=true` | Puede **subir y verificar** weekly/monthly/evidence reales | **No elimina** (prune weekly/monthly solo en `would_delete`) |
 | Gate `MYCAR_BACKUP_R2_ENABLED` | Debe ser `true` para cualquier vault (live o dry-run) | Sin ese secret, `r2_mode=dry-run` se **ignora** (skip) |
 | `destino=neon` + `AUTORIZADO` | Ejecuta **pg_dump real** a Neon (lectura) | No evita el dump aunque R2 sea dry-run |
 | Pruebas CI / `test_backup_vault_retention.py` | Backend **local** + datos sintéticos | No toca Neon ni bucket R2 |
 
 **Resumen:** dry-run de R2 ≠ dry-run de Neon. Un dispatch con `destino=neon` siempre hace dump real. R2 dry-run exige además `MYCAR_BACKUP_R2_ENABLED=true`.
 
-## Activación controlada
+## Activación controlada (orden obligatorio)
 
-1. Crear bucket + token (pasos arriba).
-2. Cargar secrets R2 **sin** poner aún `MYCAR_BACKUP_R2_ENABLED=true`.
-3. (Recomendado) Probar con dispatch: `confirm=AUTORIZADO`, `destino=neon`, `r2_mode=dry-run` **solo tras tu autorización de dump** (habrá dump real + posible upload R2 sin deletes).
-4. Cuando verifiques objetos en `weekly/` / `monthly/` / `evidence/`, poner `MYCAR_BACKUP_R2_ENABLED=true` y `r2_mode=auto`.
-5. Primera corrida live: confirmar 4+1 sin borrar la única copia.
+El vault **no corre** si `MYCAR_BACKUP_R2_ENABLED` ≠ `true`. Por tanto dry-run **también** exige ese secret.
 
+1. Crear bucket **privado** + API token **solo** a ese bucket (pasos Cloudflare arriba).
+2. En GitHub Actions secrets, cargar primero (sin activar el vault):
+   - `R2_BUCKET`
+   - `R2_ENDPOINT`
+   - `R2_ACCESS_KEY_ID`
+   - `R2_SECRET_ACCESS_KEY`
+3. Cargar `MYCAR_BACKUP_R2_DRY_RUN` = `true` (**antes** de habilitar el vault).
+4. Solo entonces cargar `MYCAR_BACKUP_R2_ENABLED` = `true`.
+   - Con ENABLED + DRY_RUN: el schedule/dispatch puede **subir y verificar** en R2; **cero eliminaciones**.
+5. Tras tu autorización explícita de dump: dispatch `confirm=AUTORIZADO`, `destino=neon`, `r2_mode=dry-run` (o `auto` con DRY_RUN=true).
+6. Verificar en el bucket: `weekly/`, `monthly/` (si aplica), `evidence/`; SHA-256 OK; `deleted` vacío en el resumen.
+7. Restore drill local desde un `.sql.age` de R2 (clave age **solo local**).
+8. Con tu OK: quitar o poner `MYCAR_BACKUP_R2_DRY_RUN` ≠ `true` → rotación live 4+1.
+9. Rollback sin tocar Neon: borrar o cambiar `MYCAR_BACKUP_R2_ENABLED` ≠ `true` → vault skip; dump+artifact siguen.
+
+**Incorrecto:** poner solo `r2_mode=dry-run` sin `MYCAR_BACKUP_R2_ENABLED=true` (se ignora; no hay upload R2).
 ## Estructura de objetos
 
 ```text

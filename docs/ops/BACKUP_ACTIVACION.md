@@ -74,7 +74,10 @@ age-keygen -o $env:USERPROFILE\Secure\mycar-neon-backup-age.key
 2. Actions → **mycar-backup-neon** → Run workflow:
    - `confirm` = `AUTORIZADO`
    - `destino` = `neon`  ← **pg_dump real** (también si `r2_mode=dry-run`)
-   - `r2_mode` = `off` | `auto` | `dry-run` (dry-run R2: puede subir/verificar; no borra; ver `BACKUP_R2_SETUP.md`)
+   - `r2_mode` = `off` | `auto` | `dry-run`
+     - Vault R2 solo si secret `MYCAR_BACKUP_R2_ENABLED=true`.
+     - Dry-run R2: exige ENABLED; puede subir/verificar; **no borra**. Preferible también `MYCAR_BACKUP_R2_DRY_RUN=true` en la 1ª activación.
+     - Sin ENABLED, `r2_mode=dry-run` se **ignora** (ver `BACKUP_R2_SETUP.md`).
 3. Descargar artifact `mycar-neon-backup-age-<stamp>` (solo `.sql.age` + evidence).
 4. En máquina segura:
 

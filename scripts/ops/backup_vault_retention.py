@@ -467,53 +467,51 @@ def run_vault(
                     log["errors"].append(f"monthly manifest backfill skipped: {type(exc).__name__}")
     else:
         monthly_attempted = True
-        if dry_run:
-            log["monthly"] = f"dry-run would create → {monthly_key}"
-            monthly_ok = False
-            log["errors"].append("dry-run: monthly not created; skip monthly prune")
-        else:
+        # dry-run SÍ puede crear/verificar monthly (es subida, no borrado);
+        # solo se omiten eliminaciones más abajo vía safe_delete(dry_run=True).
+        try:
+            backend.copy(age_key, monthly_key)
+            verify_object(backend, monthly_key, age_sha, age_size)
+            log["verified"].append(monthly_key)
+            log["monthly_created"] = True
+
+            if evidence_path and evidence_path.is_file():
+                ensure_put(backend, evidence_path, monthly_evidence_key, log)
+            m_manifest = {
+                "stamp": stamp,
+                "source_stamp": stamp,
+                "yyyymm": yyyymm,
+                "monthly_key": monthly_key,
+                "age_sha256": age_sha,
+                "age_bytes": age_size,
+                "evidence_key": monthly_evidence_key if evidence_path else None,
+                "source_weekly_key": age_key,
+                "source_evidence_key": evidence_key,
+                "source_manifest_key": manifest_key,
+                "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "policy": "4weekly+1monthly",
+                "role": "monthly",
+                "dry_run": dry_run,
+            }
+            tmp_m = source_dir / f"manifest_{yyyymm}_monthly.json"
+            tmp_m.write_text(json.dumps(m_manifest, indent=2) + "\n", encoding="utf-8")
             try:
-                backend.copy(age_key, monthly_key)
-                verify_object(backend, monthly_key, age_sha, age_size)
-                log["verified"].append(monthly_key)
-                log["monthly_created"] = True
+                ensure_put(backend, tmp_m, monthly_manifest_key, log)
+            finally:
+                tmp_m.unlink(missing_ok=True)
 
-                if evidence_path and evidence_path.is_file():
-                    ensure_put(backend, evidence_path, monthly_evidence_key, log)
-                m_manifest = {
-                    "stamp": stamp,
-                    "source_stamp": stamp,
-                    "yyyymm": yyyymm,
-                    "monthly_key": monthly_key,
-                    "age_sha256": age_sha,
-                    "age_bytes": age_size,
-                    "evidence_key": monthly_evidence_key if evidence_path else None,
-                    "source_weekly_key": age_key,
-                    "source_evidence_key": evidence_key,
-                    "source_manifest_key": manifest_key,
-                    "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "policy": "4weekly+1monthly",
-                    "role": "monthly",
-                }
-                tmp_m = source_dir / f"manifest_{yyyymm}_monthly.json"
-                tmp_m.write_text(json.dumps(m_manifest, indent=2) + "\n", encoding="utf-8")
-                try:
-                    ensure_put(backend, tmp_m, monthly_manifest_key, log)
-                finally:
-                    tmp_m.unlink(missing_ok=True)
-
-                verify_object(backend, monthly_key, age_sha, age_size)
-                log["monthly"] = monthly_key
-                monthly_ok = True
-            except FileExistsError:
-                data = backend.get_bytes(monthly_key)
-                verify_object(backend, monthly_key, sha256_bytes(data), len(data))
-                log["monthly"] = f"{monthly_key} (exists, verified)"
-                monthly_ok = True
-            except Exception as exc:
-                log["errors"].append(f"monthly create/verify failed: {type(exc).__name__}: {exc}")
-                log["monthly"] = None
-                monthly_ok = False
+            verify_object(backend, monthly_key, age_sha, age_size)
+            log["monthly"] = monthly_key
+            monthly_ok = True
+        except FileExistsError:
+            data = backend.get_bytes(monthly_key)
+            verify_object(backend, monthly_key, sha256_bytes(data), len(data))
+            log["monthly"] = f"{monthly_key} (exists, verified)"
+            monthly_ok = True
+        except Exception as exc:
+            log["errors"].append(f"monthly create/verify failed: {type(exc).__name__}: {exc}")
+            log["monthly"] = None
+            monthly_ok = False
     # Determine retained sets AFTER successful monthly handling
     ages = weekly_age_keys(backend.list_prefix("weekly/"))
     if age_key not in ages:

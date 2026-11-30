@@ -31,7 +31,7 @@ Orden obligatorio:
 5. Podar `weekly/`: conservar 4 más recientes; **nunca** dejar 0 copias age recuperables; **no** borrar evidence de stamps protegidos por weekly retenidos o por el monthly activo.
 6. Si falla creación/verificación monthly → **no** borrar la monthly anterior.
 7. Borrados solo sobre claves administradas (`weekly/neon_mycar_full_*`, `evidence/*`, `monthly/neon_mycar_full_*_monthly*`).
-8. `dry-run`: puede subir/verificar; **sin eliminaciones**. Un `destino=neon` sigue siendo pg_dump real (ver `BACKUP_R2_SETUP.md`).
+8. `dry-run` (secret `MYCAR_BACKUP_R2_DRY_RUN=true` y/o `r2_mode=dry-run`): puede subir/verificar; **sin eliminaciones**. Requiere `MYCAR_BACKUP_R2_ENABLED=true`. Un `destino=neon` sigue siendo pg_dump real (ver `BACKUP_R2_SETUP.md`).
 
 Script: `scripts/ops/backup_vault_retention.py`  
 Pruebas locales (sin Neon/R2): `python scripts/ops/test_backup_vault_retention.py`
@@ -97,7 +97,7 @@ evidence/manifest_YYYYMMDD_HHMMSS.json
 
 ## Qué no hacer
 
-- No activar `MYCAR_BACKUP_R2_ENABLED` sin bucket + token + prueba dry-run.
+- No activar `MYCAR_BACKUP_R2_ENABLED` sin bucket + token; poner `MYCAR_BACKUP_R2_DRY_RUN=true` **antes** del primer ENABLED; no quitar dry-run hasta restore drill OK.
 - No subir SQL en claro ni la clave privada age.
 - No restaurar drills sobre Neon producción.
 - No alterar el cron `17 6 * * 0` sin autorización.
