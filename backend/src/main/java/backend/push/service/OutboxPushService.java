@@ -180,7 +180,7 @@ public class OutboxPushService {
 
     private void registrarControlTrasEnvio(OutboxFila f) {
         String cat = f.categoria();
-        if (!"MANTENIMIENTO".equals(cat) && !"SOAT".equals(cat)) {
+        if (!"MANTENIMIENTO".equals(cat) && !"SOAT".equals(cat) && !"LICENCIA".equals(cat)) {
             return;
         }
         AlertaPushControlJdbcDao ctrl = pushControl.getIfAvailable();
@@ -213,7 +213,8 @@ public class OutboxPushService {
             return "ENTRADA_ESTADO";
         }
         if (clave.contains(":VENCIDAS:") || clave.startsWith("MANTENIMIENTO:USR:")
-                || clave.startsWith("SOAT:USR:") || clave.startsWith("KILOMETRAJE:USR:")) {
+                || clave.startsWith("SOAT:USR:") || clave.startsWith("KILOMETRAJE:USR:")
+                || clave.startsWith("LICENCIA:USR:")) {
             return clave.contains(":VENCIDAS:") ? "RESUMEN_VENCIDAS" : "RESUMEN_CATEGORIA";
         }
         if (clave.endsWith(":INMEDIATO_KM")) {
@@ -242,70 +243,82 @@ public class OutboxPushService {
     }
 
     /**
-     * Revalidación inmediata antes de envío.
-     * KILOMETRAJE: interruptor RF43 (config_recordatorio_km_usuario), no kilometraje_on heredado.
-     */
-    /**
-     * No despachar si la alerta ya no es operativa o el vehículo dejó de estar VIGENTE.
-     * Resúmenes sin id_alerta: se validan vía junction outbox_push_alerta.
+     * No despachar si la alerta/aviso ya no es operativo.
+     * Individual: id_alerta (MANT/SOAT/LICENCIA) o id_notificacion (KM).
+     * Resumen: junction outbox_push_alerta y/o outbox_push_notificacion
+     * (KM agrupado solo usa notificaciones; sin junction válido → omitir).
      */
     private boolean sigueVigenteParaEnvio(OutboxFila f) {
         if (f.idAlerta() != null) {
-            Boolean ok = jdbc.query("""
-                    SELECT EXISTS (
-                        SELECT 1
-                        FROM mycar.alerta a
-                        JOIN mycar.vehiculo v ON v.id_vehiculo = a.id_vehiculo
-                        WHERE a.id_alerta = ?
-                          AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
-                          AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
-                          AND v.estado_vehiculo = 'ACTIVO'
-                    )
-                    """, rs -> rs.next() && rs.getBoolean(1), f.idAlerta());
-            return Boolean.TRUE.equals(ok);
+            return alertaOperativaParaPush(f.idAlerta());
         }
         if (f.idNotificacion() != null) {
-            Boolean ok = jdbc.query("""
-                    SELECT EXISTS (
-                        SELECT 1
-                        FROM mycar.notificacion n
-                        LEFT JOIN mycar.vehiculo v ON v.id_vehiculo = n.id_vehiculo
-                        WHERE n.id_notificacion = ?
-                          AND n.estado_gestion = 'PENDIENTE'
-                          AND (
-                            n.id_vehiculo IS NULL
-                            OR (
-                              COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
-                              AND v.estado_vehiculo = 'ACTIVO'
-                            )
-                          )
-                    )
-                    """, rs -> rs.next() && rs.getBoolean(1), f.idNotificacion());
-            return Boolean.TRUE.equals(ok);
+            return notificacionOperativaParaPush(f.idNotificacion());
         }
-        // Resumen: exige al menos una alerta vinculada aún operativa.
-        // Junction vacío tras purga RF65 ≠ “válido” (H-P1-09).
-        List<Long> ids = outbox.alertasDeOutbox(f.idOutbox());
-        if (ids.isEmpty()) {
-            return false;
-        }
-        for (Long idAlerta : ids) {
-            Boolean ok = jdbc.query("""
-                    SELECT EXISTS (
-                        SELECT 1
-                        FROM mycar.alerta a
-                        JOIN mycar.vehiculo v ON v.id_vehiculo = a.id_vehiculo
-                        WHERE a.id_alerta = ?
-                          AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
-                          AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
-                          AND v.estado_vehiculo = 'ACTIVO'
-                    )
-                    """, rs -> rs.next() && rs.getBoolean(1), idAlerta);
-            if (Boolean.TRUE.equals(ok)) {
+        List<Long> idsAlerta = outbox.alertasDeOutbox(f.idOutbox());
+        for (Long idAlerta : idsAlerta) {
+            if (alertaOperativaParaPush(idAlerta)) {
                 return true;
             }
         }
+        List<Long> idsNotif = outbox.notificacionesDeOutbox(f.idOutbox());
+        for (Long idNotif : idsNotif) {
+            if (notificacionOperativaParaPush(idNotif)) {
+                return true;
+            }
+        }
+        // Junction vacío tras purga RF65 ≠ “válido” (H-P1-09).
         return false;
+    }
+
+    /**
+     * MANT/SOAT: vehículo ACTIVO+VIGENTE. LICENCIA: sin vehículo; exige licencia ACTUAL
+     * con recordatorio activo (renovada/HISTORICO → no envía).
+     */
+    private boolean alertaOperativaParaPush(long idAlerta) {
+        Boolean ok = jdbc.query("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM mycar.alerta a
+                    LEFT JOIN mycar.vehiculo v ON v.id_vehiculo = a.id_vehiculo
+                    LEFT JOIN mycar.licencia l ON l.id_licencia = a.id_licencia
+                    WHERE a.id_alerta = ?
+                      AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
+                      AND (
+                        (a.categoria <> 'LICENCIA'
+                          AND a.id_vehiculo IS NOT NULL
+                          AND COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
+                          AND v.estado_vehiculo = 'ACTIVO')
+                        OR
+                        (a.categoria = 'LICENCIA'
+                          AND a.id_vehiculo IS NULL
+                          AND l.id_licencia IS NOT NULL
+                          AND l.vigencia = 'ACTUAL'
+                          AND COALESCE(l.recordatorio_activo, TRUE) = TRUE)
+                      )
+                )
+                """, rs -> rs.next() && rs.getBoolean(1), idAlerta);
+        return Boolean.TRUE.equals(ok);
+    }
+
+    private boolean notificacionOperativaParaPush(long idNotificacion) {
+        Boolean ok = jdbc.query("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM mycar.notificacion n
+                    LEFT JOIN mycar.vehiculo v ON v.id_vehiculo = n.id_vehiculo
+                    WHERE n.id_notificacion = ?
+                      AND n.estado_gestion = 'PENDIENTE'
+                      AND (
+                        n.id_vehiculo IS NULL
+                        OR (
+                          COALESCE(v.estado_registro, 'VIGENTE') = 'VIGENTE'
+                          AND v.estado_vehiculo = 'ACTIVO'
+                        )
+                      )
+                )
+                """, rs -> rs.next() && rs.getBoolean(1), idNotificacion);
+        return Boolean.TRUE.equals(ok);
     }
 
     private boolean rf48Permite(long usuario, String categoria) {

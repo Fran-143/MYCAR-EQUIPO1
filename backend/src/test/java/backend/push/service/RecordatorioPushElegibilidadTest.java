@@ -24,6 +24,11 @@ class RecordatorioPushElegibilidadTest {
         return new AlertaActiva(10L, 2L, 3L, "SOAT", estado, "XYZ999", "SOAT", objetivo);
     }
 
+    private static AlertaActiva licencia(String estado) {
+        return new AlertaActiva(130L, 16L, null, "LICENCIA", estado, null,
+                "Licencia de conducir", LocalDate.of(2026, 10, 10));
+    }
+
     @Test
     void proximaSoloEntrada() {
         assertEquals(Motivo.ENTRADA_ESTADO, svc.evaluar(alerta("PROXIMA"), null, hoy).motivo());
@@ -80,5 +85,54 @@ class RecordatorioPushElegibilidadTest {
         Control enPendiente = new Control(10L, "PENDIENTE", venc.minusDays(7), "HITO_SOAT", null);
         assertEquals(Motivo.HITO_SOAT,
                 svc.evaluarSoat(soat("PENDIENTE", venc), enPendiente, venc.minusDays(1)).motivo());
+    }
+
+    @Test
+    void licenciaProximaPendienteVencidaParaCualquierUsuario() {
+        assertEquals(Motivo.ENTRADA_ESTADO,
+                svc.evaluarLicencia(licencia("PROXIMA"), null, hoy).motivo());
+        assertEquals(Motivo.ENTRADA_ESTADO,
+                svc.evaluarLicencia(licencia("PENDIENTE"), null, hoy).motivo());
+        assertEquals(Motivo.ENTRADA_ESTADO,
+                svc.evaluarLicencia(licencia("VENCIDA"), null, hoy).motivo());
+
+        Control yaProxima = new Control(130L, "PROXIMA", hoy.minusDays(1), "ENTRADA_ESTADO", null);
+        assertNull(svc.evaluarLicencia(licencia("PROXIMA"), yaProxima, hoy));
+
+        Control ayerVencida = new Control(130L, "VENCIDA", hoy.minusDays(1), "ENTRADA_ESTADO", null);
+        assertEquals(Motivo.RECORDATORIO,
+                svc.evaluarLicencia(licencia("VENCIDA"), ayerVencida, hoy).motivo());
+
+        Control hoyYa = new Control(130L, "VENCIDA", hoy, "RECORDATORIO", null);
+        assertNull(svc.evaluarLicencia(licencia("VENCIDA"), hoyYa, hoy));
+    }
+
+    @Test
+    void licenciaVencidaSinDuplicarMismoDia() {
+        Control yaHoy = new Control(130L, "VENCIDA", hoy, "ENTRADA_ESTADO", null);
+        assertNull(svc.evaluarLicencia(licencia("VENCIDA"), yaHoy, hoy));
+    }
+
+    @Test
+    void mantenimientoYSoatSinRegresionTrasLicencia() {
+        assertEquals(Motivo.ENTRADA_ESTADO, svc.evaluar(alerta("VENCIDA"), null, hoy).motivo());
+        LocalDate venc = LocalDate.of(2026, 11, 20);
+        assertEquals(Motivo.HITO_SOAT,
+                svc.evaluarSoat(soat("PROXIMA", venc), null, venc.minusDays(20)).motivo());
+        Control soatYa = new Control(10L, "PROXIMA", hoy, "HITO_SOAT", null);
+        assertNull(svc.evaluarSoat(soat("PROXIMA", venc), soatYa, hoy));
+    }
+
+    @Test
+    void claveIndividualLicenciaEsIdempotentePorDiaEstadoYMotivo() {
+        String a = RecordatorioPushService.claveIndividual(
+                "LIC", 130L, hoy, Motivo.ENTRADA_ESTADO, "VENCIDA");
+        String b = RecordatorioPushService.claveIndividual(
+                "LIC", 130L, hoy, Motivo.ENTRADA_ESTADO, "VENCIDA");
+        String otroDia = RecordatorioPushService.claveIndividual(
+                "LIC", 130L, hoy.plusDays(1), Motivo.RECORDATORIO, "VENCIDA");
+        assertEquals(a, b);
+        assertEquals("LIC:130:2026-11-12:ENTRADA_ESTADO:VENCIDA", a);
+        assertEquals("LIC:130:2026-11-13:RECORDATORIO:VENCIDA", otroDia);
     }
 }

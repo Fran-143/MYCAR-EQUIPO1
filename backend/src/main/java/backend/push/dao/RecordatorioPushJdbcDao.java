@@ -64,6 +64,28 @@ public class RecordatorioPushJdbcDao {
                 """, this::mapAlerta);
     }
 
+    /**
+     * LICENCIA personal (todos los usuarios): alerta activa + licencia ACTUAL con
+     * recordatorio_activo. Renovada/HISTORICO o recordatorio off → no elegible.
+     */
+    public List<AlertaActiva> listarLicenciaActivasPush() {
+        return jdbc.query("""
+                SELECT a.id_alerta, a.id_usuario, a.id_vehiculo, a.categoria, a.estado,
+                       CAST(NULL AS VARCHAR) AS placa,
+                       'Licencia de conducir' AS etiqueta,
+                       a.fecha_objetivo
+                FROM mycar.alerta a
+                JOIN mycar.usuario u ON u.id_usuario = a.id_usuario AND u.estado_cuenta = 'ACTIVA'
+                JOIN mycar.licencia l ON l.id_licencia = a.id_licencia
+                WHERE a.categoria = 'LICENCIA'
+                  AND a.id_vehiculo IS NULL
+                  AND a.estado IN ('PROXIMA', 'PENDIENTE', 'VENCIDA')
+                  AND l.vigencia = 'ACTUAL'
+                  AND COALESCE(l.recordatorio_activo, TRUE) = TRUE
+                ORDER BY a.id_usuario, a.id_alerta
+                """, this::mapAlerta);
+    }
+
     public List<AlertaActiva> listarActivasVehiculo(long idVehiculo) {
         return jdbc.query("""
                 SELECT a.id_alerta, v.id_usuario, a.id_vehiculo, a.categoria, a.estado, v.placa,
@@ -107,7 +129,6 @@ public class RecordatorioPushJdbcDao {
                     JOIN mycar.outbox_push op ON op.id_outbox = opn.id_outbox
                     WHERE opn.id_notificacion = n.id_notificacion
                       AND op.estado = 'ENVIADO'
-                      AND op.clave_idempotencia LIKE 'KM:%:' || ?::text || '%'
                   )
                 ORDER BY n.id_usuario, n.id_notificacion
                 """, (rs, i) -> new NotifKmElegible(
@@ -117,7 +138,7 @@ public class RecordatorioPushJdbcDao {
                 rs.getString("marca"),
                 rs.getString("modelo"),
                 rs.getString("placa"),
-                rs.getString("titulo")), hoyLima, hoyLima);
+                rs.getString("titulo")), hoyLima);
     }
 
     public boolean rf43GlobalActivo(long idUsuario) {
