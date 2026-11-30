@@ -59,12 +59,22 @@ Repo → Settings → Secrets and variables → Actions:
 
 **Secretos existentes (no regenerar):** `NEON_PGHOST`, `NEON_PGPORT`, `NEON_PGDATABASE`, `NEON_PGUSER`, `NEON_PGPASSWORD`, `AGE_RECIPIENT`.
 
+## Dry-run (importante)
+
+| Modo | Qué hace | Qué **no** hace |
+|---|---|---|
+| `r2_mode=dry-run` o `MYCAR_BACKUP_R2_DRY_RUN=true` | Puede **subir y verificar** objetos reales en R2 | **No elimina** ni completa rotación destructiva |
+| `destino=neon` + `AUTORIZADO` | Ejecuta **pg_dump real** a Neon (lectura) | No evita el dump aunque R2 sea dry-run |
+| Pruebas CI / `test_backup_vault_retention.py` | Backend **local** + datos sintéticos | No toca Neon ni bucket R2 |
+
+**Resumen:** dry-run de R2 ≠ dry-run de Neon. Un dispatch con `destino=neon` siempre hace dump real.
+
 ## Activación controlada
 
 1. Crear bucket + token (pasos arriba).
 2. Cargar secrets R2 **sin** poner aún `MYCAR_BACKUP_R2_ENABLED=true`.
-3. (Recomendado) Probar con dispatch: `confirm=AUTORIZADO`, `destino=neon`, `r2_mode=dry-run` **solo tras tu autorización de dump**.
-4. Cuando verifiques objetos en `weekly/` y `evidence/`, poner `MYCAR_BACKUP_R2_ENABLED=true` y `r2_mode=auto`.
+3. (Recomendado) Probar con dispatch: `confirm=AUTORIZADO`, `destino=neon`, `r2_mode=dry-run` **solo tras tu autorización de dump** (habrá dump real + posible upload R2 sin deletes).
+4. Cuando verifiques objetos en `weekly/` / `monthly/` / `evidence/`, poner `MYCAR_BACKUP_R2_ENABLED=true` y `r2_mode=auto`.
 5. Primera corrida live: confirmar 4+1 sin borrar la única copia.
 
 ## Estructura de objetos

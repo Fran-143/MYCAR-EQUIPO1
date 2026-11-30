@@ -1,6 +1,6 @@
-# Watchdog: detecta ausencia del backup semanal Neon esperado.
-# No conecta a Neon, no usa age privado, no toca R2.
-# Lunes 12:00 UTC ≈ tras la ventana del domingo 06:17 UTC.
+# Watchdog: exige éxito del *schedule* dominical (06:17 UTC), no de un manual.
+# No conecta a Neon, no usa age privado, no toca R2. Solo lectura Actions.
+# Lunes 12:00 UTC ≈ tras la ventana del domingo 06:17 UTC (+ holgura GH).
 name: mycar-backup-watchdog
 
 on:
@@ -10,6 +10,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/mycar-backup-watchdog.yml"
+      - "scripts/ops/backup_watchdog_eval.py"
+      - "scripts/ops/test_backup_vault_retention.py"
 
 permissions:
   actions: read
@@ -24,18 +26,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verificar éxito reciente de mycar-backup-neon
+      - name: Checkout (eval + tests)
+        uses: actions/checkout@v4
+
+      - name: Pruebas sintéticas watchdog / vault
+        run: |
+          set -euo pipefail
+          python3 scripts/ops/test_backup_vault_retention.py -v
+
+      - name: Evaluar ventana schedule domingo 06:17 UTC
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          DAYS=8
-          CUTOFF=$(date -u -d "$DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
-          echo "Watchdog cutoff_utc=$CUTOFF event=$EVENT_NAME"
 
           JSON=$(gh api \
-            "repos/${{ github.repository }}/actions/workflows/mycar-backup-neon.yml/runs?per_page=20" \
+            "repos/${{ github.repository }}/actions/workflows/mycar-backup-neon.yml/runs?per_page=30" \
             --jq '[.workflow_runs[] | {id, event, status, conclusion, created_at, html_url}]')
 
           echo "Recent runs (metadatos, sin secretos):"
@@ -43,30 +50,21 @@ jobs:
           echo
 
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            echo "WATCHDOG_PR: humo API OK"
+            echo "WATCHDOG_PR: tests + humo API OK (no falla el PR por historial de schedule)"
             exit 0
           fi
 
-          OK=$(echo "$JSON" | CUTOFF="$CUTOFF" python3 -c '
-          import json, os, sys
-          from datetime import datetime
-          runs = json.loads(sys.stdin.read())
-          cutoff = datetime.fromisoformat(os.environ["CUTOFF"].replace("Z", "+00:00"))
-          good = []
-          for r in runs:
-              if r.get("conclusion") != "success":
-                  continue
-              if r.get("event") not in ("schedule", "workflow_dispatch"):
-                  continue
-              created = datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))
-              if created >= cutoff:
-                  good.append(r)
-          print(good[0]["html_url"] if good else "NONE")
-          ')
+          OUT=$(mktemp)
+          set +e
+          echo "$JSON" | python3 scripts/ops/backup_watchdog_eval.py >"$OUT"
+          RC=$?
+          set -e
+          cat "$OUT"
+          STATUS=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$OUT")
+          echo "watchdog_status=$STATUS rc=$RC"
 
-          if [ "$OK" = "NONE" ]; then
-            echo "::error::BACKUP_MISSING: no hay éxito de mycar-backup-neon (schedule/dispatch) en los últimos ${DAYS} días"
-            echo "Revisar Actions → mycar-backup-neon. Copias previas se conservan; esto es alerta de ausencia."
+          if [ "$RC" -ne 0 ]; then
+            echo "::error::BACKUP_SCHEDULE_WATCHDOG status=$STATUS — el cron dominical no está OK (un backup manual no lo sustituye)."
             exit 1
           fi
-          echo "WATCHDOG_OK last_success=$OK"
+          echo "WATCHDOG_OK status=$STATUS"

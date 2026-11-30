@@ -16,6 +16,7 @@ on:
       - "docs/ops/BACKUP_R2_SETUP.md"
       - "scripts/ops/validar_workflow_backup.*"
       - "scripts/ops/backup_vault_retention.py"
+      - "scripts/ops/backup_watchdog_eval.py"
       - "scripts/ops/test_backup_vault_retention.py"
   workflow_dispatch:
     inputs:

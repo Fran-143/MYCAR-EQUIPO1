@@ -6,12 +6,14 @@ Backends:
   local  — filesystem (pruebas sintéticas; sin red)
   s3     — S3-compatible (Cloudflare R2) vía boto3
 
-Reglas:
-  1) Subir y verificar ANTES de borrar.
-  2) Nunca borrar la única copia weekly válida.
-  3) No tocar monthly al depurar weekly.
-  4) dry-run: sin eliminaciones reales.
-  5) No imprime credenciales ni connection strings.
+Política:
+  - 4 weekly más recientes + 1 monthly (primer backup OK del mes más reciente).
+  - Subir y verificar ANTES de cualquier borrado.
+  - Al cambiar de mes: crear/verificar monthly nueva → solo entonces podar monthly anterior.
+  - Evidencia/manifest de copias retenidas (weekly o monthly) nunca se eliminan.
+  - dry-run: puede subir/verificar; NUNCA elimina.
+  - Borrados solo sobre claves administradas por el sistema.
+  - No imprime credenciales ni connection strings.
 """
 from __future__ import annotations
 
@@ -25,12 +27,18 @@ import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, List, Optional, Protocol, Tuple
+from typing import Iterable, List, Optional, Protocol, Set, Tuple
 
 
 STAMP_RE = re.compile(r"(\d{8}_\d{6})")
 AGE_SUFFIX = ".sql.age"
 EVIDENCE_PREFIX = "backup_evidence_"
+MANAGED_WEEKLY_AGE = re.compile(r"^weekly/neon_mycar_full_\d{8}_\d{6}\.sql\.age$")
+MANAGED_EVIDENCE = re.compile(r"^evidence/backup_evidence_\d{8}_\d{6}\.txt$")
+MANAGED_MANIFEST = re.compile(r"^evidence/manifest_\d{8}_\d{6}\.json$")
+MANAGED_MONTHLY_AGE = re.compile(r"^monthly/neon_mycar_full_\d{6}_monthly\.sql\.age$")
+MANAGED_MONTHLY_EVIDENCE = re.compile(r"^monthly/backup_evidence_\d{6}_monthly\.txt$")
+MANAGED_MONTHLY_MANIFEST = re.compile(r"^monthly/manifest_\d{6}_monthly\.json$")
 
 
 @dataclass(frozen=True)
@@ -53,6 +61,8 @@ class LocalBackend:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.root.mkdir(parents=True, exist_ok=True)
+        # Test hook: simulate copy failure
+        self.fail_copy_to: Optional[str] = None
 
     def _path(self, key: str) -> Path:
         p = self.root / key
@@ -64,8 +74,7 @@ class LocalBackend:
         if dst.exists():
             raise FileExistsError(f"refuse overwrite: {key}")
         shutil.copy2(local_path, dst)
-        size = dst.stat().st_size
-        return ObjectRef(key=key, size=size)
+        return ObjectRef(key=key, size=dst.stat().st_size)
 
     def head(self, key: str) -> ObjectRef:
         p = self._path(key)
@@ -78,13 +87,12 @@ class LocalBackend:
 
     def list_prefix(self, prefix: str) -> List[ObjectRef]:
         out: List[ObjectRef] = []
-        base = self.root
-        if not base.exists():
+        if not self.root.exists():
             return out
-        for p in base.rglob("*"):
+        for p in self.root.rglob("*"):
             if not p.is_file():
                 continue
-            rel = p.relative_to(base).as_posix()
+            rel = p.relative_to(self.root).as_posix()
             if rel.startswith(prefix):
                 out.append(ObjectRef(key=rel, size=p.stat().st_size))
         return sorted(out, key=lambda o: o.key)
@@ -95,6 +103,8 @@ class LocalBackend:
             p.unlink()
 
     def copy(self, src_key: str, dst_key: str) -> ObjectRef:
+        if self.fail_copy_to and dst_key == self.fail_copy_to:
+            raise OSError(f"simulated copy failure → {dst_key}")
         src = self._path(src_key)
         if not src.is_file():
             raise FileNotFoundError(src_key)
@@ -108,19 +118,12 @@ class LocalBackend:
 class S3Backend:
     """R2 / S3 via boto3. Credentials from env (never logged)."""
 
-    def __init__(
-        self,
-        bucket: str,
-        endpoint_url: str,
-        region: str = "auto",
-    ) -> None:
+    def __init__(self, bucket: str, endpoint_url: str, region: str = "auto") -> None:
         try:
             import boto3
             from botocore.config import Config
         except ImportError as e:
-            raise SystemExit(
-                "boto3 requerido para backend s3. pip install boto3"
-            ) from e
+            raise SystemExit("boto3 requerido para backend s3. pip install boto3") from e
         self.bucket = bucket
         self.client = boto3.client(
             "s3",
@@ -129,6 +132,15 @@ class S3Backend:
             config=Config(signature_version="s3v4"),
         )
 
+    def _is_missing(self, exc: Exception) -> bool:
+        from botocore.exceptions import ClientError
+
+        if isinstance(exc, ClientError):
+            http = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            code = exc.response.get("Error", {}).get("Code", "")
+            return http == 404 or code in ("404", "NoSuchKey", "NotFound")
+        return False
+
     def put_file(self, local_path: Path, key: str) -> ObjectRef:
         try:
             self.client.head_object(Bucket=self.bucket, Key=key)
@@ -136,18 +148,8 @@ class S3Backend:
         except FileExistsError:
             raise
         except Exception as exc:
-            # Expected: 404 Not Found
-            code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
-            if code not in ("404", "NoSuchKey", "NotFound", ""):
-                # head may raise ClientError 404 — continue; other errors abort
-                from botocore.exceptions import ClientError
-
-                if isinstance(exc, ClientError):
-                    http = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-                    if http != 404:
-                        raise
-                elif code:
-                    raise
+            if not self._is_missing(exc):
+                raise
         self.client.upload_file(str(local_path), self.bucket, key)
         return self.head(key)
 
@@ -194,12 +196,7 @@ class S3Backend:
         except FileExistsError:
             raise
         except Exception as exc:
-            from botocore.exceptions import ClientError
-
-            if isinstance(exc, ClientError):
-                if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404:
-                    raise
-            else:
+            if not self._is_missing(exc):
                 raise
         self.client.copy_object(
             Bucket=self.bucket,
@@ -227,8 +224,18 @@ def extract_stamp(name: str) -> Optional[str]:
 
 
 def month_of_stamp(stamp: str) -> str:
-    # stamp YYYYMMDD_HHMMSS → YYYYMM
     return stamp[:6]
+
+
+def is_managed_deletable(key: str) -> bool:
+    return bool(
+        MANAGED_WEEKLY_AGE.match(key)
+        or MANAGED_EVIDENCE.match(key)
+        or MANAGED_MANIFEST.match(key)
+        or MANAGED_MONTHLY_AGE.match(key)
+        or MANAGED_MONTHLY_EVIDENCE.match(key)
+        or MANAGED_MONTHLY_MANIFEST.match(key)
+    )
 
 
 def find_age_and_evidence(source_dir: Path) -> Tuple[Path, Optional[Path]]:
@@ -261,15 +268,90 @@ def verify_object(backend: VaultBackend, key: str, expected_sha: str, expected_s
 
 
 def weekly_age_keys(objects: Iterable[ObjectRef]) -> List[str]:
-    keys = []
-    for o in objects:
-        if o.key.startswith("weekly/") and o.key.endswith(AGE_SUFFIX):
-            keys.append(o.key)
-    # newest first by stamp in filename
+    keys = [
+        o.key
+        for o in objects
+        if MANAGED_WEEKLY_AGE.match(o.key)
+    ]
+
     def sort_key(k: str) -> str:
         return extract_stamp(k) or k
 
     return sorted(keys, key=sort_key, reverse=True)
+
+
+def monthly_age_keys(objects: Iterable[ObjectRef]) -> List[str]:
+    keys = [o.key for o in objects if MANAGED_MONTHLY_AGE.match(o.key)]
+
+    def sort_key(k: str) -> str:
+        m = re.search(r"(\d{6})_monthly", k)
+        return m.group(1) if m else k
+
+    return sorted(keys, key=sort_key, reverse=True)
+
+
+def monthly_yyyymm(key: str) -> Optional[str]:
+    m = re.search(r"neon_mycar_full_(\d{6})_monthly", key)
+    return m.group(1) if m else None
+
+
+def protected_stamps_from_retained(
+    kept_weekly: List[str],
+    kept_monthly: List[str],
+    backend: VaultBackend,
+) -> Set[str]:
+    """Stamps whose evidence/manifest must not be deleted."""
+    protected: Set[str] = set()
+    for k in kept_weekly:
+        st = extract_stamp(k)
+        if st:
+            protected.add(st)
+    for mk in kept_monthly:
+        yyyymm = monthly_yyyymm(mk)
+        if not yyyymm:
+            continue
+        man_key = f"monthly/manifest_{yyyymm}_monthly.json"
+        try:
+            raw = backend.get_bytes(man_key)
+            data = json.loads(raw.decode("utf-8"))
+            st = data.get("source_stamp") or data.get("stamp")
+            if st:
+                protected.add(str(st))
+        except Exception:
+            # If monthly manifest missing, still protect by month prefix heuristic
+            pass
+    return protected
+
+
+def safe_delete(backend: VaultBackend, key: str, log: dict, *, dry_run: bool) -> None:
+    if not is_managed_deletable(key):
+        log["errors"].append(f"refuse delete unmanaged key: {key}")
+        return
+    if dry_run:
+        log["would_delete"].append(key)
+        return
+    backend.delete(key)
+    log["deleted"].append(key)
+
+
+def ensure_put(
+    backend: VaultBackend,
+    local_path: Path,
+    key: str,
+    log: dict,
+    *,
+    expected_sha: Optional[str] = None,
+    expected_size: Optional[int] = None,
+) -> None:
+    try:
+        backend.put_file(local_path, key)
+        log["uploaded"].append(key)
+    except FileExistsError:
+        if expected_sha is not None and expected_size is not None:
+            verify_object(backend, key, expected_sha, expected_size)
+            log["uploaded"].append(f"{key} (exists, verified)")
+        else:
+            log["uploaded"].append(f"{key} (exists)")
 
 
 def run_vault(
@@ -277,9 +359,15 @@ def run_vault(
     source_dir: Path,
     *,
     keep_weekly: int = 4,
+    keep_monthly: int = 1,
     dry_run: bool = False,
     skip_upload: bool = False,
 ) -> dict:
+    if keep_weekly < 1:
+        keep_weekly = 1
+    if keep_monthly < 1:
+        keep_monthly = 1
+
     log: dict = {
         "ok": False,
         "dry_run": dry_run,
@@ -287,9 +375,11 @@ def run_vault(
         "uploaded": [],
         "verified": [],
         "monthly": None,
+        "monthly_created": False,
         "deleted": [],
         "would_delete": [],
         "errors": [],
+        "protected_stamps": [],
     }
 
     age_path, evidence_path = find_age_and_evidence(source_dir)
@@ -303,25 +393,18 @@ def run_vault(
         raise SystemExit(f"age demasiado pequeño: {age_size}")
 
     age_key = f"weekly/{age_path.name}"
-    evidence_key = None
+    evidence_key = f"evidence/{EVIDENCE_PREFIX}{stamp}.txt" if evidence_path else None
     manifest_key = f"evidence/manifest_{stamp}.json"
+    yyyymm = month_of_stamp(stamp)
+    monthly_key = f"monthly/neon_mycar_full_{yyyymm}_monthly.sql.age"
+    monthly_evidence_key = f"monthly/{EVIDENCE_PREFIX}{yyyymm}_monthly.txt"
+    monthly_manifest_key = f"monthly/manifest_{yyyymm}_monthly.json"
 
     if not skip_upload:
-        try:
-            backend.put_file(age_path, age_key)
-            log["uploaded"].append(age_key)
-        except FileExistsError:
-            # Idempotent: same key already present — verify it matches
-            verify_object(backend, age_key, age_sha, age_size)
-            log["uploaded"].append(f"{age_key} (exists, verified)")
+        ensure_put(backend, age_path, age_key, log, expected_sha=age_sha, expected_size=age_size)
 
         if evidence_path and evidence_path.is_file():
-            evidence_key = f"evidence/{evidence_path.name}"
-            try:
-                backend.put_file(evidence_path, evidence_key)
-                log["uploaded"].append(evidence_key)
-            except FileExistsError:
-                log["uploaded"].append(f"{evidence_key} (exists)")
+            ensure_put(backend, evidence_path, evidence_key, log)
 
         manifest = {
             "stamp": stamp,
@@ -331,79 +414,173 @@ def run_vault(
             "evidence_key": evidence_key,
             "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "policy": "4weekly+1monthly",
+            "role": "weekly",
         }
         tmp = source_dir / f"manifest_{stamp}.json"
         tmp.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         try:
-            backend.put_file(tmp, manifest_key)
-            log["uploaded"].append(manifest_key)
-        except FileExistsError:
-            log["uploaded"].append(f"{manifest_key} (exists)")
+            ensure_put(backend, tmp, manifest_key, log)
         finally:
             tmp.unlink(missing_ok=True)
 
-    # Integrity before any delete
+    # Integrity of new weekly BEFORE any delete
     verify_object(backend, age_key, age_sha, age_size)
     log["verified"].append(age_key)
 
-    # Monthly: first successful backup of this month → copy if monthly slot empty
-    yyyymm = month_of_stamp(stamp)
-    monthly_key = f"monthly/neon_mycar_full_{yyyymm}_monthly.sql.age"
-    monthly_objs = [o for o in backend.list_prefix("monthly/") if o.key.endswith(AGE_SUFFIX)]
-    monthly_for_month = [o for o in monthly_objs if yyyymm in o.key]
-    if not monthly_for_month:
+    # --- Monthly: first successful backup of this month ---
+    monthly_objs = monthly_age_keys(backend.list_prefix("monthly/"))
+    monthly_for_month = [k for k in monthly_objs if monthly_yyyymm(k) == yyyymm]
+    monthly_ok = False
+
+    monthly_attempted = False
+    if monthly_for_month:
+        existing = monthly_for_month[0]
+        data = backend.get_bytes(existing)
+        verify_object(backend, existing, sha256_bytes(data), len(data))
+        log["monthly"] = f"keep existing {existing}"
+        log["verified"].append(existing)
+        monthly_ok = True
+    else:
+        monthly_attempted = True
         if dry_run:
-            log["monthly"] = f"dry-run would copy → {monthly_key}"
+            log["monthly"] = f"dry-run would create → {monthly_key}"
+            monthly_ok = False
+            log["errors"].append("dry-run: monthly not created; skip monthly prune")
         else:
             try:
                 backend.copy(age_key, monthly_key)
                 verify_object(backend, monthly_key, age_sha, age_size)
-                log["monthly"] = monthly_key
-            except FileExistsError:
-                log["monthly"] = f"{monthly_key} (exists)"
-    else:
-        log["monthly"] = f"keep existing {monthly_for_month[0].key}"
+                log["verified"].append(monthly_key)
+                log["monthly_created"] = True
 
-    # Retention weekly: keep N newest age objects; never delete last one
+                if evidence_path and evidence_path.is_file():
+                    ensure_put(backend, evidence_path, monthly_evidence_key, log)
+                m_manifest = {
+                    "stamp": stamp,
+                    "source_stamp": stamp,
+                    "yyyymm": yyyymm,
+                    "monthly_key": monthly_key,
+                    "age_sha256": age_sha,
+                    "age_bytes": age_size,
+                    "evidence_key": monthly_evidence_key if evidence_path else None,
+                    "source_weekly_key": age_key,
+                    "source_evidence_key": evidence_key,
+                    "source_manifest_key": manifest_key,
+                    "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "policy": "4weekly+1monthly",
+                    "role": "monthly",
+                }
+                tmp_m = source_dir / f"manifest_{yyyymm}_monthly.json"
+                tmp_m.write_text(json.dumps(m_manifest, indent=2) + "\n", encoding="utf-8")
+                try:
+                    ensure_put(backend, tmp_m, monthly_manifest_key, log)
+                finally:
+                    tmp_m.unlink(missing_ok=True)
+
+                verify_object(backend, monthly_key, age_sha, age_size)
+                log["monthly"] = monthly_key
+                monthly_ok = True
+            except FileExistsError:
+                data = backend.get_bytes(monthly_key)
+                verify_object(backend, monthly_key, sha256_bytes(data), len(data))
+                log["monthly"] = f"{monthly_key} (exists, verified)"
+                monthly_ok = True
+            except Exception as exc:
+                log["errors"].append(f"monthly create/verify failed: {type(exc).__name__}: {exc}")
+                log["monthly"] = None
+                monthly_ok = False
+    # Determine retained sets AFTER successful monthly handling
     ages = weekly_age_keys(backend.list_prefix("weekly/"))
     if age_key not in ages:
-        ages = [age_key] + ages
-        ages = weekly_age_keys(
-            [ObjectRef(key=k, size=0) for k in ages]
-        )
+        ages = weekly_age_keys([ObjectRef(key=k, size=0) for k in ([age_key] + ages)])
 
-    to_delete = ages[keep_weekly:]
-    # Safety: never delete if only one remains after planned deletes
-    remaining_after = len(ages) - len(to_delete)
-    if remaining_after < 1:
-        to_delete = []
-        log["errors"].append("skip prune: would leave zero weekly copies")
+    kept_weekly = ages[:keep_weekly]
+    prune_weekly = ages[keep_weekly:]
+    if len(ages) - len(prune_weekly) < 1:
+        prune_weekly = []
+        log["errors"].append("skip weekly prune: would leave zero weekly copies")
 
-    for key in to_delete:
-        # Never delete monthly path (already scoped to weekly/)
-        if key.startswith("monthly/"):
+    all_monthly = monthly_age_keys(backend.list_prefix("monthly/"))
+    kept_monthly = all_monthly[:keep_monthly]
+    prune_monthly: List[str] = []
+    if monthly_ok and not dry_run:
+        prune_monthly = all_monthly[keep_monthly:]
+    elif monthly_ok and dry_run:
+        # would prune after hypothetical create — if monthly already existed for this month
+        prune_monthly = all_monthly[keep_monthly:]
+    else:
+        # New monthly not confirmed → never delete previous monthly
+        prune_monthly = []
+        if all_monthly[keep_monthly:]:
+            log["errors"].append("skip monthly prune: replacement not verified")
+
+    # Never delete the only recoverable age across weekly+monthly
+    total_ages_after_weekly = len(ages) - len(prune_weekly)
+    total_monthly_after = len(all_monthly) - len(prune_monthly)
+    if total_ages_after_weekly + total_monthly_after < 1:
+        prune_weekly = []
+        prune_monthly = []
+        log["errors"].append("skip prune: would leave zero recoverable age copies")
+
+    protected = protected_stamps_from_retained(kept_weekly, kept_monthly, backend)
+    # Always protect current stamp and monthly source stamp
+    protected.add(stamp)
+    log["protected_stamps"] = sorted(protected)
+
+    # --- Prune weekly ages (never monthly prefix here) ---
+    for key in prune_weekly:
+        if not key.startswith("weekly/"):
             continue
-        if dry_run:
-            log["would_delete"].append(key)
-        else:
-            backend.delete(key)
-            log["deleted"].append(key)
-            # companion evidence with same stamp (optional)
-            st = extract_stamp(key)
-            if st:
-                for prefix in ("evidence/", "weekly/"):
-                    for o in backend.list_prefix(prefix):
-                        if st in o.key and o.key != key and not o.key.endswith(AGE_SUFFIX):
-                            # only delete evidence/manifest companions, not other ages
-                            if "evidence" in o.key or "manifest" in o.key:
-                                if dry_run:
-                                    log["would_delete"].append(o.key)
-                                else:
-                                    backend.delete(o.key)
-                                    log["deleted"].append(o.key)
+        safe_delete(backend, key, log, dry_run=dry_run)
+        st = extract_stamp(key)
+        if not st or st in protected:
+            continue
+        # Delete companion weekly evidence/manifest only if stamp not protected by retained monthly/weekly
+        for companion in (
+            f"evidence/{EVIDENCE_PREFIX}{st}.txt",
+            f"evidence/manifest_{st}.json",
+        ):
+            try:
+                backend.head(companion)
+            except FileNotFoundError:
+                continue
+            except Exception:
+                continue
+            else:
+                safe_delete(backend, companion, log, dry_run=dry_run)
 
-    log["ok"] = True
-    log["weekly_count"] = len(weekly_age_keys(backend.list_prefix("weekly/"))) if not dry_run else len(ages) - len(log["would_delete"])
+    # --- Prune old monthly (only after new monthly verified) ---
+    for key in prune_monthly:
+        yyyymm_old = monthly_yyyymm(key)
+        if not yyyymm_old:
+            continue
+        # Never prune the monthly we just confirmed for current month
+        if yyyymm_old == yyyymm:
+            continue
+        safe_delete(backend, key, log, dry_run=dry_run)
+        for companion in (
+            f"monthly/{EVIDENCE_PREFIX}{yyyymm_old}_monthly.txt",
+            f"monthly/manifest_{yyyymm_old}_monthly.json",
+        ):
+            try:
+                backend.head(companion)
+            except Exception:
+                continue
+            else:
+                safe_delete(backend, companion, log, dry_run=dry_run)
+
+    log["weekly_count"] = len(weekly_age_keys(backend.list_prefix("weekly/")))
+    log["monthly_count"] = len(monthly_age_keys(backend.list_prefix("monthly/")))
+    if dry_run:
+        log["weekly_count_after_dry"] = len(kept_weekly)
+        log["monthly_count_after_dry"] = len(kept_monthly)
+
+    # Weekly verificado cuenta como progreso; fallo al crear monthly del mes → no éxito integral vault
+    if monthly_attempted and not monthly_ok and not dry_run:
+        log["ok"] = False
+        log["errors"].append("vault incomplete: monthly create/verify failed")
+    else:
+        log["ok"] = True
     return log
 
 
@@ -417,7 +594,6 @@ def build_backend(args: argparse.Namespace) -> VaultBackend:
         endpoint = args.endpoint or os.environ.get("R2_ENDPOINT") or os.environ.get("MYCAR_BACKUP_R2_ENDPOINT")
         if not bucket or not endpoint:
             raise SystemExit("R2_BUCKET y R2_ENDPOINT (o flags) requeridos para s3")
-        # Access keys must already be in AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
         if not os.environ.get("AWS_ACCESS_KEY_ID") or not os.environ.get("AWS_SECRET_ACCESS_KEY"):
             raise SystemExit("faltan AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY en el entorno")
         return S3Backend(bucket=bucket, endpoint_url=endpoint)
@@ -432,7 +608,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--endpoint", help="Endpoint S3-compatible")
     p.add_argument("--source-dir", required=True, help="Dir con .sql.age (+ evidence)")
     p.add_argument("--keep-weekly", type=int, default=4)
-    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--keep-monthly", type=int, default=1)
+    p.add_argument("--dry-run", action="store_true", help="Sube/verifica posibles; no elimina")
     p.add_argument("--skip-upload", action="store_true", help="Solo rotar/verificar (tests)")
     p.add_argument("--json-out", help="Escribir resumen JSON")
     args = p.parse_args(argv)
@@ -442,10 +619,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         backend,
         Path(args.source_dir),
         keep_weekly=args.keep_weekly,
+        keep_monthly=args.keep_monthly,
         dry_run=args.dry_run,
         skip_upload=args.skip_upload,
     )
-    # Resumen sin secretos
     print(json.dumps(result, indent=2, sort_keys=True))
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

@@ -73,7 +73,8 @@ age-keygen -o $env:USERPROFILE\Secure\mycar-neon-backup-age.key
 1. Confirmar secrets Neon + `AGE_RECIPIENT` cargados.
 2. Actions → **mycar-backup-neon** → Run workflow:
    - `confirm` = `AUTORIZADO`
-   - `destino` = `neon`
+   - `destino` = `neon`  ← **pg_dump real** (también si `r2_mode=dry-run`)
+   - `r2_mode` = `off` | `auto` | `dry-run` (dry-run R2: puede subir/verificar; no borra; ver `BACKUP_R2_SETUP.md`)
 3. Descargar artifact `mycar-neon-backup-age-<stamp>` (solo `.sql.age` + evidence).
 4. En máquina segura:
 

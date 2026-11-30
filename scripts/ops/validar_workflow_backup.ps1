@@ -10,9 +10,13 @@ $docs = @(
     (Join-Path $root "docs\ops\BACKUP_SUPABASE_PLAN.md")
 )
 $vaultScript = Join-Path $root "scripts\ops\backup_vault_retention.py"
+$watchdogEval = Join-Path $root "scripts\ops\backup_watchdog_eval.py"
 $vaultTest = Join-Path $root "scripts\ops\test_backup_vault_retention.py"
+$watchdogWf = Join-Path $root ".github\workflows\mycar-backup-watchdog.yml"
 if (!(Test-Path -LiteralPath $vaultScript)) { throw "Falta $vaultScript" }
+if (!(Test-Path -LiteralPath $watchdogEval)) { throw "Falta $watchdogEval" }
 if (!(Test-Path -LiteralPath $vaultTest)) { throw "Falta $vaultTest" }
+if (!(Test-Path -LiteralPath $watchdogWf)) { throw "Falta $watchdogWf" }
 
 if (!(Test-Path -LiteralPath $wf)) { throw "No existe $wf" }
 foreach ($d in $docs) {

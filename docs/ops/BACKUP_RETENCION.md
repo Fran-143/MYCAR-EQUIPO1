@@ -25,11 +25,13 @@ Sin dejar SQL en claro en GitHub ni en el repo. Clave privada age **fuera** de G
 Orden obligatorio:
 
 1. Subir nuevo `.sql.age` + evidence/manifest a `weekly/` / `evidence/`.
-2. Verificar existencia, tamaño y SHA-256.
-3. Si no existe monthly del `YYYYMM` actual → copiar a `monthly/…_monthly.sql.age`.
-4. Podar `weekly/`: conservar 4 más recientes; **nunca** dejar 0; **nunca** borrar `monthly/` en el prune weekly.
-5. Si dump/cifrado/subida/integridad fallan → no podar; conservar anteriores.
-6. `dry-run` (`r2_mode=dry-run` o secret `MYCAR_BACKUP_R2_DRY_RUN=true`): sin eliminaciones.
+2. Verificar existencia, tamaño y SHA-256 del weekly **antes** de cualquier borrado.
+3. Si no existe monthly del `YYYYMM` actual → crear `monthly/…_monthly.sql.age` **y** copiar evidence/manifest dedicados bajo `monthly/`; verificar SHA-256.
+4. Solo tras monthly nueva verificada → eliminar monthly del mes anterior (y sus metadatos `monthly/*`).
+5. Podar `weekly/`: conservar 4 más recientes; **nunca** dejar 0 copias age recuperables; **no** borrar evidence de stamps protegidos por weekly retenidos o por el monthly activo.
+6. Si falla creación/verificación monthly → **no** borrar la monthly anterior.
+7. Borrados solo sobre claves administradas (`weekly/neon_mycar_full_*`, `evidence/*`, `monthly/neon_mycar_full_*_monthly*`).
+8. `dry-run`: puede subir/verificar; **sin eliminaciones**. Un `destino=neon` sigue siendo pg_dump real (ver `BACKUP_R2_SETUP.md`).
 
 Script: `scripts/ops/backup_vault_retention.py`  
 Pruebas locales (sin Neon/R2): `python scripts/ops/test_backup_vault_retention.py`
@@ -66,7 +68,7 @@ Con R2 on, fallo de vault → **job fallido** (artifact GH ya existe; no éxito 
 |---|---|
 | Fallo pg_dump / age / secrets | Fallo del job `backup` → notificación Actions (email GitHub del watcher) |
 | Fallo upload/integridad/rotación R2 | Step vault falla el job |
-| Ausencia de backup semanal | Workflow `mycar-backup-watchdog` (lunes) |
+| Ausencia/fallo del **schedule** dominical | Workflow `mycar-backup-watchdog` (lunes); un manual exitoso **no** oculta el fallo del cron |
 | Espacio/permisos R2 | Error boto3/S3 → job fallido |
 | Correo/webhook externo | **No configurado** (requiere tu autorización) |
 
