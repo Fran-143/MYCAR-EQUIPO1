@@ -2,7 +2,9 @@
 
 Workflow: `.github/workflows/mycar-backup-neon.yml`  
 Retención: `docs/ops/BACKUP_RETENCION.md`  
-R2 (off por defecto): `docs/ops/BACKUP_R2_SETUP.md`  
+R2 (**off / cancelado** bajo política $0): `docs/ops/BACKUP_R2_SETUP.md`  
+Vault local 4+1 ($0): `docs/ops/BACKUP_LOCAL_VAULT.md`  
+Costos / límites free: `docs/ops/BACKUP_COSTO_CERO.md`  
 Archivos Supabase (plan aparte): `docs/ops/BACKUP_SUPABASE_PLAN.md`  
 Watchdog: `.github/workflows/mycar-backup-watchdog.yml`
 

@@ -16,8 +16,9 @@ Sin dejar SQL en claro en GitHub ni en el repo. Clave privada age **fuera** de G
 |---|---|
 | Artifact GH Actions | `retention-days: 35`, solo `.sql.age` + evidence — **activo** |
 | Schedule semanal | `17 6 * * 0` (domingo 01:17 America/Lima) — **activo en main** |
-| Vault 4+1 (script + workflow) | **Implementado, R2 DESACTIVADO** hasta `MYCAR_BACKUP_R2_ENABLED=true` |
-| Bucket R2 real | **No creado** (ver `BACKUP_R2_SETUP.md`) |
+| Vault R2 4+1 (código) | **Conservado, OFF permanente** (política $0; ver `BACKUP_COSTO_CERO.md`) |
+| Vault **local** 4+1 | **`C:\Proyectos\MyCarSecure`** → `BACKUP_LOCAL_VAULT.md` + `sync_local_backup_vault.ps1` |
+| Bucket R2 real | **No crear** (`BACKUP_R2_SETUP.md`) |
 | Watchdog ausencia semanal | `mycar-backup-watchdog.yml` (lunes 12:00 UTC) |
 
 ## Política 4+1 (cuando R2 esté activo)
@@ -36,32 +37,27 @@ Orden obligatorio:
 Script: `scripts/ops/backup_vault_retention.py`  
 Pruebas locales (sin Neon/R2): `python scripts/ops/test_backup_vault_retention.py`
 
-## Fase A — sin R2 (operativa actual)
+## Fase A — vault local (operativa recomendada, $0)
 
-1. Descargar artifact `mycar-neon-backup-age-<stamp>` tras cada domingo.
-2. Guardar en vault cifrado local:
-
-```text
-mycar-neon-backups/
-  weekly/
-  monthly/
-  evidence/
-```
-
-3. Rotación manual o:
+Tras cada domingo (o dispatch autorizado):
 
 ```powershell
-python scripts/ops/backup_vault_retention.py --backend local --local-root "$env:USERPROFILE\MyCarSecure\vault" --source-dir <carpeta_con_age>
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1
 ```
 
-## Fase B — R2 (activación controlada)
+Detalle: `docs/ops/BACKUP_LOCAL_VAULT.md` (ruta `C:\Proyectos\MyCarSecure`).
 
-Ver **`docs/ops/BACKUP_R2_SETUP.md`**: costos free tier, pasos Cloudflare, nombres de secrets, activación.
+Rotación manual equivalente:
 
-Con R2 off, el job omite el vault y declara `r2_status=skipped_disabled`. El backup Neon+artifact sigue siendo éxito.
+```powershell
+py -3 scripts/ops/backup_vault_retention.py --backend local --local-root "C:\Proyectos\MyCarSecure\vault" --source-dir <carpeta_con_age>
+```
 
-Con R2 on, fallo de vault → **job fallido** (artifact GH ya existe; no éxito integral).
+## Fase B — R2 (CANCELADA bajo política $0)
 
+Código presente pero **no activar**. Ver `BACKUP_R2_SETUP.md` y `BACKUP_COSTO_CERO.md`.
+
+Con R2 off, el job omite el vault (`r2_status=skipped_disabled`). Neon+artifact siguen OK.
 ## Alertas
 
 | Evento | Mecanismo |
