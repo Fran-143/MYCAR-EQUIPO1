@@ -1,6 +1,7 @@
-# Backup Neon cifrado (age) — schedule COMENTADO (no activo).
+# Backup Neon cifrado (age).
 # Repo público: NUNCA artefactos .sql en claro. Solo .sql.age + evidencia de metadatos.
-# Dump real: solo workflow_dispatch con confirm=AUTORIZADO y destino=neon.
+# Manual: workflow_dispatch con confirm=AUTORIZADO y destino=neon.
+# Automático: schedule domingo 01:17 America/Lima = 06:17 UTC (cron 17 6 * * 0).
 # Docs: docs/ops/BACKUP_ACTIVACION.md · docs/ops/BACKUP_RETENCION.md
 name: mycar-backup-neon
 
@@ -25,15 +26,17 @@ on:
         options:
           - skip
           - neon
-  # --- SCHEDULE PREPARADO (NO ACTIVAR SIN AUTORIZACIÓN + workflow en rama default) ---
-  # schedule:
-  #   - cron: "0 6 * * 0"   # Domingo 06:00 UTC ≈ 01:00 America/Lima
+  # Domingo 01:17 America/Lima (UTC-5 sin DST) = 06:17 UTC.
+  # Solo corre desde la rama default tras merge. No requiere inputs.
+  schedule:
+    - cron: "17 6 * * 0"
 
 permissions:
   contents: read
 
 concurrency:
-  group: mycar-backup-neon-${{ github.ref }}
+  # Una sola corrida de backup productivo a la vez (schedule o dispatch autorizado).
+  group: mycar-backup-neon-${{ github.event_name == 'pull_request' && github.ref || 'prod' }}
   cancel-in-progress: false
 
 jobs:
@@ -95,8 +98,10 @@ jobs:
           assert data.get("name") == "mycar-backup-neon"
           on = data["on"]
           assert "workflow_dispatch" in on
-          # schedule debe estar ausente (los comentarios no entran al parseo)
-          assert "schedule" not in on, "FAIL: schedule activo en on: — debe permanecer comentado"
+          # Solo el cron autorizado: domingo 06:17 UTC = 01:17 America/Lima.
+          assert "schedule" in on, "FAIL: falta schedule semanal autorizado"
+          crons = [c.get("cron") for c in on["schedule"]]
+          assert crons == ["17 6 * * 0"], f"FAIL: cron no autorizado: {crons}"
           inputs = on["workflow_dispatch"]["inputs"]
           assert inputs["confirm"]["default"] == ""
           assert "AUTORIZADO" in inputs["confirm"]["description"]
@@ -107,6 +112,7 @@ jobs:
           backup_if = jobs["backup"].get("if", "")
           assert "AUTORIZADO" in backup_if
           assert "destino" in backup_if or "inputs.destino" in backup_if
+          assert "schedule" in backup_if
           upload = None
           for step in jobs["backup"]["steps"]:
               if str(step.get("uses", "")).startswith("actions/upload-artifact"):
@@ -117,7 +123,7 @@ jobs:
           assert "*.sql.age" in paths or ".sql.age" in paths
           assert "out/*.sql.age" in paths or "*.sql.age" in paths
           assert int(with_.get("retention-days", 0)) >= 28, "FAIL: retención artifact < 28d (objetivo ≥4 semanales)"
-          print("VALIDATE_OK: puertas AUTORIZADO/skip, sin schedule, artifact solo .age")
+          print("VALIDATE_OK: puertas AUTORIZADO/skip + cron 17 6 * * 0, artifact solo .age")
           PY
 
   backup:
