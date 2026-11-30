@@ -2,7 +2,9 @@
 # Repo público: NUNCA artefactos .sql en claro. Solo .sql.age + evidencia de metadatos.
 # Manual: workflow_dispatch con confirm=AUTORIZADO y destino=neon.
 # Automático: schedule domingo 01:17 America/Lima = 06:17 UTC (cron 17 6 * * 0).
-# Docs: docs/ops/BACKUP_ACTIVACION.md · docs/ops/BACKUP_RETENCION.md
+# Docs: docs/ops/BACKUP_ACTIVACION.md · docs/ops/BACKUP_RETENCION.md · docs/ops/BACKUP_R2_SETUP.md
+# R2/vault privado: DESACTIVADO por defecto (secret MYCAR_BACKUP_R2_ENABLED != true).
+# El dump semanal Neon + artifact GH sigue funcionando sin R2.
 name: mycar-backup-neon
 
 on:
@@ -11,7 +13,10 @@ on:
       - ".github/workflows/mycar-backup-neon.yml"
       - "docs/ops/BACKUP_ACTIVACION.md"
       - "docs/ops/BACKUP_RETENCION.md"
+      - "docs/ops/BACKUP_R2_SETUP.md"
       - "scripts/ops/validar_workflow_backup.*"
+      - "scripts/ops/backup_vault_retention.py"
+      - "scripts/ops/test_backup_vault_retention.py"
   workflow_dispatch:
     inputs:
       confirm:
@@ -26,8 +31,18 @@ on:
         options:
           - skip
           - neon
+      r2_mode:
+        description: "Vault R2: auto=según secret MYCAR_BACKUP_R2_ENABLED | off=forzar omitir | dry-run=subir/verificar sin borrar"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - off
+          - dry-run
   # Domingo 01:17 America/Lima (UTC-5 sin DST) = 06:17 UTC.
   # Solo corre desde la rama default tras merge. No requiere inputs.
+  # NO alterar este cron sin autorización explícita.
   schedule:
     - cron: "17 6 * * 0"
 
@@ -123,13 +138,21 @@ jobs:
           assert "*.sql.age" in paths or ".sql.age" in paths
           assert "out/*.sql.age" in paths or "*.sql.age" in paths
           assert int(with_.get("retention-days", 0)) >= 28, "FAIL: retención artifact < 28d (objetivo ≥4 semanales)"
-          print("VALIDATE_OK: puertas AUTORIZADO/skip + cron 17 6 * * 0, artifact solo .age")
+          # R2 opcional: no debe estar hardcodeado como activo.
+          assert "MYCAR_BACKUP_R2_ENABLED" in raw
+          assert "backup_vault_retention.py" in raw
+          print("VALIDATE_OK: puertas AUTORIZADO/skip + cron 17 6 * * 0, artifact solo .age, R2 opcional")
           PY
+
+      - name: Pruebas sintéticas vault 4+1 (sin Neon ni R2)
+        run: |
+          set -euo pipefail
+          python3 scripts/ops/test_backup_vault_retention.py -v
 
   backup:
     needs: validate-workflow
     # Dump real solo con autorización explícita + destino neon.
-    # schedule (si algún día se activa) no usa inputs: se permite por event_name.
+    # schedule no usa inputs: se permite por event_name.
     if: >-
       github.event_name == 'schedule' ||
       (
@@ -143,13 +166,26 @@ jobs:
       # Nombres de secrets (valores NUNCA en logs ni en evidence):
       # NEON_PGHOST, NEON_PGPORT, NEON_PGDATABASE, NEON_PGUSER, NEON_PGPASSWORD
       # AGE_RECIPIENT = clave pública age (age1...)
+      # R2 (opcionales; vacíos = vault desactivado):
+      # MYCAR_BACKUP_R2_ENABLED, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+      # R2_BUCKET, R2_ENDPOINT, MYCAR_BACKUP_R2_DRY_RUN
       PGHOST: ${{ secrets.NEON_PGHOST }}
       PGPORT: ${{ secrets.NEON_PGPORT }}
       PGDATABASE: ${{ secrets.NEON_PGDATABASE }}
       PGUSER: ${{ secrets.NEON_PGUSER }}
       PGPASSWORD: ${{ secrets.NEON_PGPASSWORD }}
       AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+      MYCAR_BACKUP_R2_ENABLED: ${{ secrets.MYCAR_BACKUP_R2_ENABLED }}
+      MYCAR_BACKUP_R2_DRY_RUN: ${{ secrets.MYCAR_BACKUP_R2_DRY_RUN }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
     steps:
+      - name: Checkout (scripts vault; sin secretos en repo)
+        uses: actions/checkout@v4
+
       - name: Validar secrets presentes (sin imprimir valores)
         run: |
           set -euo pipefail
@@ -244,8 +280,62 @@ jobs:
           retention-days: 35
           compression-level: 0
 
-      - name: Resumen (sin secretos)
+      # Artifact GH ya está seguro arriba. Fallos R2 NO borran el artifact.
+      # Si R2 está activo, un fallo aquí marca el job como fallido (no éxito integral).
+      - name: Vault privado R2 4+1 (opcional; off por defecto)
+        id: r2vault
+        env:
+          R2_MODE_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.r2_mode || 'auto' }}
         run: |
-          echo "Backup cifrado listo. Artifact retention=35d (descargar a vault para 4+1)."
+          set -euo pipefail
+          MODE="${R2_MODE_INPUT:-auto}"
+          FLAG="${MYCAR_BACKUP_R2_ENABLED:-}"
+          DRY_SECRET="${MYCAR_BACKUP_R2_DRY_RUN:-}"
+
+          if [ "$MODE" = "off" ]; then
+            echo "R2_SKIP: r2_mode=off"
+            echo "r2_status=skipped_off" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$MODE" = "auto" ] && [ "$FLAG" != "true" ]; then
+            echo "R2_SKIP: MYCAR_BACKUP_R2_ENABLED!=true (vault desactivado; artifact GH OK)"
+            echo "r2_status=skipped_disabled" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$MODE" = "dry-run" ] || [ "$DRY_SECRET" = "true" ]; then
+            DRY_ARGS=(--dry-run)
+            echo "R2_MODE: dry-run (sin eliminaciones)"
+          else
+            DRY_ARGS=()
+            echo "R2_MODE: live"
+          fi
+
+          missing=0
+          for k in R2_BUCKET R2_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!k}" ]; then echo "FALTA secret/env R2: $k"; missing=1; fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "R2_FAIL: secrets incompletos (artifact GH ya subido; NO éxito integral de vault)"
+            echo "r2_status=failed_secrets" >> "$GITHUB_OUTPUT"
+            exit 10
+          fi
+
+          python3 -m pip install -q boto3
+          python3 scripts/ops/backup_vault_retention.py \
+            --backend s3 \
+            --source-dir out \
+            --keep-weekly 4 \
+            --json-out "out/r2_vault_result_${{ steps.dump.outputs.stamp }}.json" \
+            "${DRY_ARGS[@]}"
+          echo "r2_status=ok" >> "$GITHUB_OUTPUT"
+          echo "R2_VAULT_OK"
+
+      - name: Resumen (sin secretos)
+        if: always()
+        run: |
+          echo "=== RESUMEN BACKUP ==="
+          echo "Dump+age+artifact GH: ver steps previos (artifact retention=35d)."
+          echo "R2 status: ${{ steps.r2vault.outputs.r2_status || 'n/a' }}"
           echo "Restauración: age -d -i AGE_PRIVATE_KEY_FILE archivo.sql.age > restore.sql"
           echo "Luego psql en Postgres DESECHABLE — nunca overwrite Neon prod."
+          echo "Si R2 falló: el artifact GH sigue disponible; NO declarar éxito de vault."
