@@ -414,14 +414,19 @@ public class RecordatorioPushService {
     /**
      * Política push LICENCIA (aprobada / distinta de mantenimiento):
      * PROXIMA y PENDIENTE → solo entrada de estado (sin recordatorio cada 3d).
-     * VENCIDA → entrada + recordatorio diario; tope 1 envío/día Lima.
+     * VENCIDA → entrada + recordatorio diario.
+     * Tope duro: máximo 1 push por día Lima (también ante PROXIMA→PENDIENTE o
+     * PENDIENTE→VENCIDA el mismo día; no hay excepción aprobada por cambio de estado).
      * Renovada/ANULADA no llega aquí (listado + vigencia outbox).
      */
     Elegibilidad evaluarLicencia(AlertaActiva a, Control c, LocalDate hoy) {
         String estado = a.estado();
         String ciclo = c == null ? null : c.estadoCiclo();
         LocalDate ultimo = c == null ? null : c.fechaUltimoEnvioLima();
-        boolean yaHoy = ultimo != null && ultimo.equals(hoy);
+        // Máximo 1/día Lima: bloquea cualquier segunda emisión (incl. cambio de estado).
+        if (ultimo != null && ultimo.equals(hoy)) {
+            return null;
+        }
 
         return switch (estado) {
             case "PROXIMA" -> {
@@ -440,9 +445,6 @@ public class RecordatorioPushService {
             case "VENCIDA" -> {
                 if (ciclo == null || !"VENCIDA".equals(ciclo)) {
                     yield new Elegibilidad(Motivo.ENTRADA_ESTADO);
-                }
-                if (yaHoy) {
-                    yield null;
                 }
                 if (ultimo != null && ChronoUnit.DAYS.between(ultimo, hoy) >= 1) {
                     yield new Elegibilidad(Motivo.RECORDATORIO);

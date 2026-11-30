@@ -118,6 +118,32 @@ class RecordatorioPushElegibilidadTest {
     }
 
     @Test
+    void licenciaCambioEstadoMismoDiaNoSegundoPush() {
+        // PROXIMA → PENDIENTE el mismo día Lima tras un envío ya registrado.
+        Control trasProxima = new Control(130L, "PROXIMA", hoy, "ENTRADA_ESTADO", null);
+        assertNull(svc.evaluarLicencia(licencia("PENDIENTE"), trasProxima, hoy));
+
+        // PENDIENTE → VENCIDA el mismo día Lima.
+        Control trasPendiente = new Control(130L, "PENDIENTE", hoy, "ENTRADA_ESTADO", null);
+        assertNull(svc.evaluarLicencia(licencia("VENCIDA"), trasPendiente, hoy));
+    }
+
+    @Test
+    void licenciaVencidaDiariaEnDiasConsecutivos() {
+        Control dia0 = new Control(130L, "VENCIDA", hoy, "ENTRADA_ESTADO", null);
+        assertNull(svc.evaluarLicencia(licencia("VENCIDA"), dia0, hoy));
+
+        LocalDate dia1 = hoy.plusDays(1);
+        assertEquals(Motivo.RECORDATORIO,
+                svc.evaluarLicencia(licencia("VENCIDA"), dia0, dia1).motivo());
+
+        Control dia1Enviado = new Control(130L, "VENCIDA", dia1, "RECORDATORIO", null);
+        assertNull(svc.evaluarLicencia(licencia("VENCIDA"), dia1Enviado, dia1));
+        assertEquals(Motivo.RECORDATORIO,
+                svc.evaluarLicencia(licencia("VENCIDA"), dia1Enviado, dia1.plusDays(1)).motivo());
+    }
+
+    @Test
     void mantenimientoPendienteSigueCada3DiasSinAfectarLicencia() {
         Control d3 = new Control(1L, "PENDIENTE", hoy.minusDays(3), "ENTRADA_ESTADO", null);
         assertEquals(Motivo.RECORDATORIO, svc.evaluar(alerta("PENDIENTE"), d3, hoy).motivo());
