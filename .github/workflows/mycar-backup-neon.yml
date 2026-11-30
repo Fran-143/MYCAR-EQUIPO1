@@ -142,6 +142,9 @@ jobs:
           # R2 opcional: no debe estar hardcodeado como activo.
           assert "MYCAR_BACKUP_R2_ENABLED" in raw
           assert "backup_vault_retention.py" in raw
+          # Gate duro: vault solo si FLAG==true (dry-run no bypassea)
+          assert 'FLAG="${MYCAR_BACKUP_R2_ENABLED:-}"' in raw
+          assert '[ "$FLAG" != "true" ]' in raw
           print("VALIDATE_OK: puertas AUTORIZADO/skip + cron 17 6 * * 0, artifact solo .age, R2 opcional")
           PY
 
@@ -293,19 +296,25 @@ jobs:
           FLAG="${MYCAR_BACKUP_R2_ENABLED:-}"
           DRY_SECRET="${MYCAR_BACKUP_R2_DRY_RUN:-}"
 
+          # Gate duro: sin MYCAR_BACKUP_R2_ENABLED=true el vault NUNCA corre
+          # (tampoco con r2_mode=dry-run). Así un dispatch accidental no falla el
+          # job de Neon+artifact tras un dump ya exitoso.
           if [ "$MODE" = "off" ]; then
             echo "R2_SKIP: r2_mode=off"
             echo "r2_status=skipped_off" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$MODE" = "auto" ] && [ "$FLAG" != "true" ]; then
+          if [ "$FLAG" != "true" ]; then
             echo "R2_SKIP: MYCAR_BACKUP_R2_ENABLED!=true (vault desactivado; artifact GH OK)"
+            if [ "$MODE" = "dry-run" ]; then
+              echo "R2_NOTE: r2_mode=dry-run ignorado hasta activar MYCAR_BACKUP_R2_ENABLED=true"
+            fi
             echo "r2_status=skipped_disabled" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$MODE" = "dry-run" ] || [ "$DRY_SECRET" = "true" ]; then
             DRY_ARGS=(--dry-run)
-            echo "R2_MODE: dry-run (sin eliminaciones)"
+            echo "R2_MODE: dry-run (sin eliminaciones; requiere ENABLED=true)"
           else
             DRY_ARGS=()
             echo "R2_MODE: live"

@@ -64,10 +64,11 @@ Repo → Settings → Secrets and variables → Actions:
 | Modo | Qué hace | Qué **no** hace |
 |---|---|---|
 | `r2_mode=dry-run` o `MYCAR_BACKUP_R2_DRY_RUN=true` | Puede **subir y verificar** objetos reales en R2 | **No elimina** ni completa rotación destructiva |
+| Gate `MYCAR_BACKUP_R2_ENABLED` | Debe ser `true` para cualquier vault (live o dry-run) | Sin ese secret, `r2_mode=dry-run` se **ignora** (skip) |
 | `destino=neon` + `AUTORIZADO` | Ejecuta **pg_dump real** a Neon (lectura) | No evita el dump aunque R2 sea dry-run |
 | Pruebas CI / `test_backup_vault_retention.py` | Backend **local** + datos sintéticos | No toca Neon ni bucket R2 |
 
-**Resumen:** dry-run de R2 ≠ dry-run de Neon. Un dispatch con `destino=neon` siempre hace dump real.
+**Resumen:** dry-run de R2 ≠ dry-run de Neon. Un dispatch con `destino=neon` siempre hace dump real. R2 dry-run exige además `MYCAR_BACKUP_R2_ENABLED=true`.
 
 ## Activación controlada
 

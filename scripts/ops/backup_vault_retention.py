@@ -436,10 +436,35 @@ def run_vault(
     if monthly_for_month:
         existing = monthly_for_month[0]
         data = backend.get_bytes(existing)
-        verify_object(backend, existing, sha256_bytes(data), len(data))
+        existing_sha = sha256_bytes(data)
+        verify_object(backend, existing, existing_sha, len(data))
         log["monthly"] = f"keep existing {existing}"
         log["verified"].append(existing)
         monthly_ok = True
+        # Backfill SOLO manifest si falta (SHA del .age existente). No reutilizar
+        # evidence del weekly actual: podría ser otra semana del mismo mes.
+        if not dry_run:
+            try:
+                backend.head(monthly_manifest_key)
+            except Exception:
+                try:
+                    m_manifest = {
+                        "yyyymm": yyyymm,
+                        "monthly_key": existing,
+                        "age_sha256": existing_sha,
+                        "age_bytes": len(data),
+                        "backfilled": True,
+                        "policy": "4weekly+1monthly",
+                        "role": "monthly",
+                    }
+                    tmp_bf = source_dir / f"manifest_{yyyymm}_monthly.json"
+                    tmp_bf.write_text(json.dumps(m_manifest, indent=2) + "\n", encoding="utf-8")
+                    try:
+                        ensure_put(backend, tmp_bf, monthly_manifest_key, log)
+                    finally:
+                        tmp_bf.unlink(missing_ok=True)
+                except Exception as exc:
+                    log["errors"].append(f"monthly manifest backfill skipped: {type(exc).__name__}")
     else:
         monthly_attempted = True
         if dry_run:
