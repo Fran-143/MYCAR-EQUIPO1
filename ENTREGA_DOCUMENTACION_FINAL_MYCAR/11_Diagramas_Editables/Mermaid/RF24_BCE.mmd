@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAlertas as I_Alertas
+  participant IDetalleAlerta as I_DetalleAlerta
+  participant IRegistroMantenimien as I_RegistroMantenimiento
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlMantenimient as C_ControlMantenimiento
+  participant CControlNotificacion as C_ControlNotificacion
+  participant EAlerta as E_Alerta
+  participant EHistorialAlerta as E_HistorialAlerta
+  participant EKilometraje as E_Kilometraje
+  participant EMantenimiento as E_Mantenimiento
+  U->>IAlertas: inicia RF24
+  IAlertas->>CControlAlerta: solicita
+  CControlAlerta->>EAlerta: persiste/consulta
+  EAlerta-->>CControlAlerta: resultado
+  CControlAlerta-->>IAlertas: respuesta
+  IAlertas-->>U: UI actualizada

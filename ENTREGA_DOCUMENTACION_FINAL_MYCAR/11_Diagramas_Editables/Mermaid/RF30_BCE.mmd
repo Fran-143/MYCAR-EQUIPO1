@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IEstadoSuscripcion as I_EstadoSuscripcion
+  participant IInicio as I_Inicio
+  participant IPerfil as I_Perfil
+  participant CControlPago as C_ControlPago
+  participant CControlSuscripcion as C_ControlSuscripcion
+  participant CControlValidacion as C_ControlValidacion
+  participant CNavegacion as C_Navegacion
+  participant EPago as E_Pago
+  participant ESuscripcion as E_Suscripcion
+  U->>IEstadoSuscripcion: inicia RF30
+  IEstadoSuscripcion->>CControlPago: solicita
+  CControlPago->>EPago: persiste/consulta
+  EPago-->>CControlPago: resultado
+  CControlPago-->>IEstadoSuscripcion: respuesta
+  IEstadoSuscripcion-->>U: UI actualizada

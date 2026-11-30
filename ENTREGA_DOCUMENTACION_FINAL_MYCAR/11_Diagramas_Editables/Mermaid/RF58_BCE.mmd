@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IDetalleUsuarioAdmin as I_DetalleUsuarioAdmin
+  participant IHistorialEstadoCuen as I_HistorialEstadoCuenta
+  participant IPanelAdministrador as I_PanelAdministrador
+  participant CAutorizacion as C_Autorizacion
+  participant CControlCuenta as C_ControlCuenta
+  participant CControlUsuariosAdmi as C_ControlUsuariosAdmin
+  participant CControlValidacion as C_ControlValidacion
+  participant EEstadoCuenta as E_EstadoCuenta
+  participant EUsuario as E_Usuario
+  U->>IDetalleUsuarioAdmin: inicia RF58
+  IDetalleUsuarioAdmin->>CAutorizacion: solicita
+  CAutorizacion->>EEstadoCuenta: persiste/consulta
+  EEstadoCuenta-->>CAutorizacion: resultado
+  CAutorizacion-->>IDetalleUsuarioAdmin: respuesta
+  IDetalleUsuarioAdmin-->>U: UI actualizada

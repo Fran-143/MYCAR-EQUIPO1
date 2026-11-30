@@ -1,0 +1,27 @@
+@startuml
+title BCE — RF09 Consultar vehículos registrados
+actor Usuario
+boundary "I_Autos" as I_Autos
+boundary "I_Inicio" as I_Inicio
+control "C_ControlImagenVehiculo" as C_ControlImagenVehiculo
+control "C_ControlKilometraje" as C_ControlKilometraje
+control "C_ControlListadoVehiculos" as C_ControlListadoVehiculos
+control "C_ControlSOAT" as C_ControlSOAT
+control "C_ControlTIVE" as C_ControlTIVE
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_SOAT" as E_SOAT
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_Autos : mostrarVistaAutos()
+I_Autos -> I_Inicio : solicitarListadoVehiculos()
+I_Inicio -> C_ControlImagenVehiculo : consultarVehiculosPorUsuario(idUsuario)
+C_ControlImagenVehiculo -> C_ControlKilometraje : retornarDatosVehiculos(listaVehiculos)
+C_ControlKilometraje -> C_ControlListadoVehiculos : solicitarImagenesPrincipales(idsVehiculos)
+C_ControlListadoVehiculos -> C_ControlSOAT : retornarImagenesPrincipales(mapaImagenes)
+C_ControlSOAT -> C_ControlTIVE : solicitarUltimosKilometrajes(idsVehiculos)
+C_ControlTIVE -> C_ControlValidacion : consultarUltimasLecturasPorVehiculos(idsVehiculos)
+C_ControlValidacion -> C_Navegacion : retornarUltimasLecturas(mapaKilometrajes)
+C_Navegacion -> E_Kilometraje : retornarUltimosKilometrajes(mapaKilometrajes)
+@enduml

@@ -39,8 +39,10 @@ data class NavegacionInicio(val seccion: SeccionMyCar=SeccionMyCar.INICIO, val s
         SecundariaMyCar.TIVE_REGISTRAR,
         SecundariaMyCar.TIVE_CONSULTAR,
         SecundariaMyCar.TIVE_EDITAR,
-        SecundariaMyCar.EDITAR_VEHICULO,
-        SecundariaMyCar.KILOMETRAJE -> copy(secundaria = SecundariaMyCar.DETALLE)
+        SecundariaMyCar.EDITAR_VEHICULO -> copy(secundaria = SecundariaMyCar.DETALLE)
+        // KM puede abrirse desde Inicio o Detalle; no forzar DETALLE (detalle viejo/stale).
+        // El BackHandler usa volverDesdeKilometraje() según kmOrigenDetalle.
+        SecundariaMyCar.KILOMETRAJE -> copy(secundaria = null)
         null -> copy(seccion = SeccionMyCar.INICIO)
         else -> copy(secundaria = null)
     }

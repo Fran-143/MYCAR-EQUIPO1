@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfirmacionElimina as I_ConfirmacionEliminarFoto
+  participant IInicio as I_Inicio
+  participant IOpcionesFotoPerfil as I_OpcionesFotoPerfil
+  participant CControlValidacion as C_ControlValidacion
+  participant CFotoPerfil as C_FotoPerfil
+  participant CNavegacion as C_Navegacion
+  participant CPerfilUsuario as C_PerfilUsuario
+  participant EUsuario as E_Usuario
+  U->>IConfirmacionElimina: inicia RF40
+  IConfirmacionElimina->>CControlValidacion: solicita
+  CControlValidacion->>EUsuario: persiste/consulta
+  EUsuario-->>CControlValidacion: resultado
+  CControlValidacion-->>IConfirmacionElimina: respuesta
+  IConfirmacionElimina-->>U: UI actualizada

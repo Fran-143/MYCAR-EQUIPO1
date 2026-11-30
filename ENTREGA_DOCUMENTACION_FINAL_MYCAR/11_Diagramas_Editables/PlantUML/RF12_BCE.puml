@@ -1,0 +1,16 @@
+@startuml
+title BCE — RF12 Cambiar estado operativo de un vehículo
+actor Usuario
+boundary "I_GestionVehiculos" as I_GestionVehiculos
+control "C_ControlEstadoVehiculo" as C_ControlEstadoVehiculo
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_Suscripcion" as E_Suscripcion
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_GestionVehiculos : consultarEstadoYPropietario()
+I_GestionVehiculos -> C_ControlEstadoVehiculo : retornarEstadoVigente()
+C_ControlEstadoVehiculo -> C_ControlValidacion : verificarTransicionPermitida()
+C_ControlValidacion -> E_Suscripcion : consultarCupoSiActivar()
+E_Suscripcion -> E_Vehiculo : retornarCupoDisponible()
+E_Vehiculo -> I_GestionVehiculos : actualizarListaYEstado()
+I_GestionVehiculos -> C_ControlEstadoVehiculo : mostrarCambioConfirmado()
+@enduml

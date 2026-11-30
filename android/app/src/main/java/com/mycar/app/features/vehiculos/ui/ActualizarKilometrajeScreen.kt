@@ -1,5 +1,6 @@
 package com.mycar.app.features.vehiculos.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +63,15 @@ fun ActualizarKilometrajeScreen(
     onIrInicioExito: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Atrás del sistema: misma salida que Volver/Continuar (nunca detalle viejo vía atras()).
+    BackHandler {
+        when (estado.paso) {
+            PasoKm.VISTA_PREVIA -> onVolverEdicion()
+            PasoKm.EXITO -> onContinuarExito()
+            PasoKm.ENVIANDO -> Unit
+            else -> onVolver()
+        }
+    }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MyCarBg,

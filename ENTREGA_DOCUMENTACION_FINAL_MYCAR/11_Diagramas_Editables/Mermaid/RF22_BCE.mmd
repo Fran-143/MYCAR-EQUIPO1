@@ -1,0 +1,20 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAlertaProgramada as I_AlertaProgramada
+  participant IAlertas as I_Alertas
+  participant IConfirmacionProgram as I_ConfirmacionProgramacion
+  participant IProgramarAlerta as I_ProgramarAlerta
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlListadoVehic as C_ControlListadoVehiculos
+  participant CControlMantenimient as C_ControlMantenimiento
+  participant EAlerta as E_Alerta
+  participant EHistorialAlerta as E_HistorialAlerta
+  participant EKilometraje as E_Kilometraje
+  participant EMantenimiento as E_Mantenimiento
+  U->>IAlertaProgramada: inicia RF22
+  IAlertaProgramada->>CControlAlerta: solicita
+  CControlAlerta->>EAlerta: persiste/consulta
+  EAlerta-->>CControlAlerta: resultado
+  CControlAlerta-->>IAlertaProgramada: respuesta
+  IAlertaProgramada-->>U: UI actualizada

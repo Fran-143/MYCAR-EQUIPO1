@@ -1,0 +1,27 @@
+@startuml
+title BCE — RF10 Consultar detalle del vehículo
+actor Usuario
+boundary "I_Autos" as I_Autos
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+control "C_ControlDetalleVehiculo" as C_ControlDetalleVehiculo
+control "C_ControlImagenVehiculo" as C_ControlImagenVehiculo
+control "C_ControlKilometraje" as C_ControlKilometraje
+control "C_ControlSOAT" as C_ControlSOAT
+control "C_ControlTIVE" as C_ControlTIVE
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_ImagenVehiculo" as E_ImagenVehiculo
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_SOAT" as E_SOAT
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_Autos : consultarVehiculoUsuario(idUsuario,idVehiculo)
+I_Autos -> I_DetalleVehiculo : retornarDatosVehiculo(datosVehiculo)
+I_DetalleVehiculo -> C_ControlDetalleVehiculo : validarAccesoDetalle(datosVehiculo)
+C_ControlDetalleVehiculo -> C_ControlImagenVehiculo : consultarUltimoKilometraje(idVehiculo)
+C_ControlImagenVehiculo -> C_ControlKilometraje : obtenerUltimoKilometraje(idVehiculo)
+C_ControlKilometraje -> C_ControlSOAT : retornarUltimaLectura(kilometraje,fechaLectura)
+C_ControlSOAT -> C_ControlTIVE : retornarUltimaLectura(kilometraje,fechaLectura)
+C_ControlTIVE -> C_ControlValidacion : consultarInformacionSOAT(idVehiculo)
+C_ControlValidacion -> E_ImagenVehiculo : consultarSOATPorVehiculo(idVehiculo)
+E_ImagenVehiculo -> E_Kilometraje : retornarDatosSOAT(datosSOAT)
+@enduml

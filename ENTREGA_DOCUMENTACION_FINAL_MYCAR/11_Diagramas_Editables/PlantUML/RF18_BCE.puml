@@ -1,0 +1,8 @@
+@startuml
+title BCE — RF18 Consultar historial de mantenimiento
+actor Usuario
+boundary "I_HistorialMantenimiento" as I_HistorialMantenimiento
+control "C_HistorialMantenimiento" as C_HistorialMantenimiento
+entity "E_Mantenimiento" as E_Mantenimiento
+entity "E_Vehiculo" as E_Vehiculo
+@enduml

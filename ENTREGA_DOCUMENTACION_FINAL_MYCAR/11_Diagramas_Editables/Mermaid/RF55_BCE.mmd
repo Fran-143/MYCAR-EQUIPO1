@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IDetalleTIVE as I_DetalleTIVE
+  participant IDetalleVehiculo as I_DetalleVehiculo
+  participant ISolicitudCorreccion as I_SolicitudCorreccionTIVE
+  participant CConsultaTIVE as C_ConsultaTIVE
+  participant CControlValidacion as C_ControlValidacion
+  participant EImagenTIVE as E_ImagenTIVE
+  participant ETIVE as E_TIVE
+  participant EVehiculo as E_Vehiculo
+  U->>IDetalleTIVE: inicia RF55
+  IDetalleTIVE->>CConsultaTIVE: solicita
+  CConsultaTIVE->>EImagenTIVE: persiste/consulta
+  EImagenTIVE-->>CConsultaTIVE: resultado
+  CConsultaTIVE-->>IDetalleTIVE: respuesta
+  IDetalleTIVE-->>U: UI actualizada

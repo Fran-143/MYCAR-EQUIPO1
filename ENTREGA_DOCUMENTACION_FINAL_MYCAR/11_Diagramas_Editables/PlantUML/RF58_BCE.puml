@@ -1,0 +1,24 @@
+@startuml
+title BCE — RF58 Consultar usuarios registrados
+actor Usuario
+boundary "I_DetalleUsuarioAdmin" as I_DetalleUsuarioAdmin
+boundary "I_HistorialEstadoCuenta" as I_HistorialEstadoCuenta
+boundary "I_PanelAdministrador" as I_PanelAdministrador
+boundary "I_UsuariosAdmin" as I_UsuariosAdmin
+control "C_Autorizacion" as C_Autorizacion
+control "C_ControlCuenta" as C_ControlCuenta
+control "C_ControlUsuariosAdmin" as C_ControlUsuariosAdmin
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_EstadoCuenta" as E_EstadoCuenta
+entity "E_Usuario" as E_Usuario
+Usuario -> I_DetalleUsuarioAdmin : validarPermiso(idAdmin,CONSULTAR_USUARIOS)
+I_DetalleUsuarioAdmin -> I_HistorialEstadoCuenta : retornarPermiso(PERMITIDO)
+I_HistorialEstadoCuenta -> I_PanelAdministrador : listarUsuarios(pagina,orden)
+I_PanelAdministrador -> I_UsuariosAdmin : retornarUsuarios(lista)
+I_UsuariosAdmin -> C_Autorizacion : mostrarListadoYFiltros(lista)
+C_Autorizacion -> C_ControlCuenta : visualizarUsuarios()
+C_ControlCuenta -> C_ControlUsuariosAdmin : buscarUsuario(criterio,estado)
+C_ControlUsuariosAdmin -> C_ControlValidacion : solicitarBusquedaUsuarios(criterio,estado)
+C_ControlValidacion -> E_EstadoCuenta : buscarUsuarios(criterio,estado)
+E_EstadoCuenta -> E_Usuario : retornarCoincidencias(lista)
+@enduml

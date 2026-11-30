@@ -1,0 +1,19 @@
+@startuml
+title BCE — RF45 Eliminar imagen del vehículo
+actor Usuario
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_EliminarImagenVehiculo" as I_EliminarImagenVehiculo
+control "C_ControlDetalleVehiculo" as C_ControlDetalleVehiculo
+control "C_ControlImagenVehiculo" as C_ControlImagenVehiculo
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_ImagenVehiculo" as E_ImagenVehiculo
+Usuario -> I_ConfirmacionOperacion : consultarImagenPrincipal(idVehiculo)
+I_ConfirmacionOperacion -> I_DetalleVehiculo : retornarEstadoImagen(PERSONALIZADA,datosImagenActual)
+I_DetalleVehiculo -> I_EliminarImagenVehiculo : validarEliminacionImagenDisponible(PERSONALIZADA,vehiculoAct
+I_EliminarImagenVehiculo -> C_ControlDetalleVehiculo : mostrarEliminacionImagen(datosImagenActual)
+C_ControlDetalleVehiculo -> C_ControlImagenVehiculo : visualizarImagenActual()
+C_ControlImagenVehiculo -> C_ControlValidacion : seleccionarEliminarImagen()
+C_ControlValidacion -> E_ImagenVehiculo : solicitarEliminacionImagen(idUsuario,idVehiculo)
+E_ImagenVehiculo -> I_ConfirmacionOperacion : confirmarEliminarImagen()
+@enduml

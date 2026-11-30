@@ -11,7 +11,7 @@ data class ResumenAlertaInicio(
     val titulo: String,
     val estado: String
 )
-/** Último taller activo del catálogo del usuario (mayor id = el más reciente registrado). */
+/** Taller activo del catálogo del usuario (mayor id = más reciente). */
 data class ResumenTallerInicio(
     val id: Long,
     val nombre: String,
@@ -21,12 +21,16 @@ data class ResumenTallerInicio(
 data class BloquesInicio(
     val kilometraje: Int?, val fechaLectura: Instant? = null,
     val ultimoMantenimiento: MantenimientoHistorial? = null,
+    /** Hasta 3 mantenimientos REALIZADO más recientes (fecha, luego id). */
+    val mantenimientosRecientes: List<MantenimientoHistorial> = emptyList(),
     val historial: DisponibilidadInicio = DisponibilidadInicio.CARGANDO,
     val lectura: DisponibilidadInicio = DisponibilidadInicio.CARGANDO,
     val alertas: List<ResumenAlertaInicio> = emptyList(),
     val alertasDisponibilidad: DisponibilidadInicio = DisponibilidadInicio.CARGANDO,
     val totalAlertas: Int = 0,
     val ultimoTaller: ResumenTallerInicio? = null,
+    /** Hasta 3 talleres activos más recientes. */
+    val talleresRecientes: List<ResumenTallerInicio> = emptyList(),
     val talleresDisponibilidad: DisponibilidadInicio = DisponibilidadInicio.CARGANDO
 )
 data class EstadoResumenInicio(
@@ -47,6 +51,8 @@ class ErrorResumenInicio(val sesion: Boolean = false, val inconsistente: Boolean
 
 /** RF50: una selección de Inicio jamás cambia el principal ni persiste cambios. */
 object ReglasResumenInicio {
+    const val LIMITE_INICIO = 3
+
     fun validarYSeleccionar(vehiculos: List<VehiculoResumenDto>, anterior: Long?): Long? {
         if (vehiculos.isEmpty()) return null
         if (vehiculos.any { it.estadoVehiculo != "ACTIVO" || it.idVehiculo <= 0 } ||
@@ -55,7 +61,38 @@ object ReglasResumenInicio {
         return anterior?.takeIf { id -> vehiculos.any { it.idVehiculo == id } }
             ?: vehiculos.single { it.principal }.idVehiculo
     }
-    fun ultimoRealizado(lista: List<MantenimientoHistorial>): MantenimientoHistorial? = lista
+
+    /** Misma prioridad que Alertas/Notificaciones: VENCIDA → PENDIENTE → PRÓXIMA. */
+    fun prioridadEstadoAlerta(estado: String): Int = when (estado.uppercase()) {
+        "VENCIDA" -> 0
+        "PENDIENTE" -> 1
+        "PROXIMA" -> 2
+        "PROGRAMADA" -> 3
+        else -> 4
+    }
+
+    fun alertasParaInicio(lista: List<ResumenAlertaInicio>): List<ResumenAlertaInicio> {
+        val activas = lista.filter { a ->
+            val e = a.estado.uppercase()
+            e == "VENCIDA" || e == "PENDIENTE" || e == "PROXIMA"
+        }
+        return activas
+            .sortedWith(
+                compareBy<ResumenAlertaInicio> { prioridadEstadoAlerta(it.estado) }
+                    .thenByDescending { it.id }
+            )
+            .take(LIMITE_INICIO)
+    }
+
+    fun ultimoRealizado(lista: List<MantenimientoHistorial>): MantenimientoHistorial? =
+        recientesRealizados(lista).firstOrNull()
+
+    fun recientesRealizados(lista: List<MantenimientoHistorial>): List<MantenimientoHistorial> = lista
         .filter { it.estado == "REALIZADO" }
-        .maxWithOrNull(compareBy<MantenimientoHistorial> { it.fecha }.thenBy { it.id })
+        .sortedWith(compareByDescending<MantenimientoHistorial> { it.fecha }.thenByDescending { it.id })
+        .take(LIMITE_INICIO)
+
+    fun talleresParaInicio(lista: List<ResumenTallerInicio>): List<ResumenTallerInicio> = lista
+        .sortedByDescending { it.id }
+        .take(LIMITE_INICIO)
 }

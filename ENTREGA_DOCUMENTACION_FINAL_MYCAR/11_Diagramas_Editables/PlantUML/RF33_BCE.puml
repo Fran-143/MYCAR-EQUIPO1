@@ -1,0 +1,30 @@
+@startuml
+title BCE — RF33 Configurar recordatorio de vencimiento del soat
+actor Usuario
+boundary "I_AlertasSOAT" as I_AlertasSOAT
+boundary "I_Autos" as I_Autos
+boundary "I_DetalleSOAT" as I_DetalleSOAT
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_Inicio" as I_Inicio
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlNotificacion" as C_ControlNotificacion
+control "C_ControlSOAT" as C_ControlSOAT
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ControlVehiculo" as C_ControlVehiculo
+control "C_Navegacion" as C_Navegacion
+entity "E_Alerta" as E_Alerta
+entity "E_HistorialAlerta" as E_HistorialAlerta
+entity "E_Notificacion" as E_Notificacion
+entity "E_SOAT" as E_SOAT
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_AlertasSOAT : mostrarVistaAutos()
+I_AlertasSOAT -> I_Autos : visualizarVistaAutos()
+I_Autos -> I_DetalleSOAT : presionarVerDetalles(idVehiculo)
+I_DetalleSOAT -> I_DetalleVehiculo : solicitarDetalleVehiculo(idVehiculo)
+I_DetalleVehiculo -> I_Inicio : consultarVehiculo(idVehiculo)
+I_Inicio -> C_ControlAlerta : retornarDatosVehiculo(datosVehiculo)
+C_ControlAlerta -> C_ControlNotificacion : mostrarDetalleVehiculo(datosVehiculo)
+C_ControlNotificacion -> C_ControlSOAT : visualizarDetalleVehiculo()
+C_ControlSOAT -> C_ControlValidacion : presionarBotonConsultarSOAT()
+C_ControlValidacion -> C_ControlVehiculo : solicitarDetalleSOAT(idUsuario,idVehiculo)
+@enduml

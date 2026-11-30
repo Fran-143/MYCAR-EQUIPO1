@@ -1,0 +1,14 @@
+@startuml
+title BCE — RF64 Consultar incidencias y solicitudes de soporte
+actor Usuario
+boundary "I_MisIncidencias" as I_MisIncidencias
+control "C_ConsultaSoporte" as C_ConsultaSoporte
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_Incidencia" as E_Incidencia
+Usuario -> I_MisIncidencias : consultarCasosPropietario()
+I_MisIncidencias -> C_ConsultaSoporte : retornarCasosYEstados()
+C_ConsultaSoporte -> C_ControlValidacion : mostrarListaCasos()
+C_ControlValidacion -> E_Incidencia : seleccionarCaso()
+E_Incidencia -> I_MisIncidencias : retornarDetalleYAvances()
+I_MisIncidencias -> C_ConsultaSoporte : mostrarSeguimientoSinEditar()
+@enduml

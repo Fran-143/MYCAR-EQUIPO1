@@ -193,6 +193,19 @@ fun MyCarNavigation(
         kmOrigenDetalle = desdeDetalle
         navegar(navegacion.abrir(SecundariaMyCar.KILOMETRAJE))
     }
+    /** Misma lógica que el botón Volver de KM: no abrir detalle si no se vino desde ahí. */
+    fun volverDesdeKilometraje() {
+        val idKm = vehiculoKmId
+        if (kmOrigenDetalle && idKm != null && vehiculoDetalleId == idKm) {
+            kmOrigenDetalle = false
+            recargaDetalle++
+            navegar(navegacion.copy(secundaria = SecundariaMyCar.DETALLE))
+        } else {
+            kmOrigenDetalle = false
+            vehiculoKmId = null
+            navegar(navegacion.copy(secundaria = null))
+        }
+    }
     /** Overlay sobre Mantenimientos. No llama a navegar(): eso desmonta el formulario. */
     fun abrirKmDesdeMantenimiento(id: Long) {
         kmSesion++
@@ -243,6 +256,7 @@ fun MyCarNavigation(
             kmOverlayMantenimiento != null -> kmOverlayMantenimiento = null
             alertasProgramarId != null -> alertasProgramarId = null
             navegacion.secundaria == SecundariaMyCar.SOAT_CONFIGURAR -> volverDesdeConfigurarSoat()
+            navegacion.secundaria == SecundariaMyCar.KILOMETRAJE -> volverDesdeKilometraje()
             navegacion.secundaria != null || navegacion.seccion != SeccionMyCar.INICIO -> navegar(navegacion.atras())
         }
     }
@@ -398,22 +412,12 @@ fun MyCarNavigation(
                             } else {
                                 ActualizarKilometrajeRoute(
                                     "${cuenta.ciclo}|$idKm|s$kmSesion", idKm, cuenta.kilometraje,
-                                    onVolver={
-                                        // No usar atras(): KILOMETRAJE→DETALLE siempre, aunque se abrió desde Inicio.
-                                        if (kmOrigenDetalle && vehiculoDetalleId == idKm) {
-                                            kmOrigenDetalle = false
-                                            navegar(navegacion.copy(secundaria = SecundariaMyCar.DETALLE))
-                                        } else {
-                                            kmOrigenDetalle = false
-                                            vehiculoKmId = null
-                                            navegar(navegacion.copy(secundaria = null))
-                                        }
-                                    },
+                                    onVolver={ volverDesdeKilometraje() },
                                     onIniciarSesion={ sesion.sesionRequerida(cuenta.ciclo) },
                                     onActualizado={
                                         recargaInicio++
                                         recargaAlertas++
-                                        if (kmOrigenDetalle && vehiculoDetalleId == idKm) recargaDetalle++
+                                        // recargaDetalle la aplica volverDesdeKilometraje al regresar a detalle
                                     },
                                     onIrInicio={
                                         kmOrigenDetalle = false

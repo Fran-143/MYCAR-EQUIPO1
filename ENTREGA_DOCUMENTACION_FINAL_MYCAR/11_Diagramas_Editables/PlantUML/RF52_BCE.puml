@@ -1,0 +1,25 @@
+@startuml
+title BCE — RF52 Consultar licencia
+actor Usuario
+boundary "I_DetalleLicencia" as I_DetalleLicencia
+boundary "I_Inicio" as I_Inicio
+boundary "I_Perfil" as I_Perfil
+control "C_ControlLicencia" as C_ControlLicencia
+control "C_ControlSuscripcion" as C_ControlSuscripcion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+entity "E_Alerta" as E_Alerta
+entity "E_Conductor" as E_Conductor
+entity "E_Licencia" as E_Licencia
+entity "E_Suscripcion" as E_Suscripcion
+Usuario -> I_DetalleLicencia : mostrarVistaPerfil()
+I_DetalleLicencia -> I_Inicio : visualizarVistaPerfil()
+I_Inicio -> I_Perfil : seleccionarLicenciaConducir()
+I_Perfil -> C_ControlLicencia : solicitarConsultaLicencia(idUsuario)
+C_ControlLicencia -> C_ControlSuscripcion : validarConsultaLicenciaConservada(idUsuario)
+C_ControlSuscripcion -> C_ControlValidacion : consultarPlanEfectivoYEstadoCuenta(idUsuario)
+C_ControlValidacion -> C_Navegacion : retornarPlanYEstadoCuenta(FREE_O_PREMIUM,ACTIVA)
+C_Navegacion -> E_Alerta : retornarPermisoConsultaLicenciaConservada(true)
+E_Alerta -> E_Conductor : consultarConductorPorUsuario(idUsuario)
+E_Conductor -> E_Licencia : retornarConductor(idConductor,tipoDocumento,numeroDocumento)
+@enduml

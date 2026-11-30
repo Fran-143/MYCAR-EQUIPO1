@@ -1,0 +1,33 @@
+@startuml
+title BCE — RF07 Solicitar eliminación de cuenta (30 días)
+actor Usuario
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_InformacionEliminacionCuenta" as I_InformacionEliminacionCuenta
+boundary "I_Inicio" as I_Inicio
+boundary "I_MotivoEliminacionCuenta" as I_MotivoEliminacionCuenta
+boundary "I_Perfil" as I_Perfil
+boundary "I_VerificarEliminacionCuenta" as I_VerificarEliminacionCuenta
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlNotificacion" as C_ControlNotificacion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_EliminarCuenta" as C_EliminarCuenta
+control "C_Navegacion" as C_Navegacion
+control "C_PerfilUsuario" as C_PerfilUsuario
+control "C_RecordatorioKm" as C_RecordatorioKm
+control "C_ValidacionCuenta" as C_ValidacionCuenta
+entity "E_CodigoRecuperacion" as E_CodigoRecuperacion
+entity "E_CorreoPendiente" as E_CorreoPendiente
+entity "E_Sesion" as E_Sesion
+entity "E_SolicitudEliminacion" as E_SolicitudEliminacion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_ConfirmacionOperacion : solicitarDatosPresentacionPerfil(idUsuario)
+I_ConfirmacionOperacion -> I_InformacionEliminacionCuenta : consultarDatosPresentacionPerfil(idUsuario)
+I_InformacionEliminacionCuenta -> I_Inicio : retornarDatosPresentacionPerfil(nombre,correo,fotoPerfil)
+I_Inicio -> I_MotivoEliminacionCuenta : determinarAvatarUsuario(nombre,fotoPerfil)
+I_MotivoEliminacionCuenta -> I_Perfil : mostrarVistaPerfil(nombre,correo,avatarUsuario)
+I_Perfil -> I_VerificarEliminacionCuenta : visualizarVistaPerfil()
+I_VerificarEliminacionCuenta -> C_ControlAlerta : seleccionarEliminarCuenta()
+C_ControlAlerta -> C_ControlNotificacion : solicitarEliminacionCuenta(idUsuario)
+C_ControlNotificacion -> C_ControlValidacion : iniciarSolicitudEliminacion(idUsuario)
+C_ControlValidacion -> C_EliminarCuenta : mostrarAvisoLegalYConsecuencias()
+@enduml

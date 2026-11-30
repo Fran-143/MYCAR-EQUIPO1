@@ -1,0 +1,32 @@
+@startuml
+title BCE — RF08 Registrar vehículo
+actor Usuario
+boundary "I_Autos" as I_Autos
+boundary "I_ConfirmacionRegistroVehiculo" as I_ConfirmacionRegistroVehiculo
+boundary "I_Inicio" as I_Inicio
+boundary "I_RegistrarVehiculo" as I_RegistrarVehiculo
+boundary "I_RegistroVehiculo" as I_RegistroVehiculo
+control "C_ControlImagenVehiculo" as C_ControlImagenVehiculo
+control "C_ControlKilometraje" as C_ControlKilometraje
+control "C_ControlPlan" as C_ControlPlan
+control "C_ControlRegistroVehiculo" as C_ControlRegistroVehiculo
+control "C_ControlTIVE" as C_ControlTIVE
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+control "C_RecordatorioKm" as C_RecordatorioKm
+entity "E_AsignacionPlan" as E_AsignacionPlan
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_RecordatorioKilometraje" as E_RecordatorioKilometraje
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_Autos : mostrarVistaAutos()
+I_Autos -> I_ConfirmacionRegistroVehiculo : visualizarVistaAutos()
+I_ConfirmacionRegistroVehiculo -> I_Inicio : seleccionarAgregarVehiculo()
+I_Inicio -> I_RegistrarVehiculo : validarDisponibilidadRegistro()
+I_RegistrarVehiculo -> I_RegistroVehiculo : consultarPlanAplicable(idUsuario)
+I_RegistroVehiculo -> C_ControlImagenVehiculo : consultarPlanAsignado(idUsuario)
+C_ControlImagenVehiculo -> C_ControlKilometraje : retornarPlanAsignado(FREE)
+C_ControlKilometraje -> C_ControlPlan : retornarPermisoPlanRegistro(tipoPlan)
+C_ControlPlan -> C_ControlRegistroVehiculo : consultarCantidadVehiculosRegistrados(idUsuario)
+C_ControlRegistroVehiculo -> C_ControlTIVE : retornarCantidadVehiculosRegistrados(cantidadRegistrados)
+@enduml

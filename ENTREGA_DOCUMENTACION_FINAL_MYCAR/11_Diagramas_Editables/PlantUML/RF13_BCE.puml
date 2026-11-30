@@ -1,0 +1,29 @@
+@startuml
+title BCE — RF13 Establecer vehículo principal
+actor Usuario
+boundary "I_Autos" as I_Autos
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_ConfirmacionPrincipal" as I_ConfirmacionPrincipal
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+control "C_ControlImagenVehiculo" as C_ControlImagenVehiculo
+control "C_ControlKilometraje" as C_ControlKilometraje
+control "C_ControlListadoVehiculos" as C_ControlListadoVehiculos
+control "C_ControlSOAT" as C_ControlSOAT
+control "C_ControlTIVE" as C_ControlTIVE
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ControlVehiculoPrincipal" as C_ControlVehiculoPrincipal
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_SOAT" as E_SOAT
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_Autos : consultarVehiculoSeleccionado(idUsuario,idVehiculo)
+I_Autos -> I_ConfirmacionOperacion : retornarDatosVehiculo(datosVehiculo)
+I_ConfirmacionOperacion -> I_ConfirmacionPrincipal : validarCandidatoPrincipal(datosVehiculo)
+I_ConfirmacionPrincipal -> I_DetalleVehiculo : consultarPrincipalActual(idUsuario)
+I_DetalleVehiculo -> C_ControlImagenVehiculo : retornarPrincipalActual(datosPrincipalActual)
+C_ControlImagenVehiculo -> C_ControlKilometraje : prepararResumenCambio(datosVehiculo,datosPrincipalActual)
+C_ControlKilometraje -> C_ControlListadoVehiculos : mostrarConfirmacionPrincipal(resumenCambio)
+C_ControlListadoVehiculos -> C_ControlSOAT : visualizarConfirmacionPrincipal()
+C_ControlSOAT -> C_ControlTIVE : confirmarCambioPrincipal()
+C_ControlTIVE -> C_ControlValidacion : enviarConfirmacionPrincipal(idUsuario,idVehiculo)
+@enduml

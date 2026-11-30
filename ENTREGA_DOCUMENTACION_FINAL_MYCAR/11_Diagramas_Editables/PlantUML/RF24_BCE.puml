@@ -1,0 +1,22 @@
+@startuml
+title BCE — RF24 Atender alerta de mantenimiento
+actor Usuario
+boundary "I_Alertas" as I_Alertas
+boundary "I_DetalleAlerta" as I_DetalleAlerta
+boundary "I_RegistroMantenimiento" as I_RegistroMantenimiento
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlKilometraje" as C_ControlKilometraje
+control "C_ControlMantenimiento" as C_ControlMantenimiento
+control "C_ControlNotificacion" as C_ControlNotificacion
+control "C_ControlTaller" as C_ControlTaller
+control "C_ControlTipoMantenimiento" as C_ControlTipoMantenimiento
+control "C_ControlVehiculo" as C_ControlVehiculo
+control "C_ValidacionMantenimiento" as C_ValidacionMantenimiento
+entity "E_Alerta" as E_Alerta
+entity "E_HistorialAlerta" as E_HistorialAlerta
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_Mantenimiento" as E_Mantenimiento
+entity "E_Notificacion" as E_Notificacion
+entity "E_Taller" as E_Taller
+entity "E_Vehiculo" as E_Vehiculo
+@enduml

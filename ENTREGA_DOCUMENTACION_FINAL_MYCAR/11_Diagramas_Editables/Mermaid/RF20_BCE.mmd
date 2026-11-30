@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IDetalleMantenimient as I_DetalleMantenimiento
+  participant IEditarMantenimiento as I_EditarMantenimiento
+  participant CControlMantenimient as C_ControlMantenimiento
+  participant CControlRepuesto as C_ControlRepuesto
+  participant CControlTaller as C_ControlTaller
+  participant CControlVehiculo as C_ControlVehiculo
+  participant EMantenimiento as E_Mantenimiento
+  participant EMantenimientoRepues as E_MantenimientoRepuesto
+  participant ETaller as E_Taller
+  participant EVehiculo as E_Vehiculo
+  U->>IConfirmacionOperaci: inicia RF20
+  IConfirmacionOperaci->>CControlMantenimient: solicita
+  CControlMantenimient->>EMantenimiento: persiste/consulta
+  EMantenimiento-->>CControlMantenimient: resultado
+  CControlMantenimient-->>IConfirmacionOperaci: respuesta
+  IConfirmacionOperaci-->>U: UI actualizada

@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfigNotificacione as I_ConfigNotificaciones
+  participant IInicio as I_Inicio
+  participant IPerfil as I_Perfil
+  participant CControlNotificacion as C_ControlNotificacion
+  participant CControlValidacion as C_ControlValidacion
+  participant CNavegacion as C_Navegacion
+  participant ServicioPermisosDisp as ServicioPermisosDispositivo
+  participant EPreferenciaNotifica as E_PreferenciaNotificacion
+  U->>IConfigNotificacione: inicia RF48
+  IConfigNotificacione->>CControlNotificacion: solicita
+  CControlNotificacion->>EPreferenciaNotifica: persiste/consulta
+  EPreferenciaNotifica-->>CControlNotificacion: resultado
+  CControlNotificacion-->>IConfigNotificacione: respuesta
+  IConfigNotificacione-->>U: UI actualizada

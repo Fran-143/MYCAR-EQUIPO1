@@ -1,0 +1,17 @@
+@startuml
+title BCE — RF59 Gestionar suspensión administrativa de cuenta
+actor Usuario
+boundary "I_GestionUsuarios" as I_GestionUsuarios
+control "C_AdministracionUsuarios" as C_AdministracionUsuarios
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_Sesion" as E_Sesion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_GestionUsuarios : verificarAdministradorYObjetivo()
+I_GestionUsuarios -> C_AdministracionUsuarios : retornarAutorizacionSuspension()
+C_AdministracionUsuarios -> C_ControlValidacion : validarMotivoObligatorio()
+C_ControlValidacion -> E_Sesion : suspenderCuenta()
+E_Sesion -> E_Usuario : confirmarEstadoSuspendido()
+E_Usuario -> I_GestionUsuarios : mostrarSuspensionConfirmada()
+I_GestionUsuarios -> C_AdministracionUsuarios : mostrarEstadoFinal()
+C_AdministracionUsuarios -> C_ControlValidacion : seleccionarReactivarCuenta()
+@enduml

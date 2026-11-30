@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant ICredencialesRecuper as I_CredencialesRecuperacion
+  participant ICuentaRecuperada as I_CuentaRecuperada
+  participant IInformacionRecupera as I_InformacionRecuperacionCuenta
+  participant CControlValidacion as C_ControlValidacion
+  participant CNavegacion as C_Navegacion
+  participant CRecuperarCuenta as C_RecuperarCuenta
+  participant CValidacionCuenta as C_ValidacionCuenta
+  participant ECodigoRecuperacion as E_CodigoRecuperacion
+  participant ECorreoPendiente as E_CorreoPendiente
+  participant EEstadoCuenta as E_EstadoCuenta
+  participant ESolicitudEliminacio as E_SolicitudEliminacion
+  U->>ICredencialesRecuper: inicia RF53
+  ICredencialesRecuper->>CControlValidacion: solicita
+  CControlValidacion->>ECodigoRecuperacion: persiste/consulta
+  ECodigoRecuperacion-->>CControlValidacion: resultado
+  CControlValidacion-->>ICredencialesRecuper: respuesta
+  ICredencialesRecuper-->>U: UI actualizada

@@ -1,0 +1,20 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfirmacionRegistr as I_ConfirmacionRegistroMantenimiento
+  participant IHistorialMantenimie as I_HistorialMantenimiento
+  participant IHistorialVehiculo as I_HistorialVehiculo
+  participant IInicio as I_Inicio
+  participant CControlHistorial as C_ControlHistorial
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlMantenimient as C_ControlMantenimiento
+  participant CControlTaller as C_ControlTaller
+  participant EKilometraje as E_Kilometraje
+  participant EMantenimiento as E_Mantenimiento
+  participant ETaller as E_Taller
+  participant ETipoMantenimiento as E_TipoMantenimiento
+  U->>IConfirmacionRegistr: inicia RF17
+  IConfirmacionRegistr->>CControlHistorial: solicita
+  CControlHistorial->>EKilometraje: persiste/consulta
+  EKilometraje-->>CControlHistorial: resultado
+  CControlHistorial-->>IConfirmacionRegistr: respuesta
+  IConfirmacionRegistr-->>U: UI actualizada

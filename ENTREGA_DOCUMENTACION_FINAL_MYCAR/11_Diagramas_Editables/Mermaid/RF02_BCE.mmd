@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IInicio as I_Inicio
+  participant IInicioSesion as I_InicioSesion
+  participant IPanelAdministrativo as I_PanelAdministrativo
+  participant CAutenticacion as C_Autenticacion
+  participant CControlValidacion as C_ControlValidacion
+  participant ESesion as E_Sesion
+  participant EUsuario as E_Usuario
+  U->>IInicio: inicia RF02
+  IInicio->>CAutenticacion: solicita
+  CAutenticacion->>ESesion: persiste/consulta
+  ESesion-->>CAutenticacion: resultado
+  CAutenticacion-->>IInicio: respuesta
+  IInicio-->>U: UI actualizada

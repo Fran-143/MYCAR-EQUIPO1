@@ -1,0 +1,14 @@
+@startuml
+title BCE — RF63 Reportar incidencia general desde el perfil
+actor Usuario
+boundary "I_Perfil" as I_Perfil
+boundary "I_ReportarIncidencia" as I_ReportarIncidencia
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ReportarIncidencia" as C_ReportarIncidencia
+entity "E_Incidencia" as E_Incidencia
+Usuario -> I_Perfil : ingresarReporteGeneral()
+I_Perfil -> I_ReportarIncidencia : solicitarRegistroIncidencia()
+I_ReportarIncidencia -> C_ControlValidacion : validarCamposYArchivos()
+C_ControlValidacion -> C_ReportarIncidencia : crearCasoPendienteTipoGeneral()
+C_ReportarIncidencia -> E_Incidencia : retornarCodigoCaso()
+@enduml

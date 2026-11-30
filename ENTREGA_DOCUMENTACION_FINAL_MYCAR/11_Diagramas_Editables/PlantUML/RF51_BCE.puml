@@ -1,0 +1,30 @@
+@startuml
+title BCE — RF51 Registrar licencia
+actor Usuario
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_ConfirmarLicencia" as I_ConfirmarLicencia
+boundary "I_Inicio" as I_Inicio
+boundary "I_Perfil" as I_Perfil
+boundary "I_RegistrarLicencia" as I_RegistrarLicencia
+boundary "I_VerificarDigitoDNI" as I_VerificarDigitoDNI
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlLicencia" as C_ControlLicencia
+control "C_ControlSuscripcion" as C_ControlSuscripcion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+entity "E_Alerta" as E_Alerta
+entity "E_Conductor" as E_Conductor
+entity "E_HistorialAlerta" as E_HistorialAlerta
+entity "E_Licencia" as E_Licencia
+entity "E_Suscripcion" as E_Suscripcion
+Usuario -> I_ConfirmacionOperacion : mostrarVistaPerfil()
+I_ConfirmacionOperacion -> I_ConfirmarLicencia : visualizarVistaPerfil()
+I_ConfirmarLicencia -> I_Inicio : seleccionarLicenciaConducir()
+I_Inicio -> I_Perfil : solicitarAccesoRegistroLicencia(idUsuario)
+I_Perfil -> I_RegistrarLicencia : validarPlanActivo(idUsuario)
+I_RegistrarLicencia -> I_VerificarDigitoDNI : consultarPlanActivo(idUsuario)
+I_VerificarDigitoDNI -> C_ControlAlerta : retornarValidacionPlan(PREMIUM,ACTIVA)
+C_ControlAlerta -> C_ControlLicencia : retornarPermisoRegistroLicencia(true)
+C_ControlLicencia -> C_ControlSuscripcion : consultarConductorPorUsuario(idUsuario)
+C_ControlSuscripcion -> C_ControlValidacion : retornarConductor(idConductor?)
+@enduml

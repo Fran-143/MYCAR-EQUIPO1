@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IDetalleSuscripcionA as I_DetalleSuscripcionAdmin
+  participant IHistorialSuscripcio as I_HistorialSuscripcion
+  participant IPanelAdministrador as I_PanelAdministrador
+  participant CControlSuscripcion as C_ControlSuscripcion
+  participant CControlSuscripcionA as C_ControlSuscripcionAdmin
+  participant CControlValidacion as C_ControlValidacion
+  participant ServicioGooglePlay as ServicioGooglePlay
+  participant EPago as E_Pago
+  participant ESuscripcion as E_Suscripcion
+  participant EVehiculo as E_Vehiculo
+  U->>IDetalleSuscripcionA: inicia RF60
+  IDetalleSuscripcionA->>CControlSuscripcion: solicita
+  CControlSuscripcion->>EPago: persiste/consulta
+  EPago-->>CControlSuscripcion: resultado
+  CControlSuscripcion-->>IDetalleSuscripcionA: respuesta
+  IDetalleSuscripcionA-->>U: UI actualizada

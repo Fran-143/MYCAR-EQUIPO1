@@ -1,0 +1,29 @@
+@startuml
+title BCE — RF29 Contratar plan premium
+actor Usuario
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_Inicio" as I_Inicio
+boundary "I_Perfil" as I_Perfil
+boundary "I_Planes" as I_Planes
+boundary "I_Suscripcion" as I_Suscripcion
+control "C_ControlPago" as C_ControlPago
+control "C_ControlSuscripcion" as C_ControlSuscripcion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+control "C_PerfilUsuario" as C_PerfilUsuario
+control "ServicioGooglePlayBilling" as ServicioGooglePlayBilling
+control "ServicioGooglePlayDeveloperAPI" as ServicioGooglePlayDeveloperAPI
+entity "E_Pago" as E_Pago
+entity "E_Suscripcion" as E_Suscripcion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_ConfirmacionOperacion : solicitarDatosPresentacionPerfil(idUsuario)
+I_ConfirmacionOperacion -> I_Inicio : consultarDatosPresentacionPerfil(idUsuario)
+I_Inicio -> I_Perfil : retornarDatosPresentacionPerfil(nombre,correo,fotoPerfil)
+I_Perfil -> I_Planes : determinarAvatarUsuario(nombre,fotoPerfil)
+I_Planes -> I_Suscripcion : mostrarVistaPerfil(nombre,correo,avatarUsuario)
+I_Suscripcion -> C_ControlPago : visualizarVistaPerfil()
+C_ControlPago -> C_ControlSuscripcion : presionarBotonPlanesSuscripcion()
+C_ControlSuscripcion -> C_ControlValidacion : solicitarVistaPlanes()
+C_ControlValidacion -> C_Navegacion : mostrarVistaPlanes()
+C_Navegacion -> C_PerfilUsuario : obtenerPlanesDisponibles(idUsuario)
+@enduml

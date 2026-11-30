@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IHistorialIntegral as I_HistorialIntegral
+  participant CHistorialIntegral as C_HistorialIntegral
+  participant CHistorialKilometraj as C_HistorialKilometraje
+  participant CHistorialMantenimie as C_HistorialMantenimiento
+  participant ETaller as E_Taller
+  participant EVehiculo as E_Vehiculo
+  U->>IHistorialIntegral: inicia RF25
+  IHistorialIntegral->>CHistorialIntegral: solicita
+  CHistorialIntegral->>ETaller: persiste/consulta
+  ETaller-->>CHistorialIntegral: resultado
+  CHistorialIntegral-->>IHistorialIntegral: respuesta
+  IHistorialIntegral-->>U: UI actualizada

@@ -1,0 +1,22 @@
+@startuml
+title BCE — RF34 Registrar taller asociado
+actor Usuario
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_HistorialVehiculo" as I_HistorialVehiculo
+boundary "I_Inicio" as I_Inicio
+boundary "I_RegistroTaller" as I_RegistroTaller
+boundary "I_Taller" as I_Taller
+control "C_ControlTaller" as C_ControlTaller
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+entity "E_Taller" as E_Taller
+Usuario -> I_ConfirmacionOperacion : mostrarVistaHistorialVehiculo()
+I_ConfirmacionOperacion -> I_HistorialVehiculo : visualizarVistaHistorialVehiculo()
+I_HistorialVehiculo -> I_Inicio : seleccionarSeccionTalleres()
+I_Inicio -> I_RegistroTaller : solicitarListaTalleres(idUsuario)
+I_RegistroTaller -> I_Taller : consultarTalleresActivosPorUsuario(idUsuario)
+I_Taller -> C_ControlTaller : retornarListaTalleres(listaTalleres)
+C_ControlTaller -> C_ControlValidacion : mostrarListaTalleres(listaTalleres)
+C_ControlValidacion -> C_Navegacion : visualizarListaTalleres()
+C_Navegacion -> E_Taller : seleccionarAgregarTaller()
+@enduml

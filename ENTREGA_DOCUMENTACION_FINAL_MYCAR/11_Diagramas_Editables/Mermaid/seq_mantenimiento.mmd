@@ -1,0 +1,5 @@
+sequenceDiagram
+  Usuario->>App: registrar mantenimiento
+  App->>API: POST mantenimientos
+  API->>DB: persistir REALIZADO
+  API-->>App: OK

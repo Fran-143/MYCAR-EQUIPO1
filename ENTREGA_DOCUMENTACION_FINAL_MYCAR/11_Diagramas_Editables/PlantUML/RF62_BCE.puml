@@ -1,0 +1,17 @@
+@startuml
+title BCE — RF62 Administrar catálogo de tipos de mantenimiento
+actor Usuario
+boundary "I_CatalogoTiposMantenimiento" as I_CatalogoTiposMantenimiento
+control "C_CatalogoMantenimiento" as C_CatalogoMantenimiento
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_Administrador" as E_Administrador
+entity "E_TipoMantenimiento" as E_TipoMantenimiento
+Usuario -> I_CatalogoTiposMantenimiento : verificarPermisosCatalogo()
+I_CatalogoTiposMantenimiento -> C_CatalogoMantenimiento : retornarAutorizacion()
+C_CatalogoMantenimiento -> C_ControlValidacion : validarNombreYEstado()
+C_ControlValidacion -> E_Administrador : buscarTipoEquivalente()
+E_Administrador -> E_TipoMantenimiento : retornarCoincidencias()
+E_TipoMantenimiento -> I_CatalogoTiposMantenimiento : actualizarCatalogo()
+I_CatalogoTiposMantenimiento -> C_CatalogoMantenimiento : mostrarConfirmacion()
+C_CatalogoMantenimiento -> C_ControlValidacion : seleccionarEditarTipo(idTipo)
+@enduml

@@ -1,0 +1,30 @@
+@startuml
+title BCE — RF65 Eliminar vehículo (post-MVP, pendiente)
+actor Usuario
+boundary "I_Autos" as I_Autos
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlAutorizacion" as C_ControlAutorizacion
+control "C_ControlEliminacionVehiculo" as C_ControlEliminacionVehiculo
+control "C_ControlListadoVehiculos" as C_ControlListadoVehiculos
+control "C_ControlNotificacion" as C_ControlNotificacion
+control "C_ControlRecordatorioKilometraje" as C_ControlRecordatorioKilometraje
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ProcesadorOutbox" as C_ProcesadorOutbox
+entity "E_Auditoria" as E_Auditoria
+entity "E_EventoOutbox" as E_EventoOutbox
+entity "E_Operacion" as E_Operacion
+entity "E_Usuario" as E_Usuario
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_Autos : validarSesionYPermiso(ELIMINAR_VEHICULO)
+I_Autos -> I_ConfirmacionOperacion : consultarTitularYEstadoSesion()
+I_ConfirmacionOperacion -> I_DetalleVehiculo : retornarTitularCuenta(idUsuario,ACTIVA)
+I_DetalleVehiculo -> C_ControlAlerta : autorizarOperacion(idUsuario)
+C_ControlAlerta -> C_ControlAutorizacion : consultarVehiculoPropioNoEliminado(idUsuario,idVehiculo)
+C_ControlAutorizacion -> C_ControlEliminacionVehiculo : retornarVehiculoYVersion(datosVehiculo,version)
+C_ControlEliminacionVehiculo -> C_ControlListadoVehiculos : consultarResumenDependencias(idVehiculo)
+C_ControlListadoVehiculos -> C_ControlNotificacion : retornarResumenDependencias(resumen)
+C_ControlNotificacion -> C_ControlRecordatorioKilometraje : consultarOtrosVehiculosActivos(idUsuario,idVehiculo)
+C_ControlRecordatorioKilometraje -> C_ControlValidacion : retornarActivosRestantes(lista,versionCuenta)
+@enduml

@@ -1,0 +1,24 @@
+@startuml
+title BCE — RF06 Cerrar sesión
+actor Usuario
+boundary "I_Bienvenida" as I_Bienvenida
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_Inicio" as I_Inicio
+boundary "I_Perfil" as I_Perfil
+control "C_CerrarSesion" as C_CerrarSesion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+control "C_PerfilUsuario" as C_PerfilUsuario
+entity "E_Sesion" as E_Sesion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_Bienvenida : solicitarDatosPresentacionPerfil(idUsuario)
+I_Bienvenida -> I_ConfirmacionOperacion : consultarDatosPresentacionPerfil(idUsuario)
+I_ConfirmacionOperacion -> I_Inicio : retornarDatosPresentacionPerfil(nombre,correo,fotoPerfil)
+I_Inicio -> I_Perfil : determinarAvatarUsuario(nombre,fotoPerfil)
+I_Perfil -> C_CerrarSesion : mostrarVistaPerfil(nombre,correo,avatarUsuario)
+C_CerrarSesion -> C_ControlValidacion : visualizarVistaPerfil()
+C_ControlValidacion -> C_Navegacion : seleccionarCerrarSesion()
+C_Navegacion -> C_PerfilUsuario : solicitarCerrarSesion()
+C_PerfilUsuario -> E_Sesion : iniciarCerrarSesion()
+E_Sesion -> E_Usuario : mostrarConfirmacionCerrarSesion()
+@enduml

@@ -1,0 +1,6 @@
+sequenceDiagram
+  Usuario->>App: renovar SOAT
+  App->>API: PUT/POST soat
+  API->>API: resolver aseguradora OTRA sin recursión
+  API->>DB: historial
+  API-->>App: OK

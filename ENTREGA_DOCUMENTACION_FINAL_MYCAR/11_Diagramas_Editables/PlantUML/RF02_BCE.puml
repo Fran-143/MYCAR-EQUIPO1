@@ -1,0 +1,18 @@
+@startuml
+title BCE — RF02 Iniciar sesión según rol
+actor Usuario
+boundary "I_Inicio" as I_Inicio
+boundary "I_InicioSesion" as I_InicioSesion
+boundary "I_PanelAdministrativo" as I_PanelAdministrativo
+control "C_Autenticacion" as C_Autenticacion
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_Sesion" as E_Sesion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_Inicio : consultarCredencialEstadoYRol(correo)
+I_Inicio -> I_InicioSesion : retornarDatosAcceso(estado,rol)
+I_InicioSesion -> I_PanelAdministrativo : verificarClaveYCuentaActiva()
+I_PanelAdministrativo -> C_Autenticacion : crearSesionSegura(idUsuario,rol)
+C_Autenticacion -> C_ControlValidacion : retornarSesionAutorizada()
+C_ControlValidacion -> E_Sesion : determinarDestinoSegunRol()
+E_Sesion -> E_Usuario : habilitarPanelSiAdmin()
+@enduml

@@ -171,12 +171,15 @@ Tras `adb install -r` de 1.0.29 (cuando autorices):
 
 **HARDENING 1.0.29 LISTO PARA PRUEBA EN DISPOSITIVO — NO RELEASE VALIDADA.**
 
-Bloqueantes para declarar release pública:
+Samsung 1.0.29 (install -r): **hecho** (sesión/datos/UI núcleo OK).  
+Pre-deploy backend: **técnicamente preparado** — ver `INFORME_PREDEPLOY_1.0.29.md`.
 
-1. Confirmación humana Supabase (o aceptación consciente de fake+rechazo en Free).  
-2. E2E Samsung 1.0.29 con checklist anterior.  
-3. OK explícito para deploy Render + (opcional) Release draft.
+Bloqueantes para declarar release pública / producción endurecida:
 
-**No bloquea** seguir validando en Samsung ni publicar docs.  
+1. Confirmación humana Supabase Dashboard (o aceptación consciente de fake+rechazo).  
+2. OK explícito para deploy Render de `cierre/desde-1.0.27-hardening`.  
+3. Smoke post-deploy (§5 preparación).  
+4. Release GitHub: **no** (v1.0.8 intacta).
+
 **No** se desactivó registro/sandbox/P14D.  
-**No** se publicó ni desplegó.
+**No** se generó APK nueva. **No** se desplegó.

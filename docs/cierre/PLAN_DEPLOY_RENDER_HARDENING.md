@@ -1,35 +1,30 @@
 # Plan de despliegue Render (hardening desde 1.0.27) — SIN EJECUTAR
 
-**Estado:** preparado / **no aplicado** a producción sin autorización.
+**Estado:** TÉCNICAMENTE PREPARADO / **no aplicado** sin autorización.  
+**Documento maestro:** `PREPARACION_DEPLOY_BACKEND_1.0.29.md` · Informe: `INFORME_PREDEPLOY_1.0.29.md`
 
 ## Trío propuesto (cuando se autorice)
 
 | Pieza | Valor |
 |-------|-------|
-| Código backend+Android | rama `cierre/desde-1.0.27-hardening` tip |
-| APK candidata | 1.0.29 / versionCode **101** |
-| Backend Render | desplegar **esta** rama (no mezclar con tip no auditado de otras ramas) |
+| Código | rama `cierre/desde-1.0.27-hardening` tip (`925b424`+) |
+| APK | 1.0.29 / versionCode **101** (ya en Samsung) |
+| Render actual | `deploy/render-free` @ `48c65fa` → reemplazar por tip de cierre |
 
 ## Checklist pre-deploy (humano)
 
-1. Confirmar env: `MYCAR_FCM_*`, cron secret, MFA, Neon.  
-2. Preferir `MYCAR_FOTOS_MODO=supabase` (+ secretos); si permanece fake, `rechazar-fake-en-hosting=true` ya evita falsa persistencia.  
-3. `MYCAR_FCM_PROBAR_HABILITADO` ausente o false.  
-4. Sandbox / P14D **no** desactivar.  
-5. Health UP + Worker CF `*/8` + drain FCM.  
-6. Smoke: registro, login, 1 vehículo, alerta, push, eliminación (sin fantasma).  
-7. **No** publicar GitHub Release ni tocar v1.0.8 / draft v1.0.27 sin OK.
+1. Confirmar Dashboard: fotos/docs supabase (ver `INSTRUCCIONES_SUPABASE_DASHBOARD.md`).  
+2. `MYCAR_FCM_PROBAR_HABILITADO` ausente/false.  
+3. Sandbox / P14D **no** desactivar.  
+4. Anotar SHA pre-deploy (`48c65fa` u otro).  
+5. Pre-tests locales PASS (127/0 + IDOR 11).  
+6. OK explícito por escrito para deploy.  
+7. **No** publicar Release; **no** tocar v1.0.8.
 
 ## Rollback
 
-1. Render: redeploy commit previo conocido de `deploy/render-free` (anotar SHA antes del deploy).  
-2. APK: no forzar downgrade si Samsung ya tiene vc≥101; conservar 1.0.27 original en `evidencias/cierre/MyCar-1.0.27-from-samsung-base.apk`.  
-3. Worker CF: no cambiar cron sin plan; keep-alive `*/8` debe seguir.
+Redeploy SHA anotado (`48c65fa`). Mantener APK 1.0.29. Worker CF sin cambios salvo necesidad.
 
-## Precondiciones de validación 1.0.29 (antes de autorizar)
+## Post-deploy
 
-- [ ] Suite IDOR unitaria PASS (hecho en tip)  
-- [ ] Health UP  
-- [ ] Confirmar `MYCAR_FOTOS_MODO` / documentos en dashboard (humano)  
-- [ ] E2E Samsung 1.0.29 checklist PASS  
-- [ ] OK explícito por escrito para deploy
+Smoke §5 de `PREPARACION_DEPLOY_BACKEND_1.0.29.md` (PENDIENTE hasta ejecutar).

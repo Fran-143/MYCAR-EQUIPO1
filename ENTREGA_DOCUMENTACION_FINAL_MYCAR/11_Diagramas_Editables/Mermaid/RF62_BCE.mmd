@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant U as Usuario
+  participant ICatalogoTiposManten as I_CatalogoTiposMantenimiento
+  participant CCatalogoMantenimien as C_CatalogoMantenimiento
+  participant CControlValidacion as C_ControlValidacion
+  participant EAdministrador as E_Administrador
+  participant ETipoMantenimiento as E_TipoMantenimiento
+  U->>ICatalogoTiposManten: inicia RF62
+  ICatalogoTiposManten->>CCatalogoMantenimien: solicita
+  CCatalogoMantenimien->>EAdministrador: persiste/consulta
+  EAdministrador-->>CCatalogoMantenimien: resultado
+  CCatalogoMantenimien-->>ICatalogoTiposManten: respuesta
+  ICatalogoTiposManten-->>U: UI actualizada

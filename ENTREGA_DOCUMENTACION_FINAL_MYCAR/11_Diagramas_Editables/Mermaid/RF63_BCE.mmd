@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IPerfil as I_Perfil
+  participant IReportarIncidencia as I_ReportarIncidencia
+  participant CControlValidacion as C_ControlValidacion
+  participant CReportarIncidencia as C_ReportarIncidencia
+  participant EIncidencia as E_Incidencia
+  U->>IPerfil: inicia RF63
+  IPerfil->>CControlValidacion: solicita
+  CControlValidacion->>EIncidencia: persiste/consulta
+  EIncidencia-->>CControlValidacion: resultado
+  CControlValidacion-->>IPerfil: respuesta
+  IPerfil-->>U: UI actualizada

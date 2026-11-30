@@ -1,0 +1,10 @@
+@startuml
+title BCE — RF25 Consultar historial integral del vehículo
+actor Usuario
+boundary "I_HistorialIntegral" as I_HistorialIntegral
+control "C_HistorialIntegral" as C_HistorialIntegral
+control "C_HistorialKilometraje" as C_HistorialKilometraje
+control "C_HistorialMantenimiento" as C_HistorialMantenimiento
+entity "E_Taller" as E_Taller
+entity "E_Vehiculo" as E_Vehiculo
+@enduml

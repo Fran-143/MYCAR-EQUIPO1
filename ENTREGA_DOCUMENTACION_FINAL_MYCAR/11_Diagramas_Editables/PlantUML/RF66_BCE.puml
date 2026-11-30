@@ -1,0 +1,24 @@
+@startuml
+title BCE — RF66 Solicitar corrección de VIN asociado a TIVE mediante soporte
+actor Usuario
+boundary "I_DetalleTIVE" as I_DetalleTIVE
+boundary "I_MisIncidencias" as I_MisIncidencias
+boundary "I_SolicitudCorreccionTIVE" as I_SolicitudCorreccionTIVE
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_SolicitudCorreccionVIN" as C_SolicitudCorreccionVIN
+control "C_Soporte" as C_Soporte
+entity "E_EvidenciaSolicitud" as E_EvidenciaSolicitud
+entity "E_Incidencia" as E_Incidencia
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_DetalleTIVE : solicitarContextoTive(idVehiculo)
+I_DetalleTIVE -> I_MisIncidencias : comprobarTitularidadYVinActual()
+I_MisIncidencias -> I_SolicitudCorreccionTIVE : retornarVehiculoConVin()
+I_SolicitudCorreccionTIVE -> C_ControlValidacion : verificarTiveRegistradaPorIdVehiculo()
+C_ControlValidacion -> C_SolicitudCorreccionVIN : retornarTIVERegistrada()
+C_SolicitudCorreccionVIN -> C_Soporte : mostrarVinActualYRequisitos()
+C_Soporte -> E_EvidenciaSolicitud : ingresarVinSolicitadoMotivoYEvidencia()
+E_EvidenciaSolicitud -> E_Incidencia : enviarSolicitudConEvidencia()
+E_Incidencia -> E_TIVE : validarSolicitudYVinEstricto()
+E_TIVE -> E_Vehiculo : comprobarSolicitudPendienteEquivalente()
+@enduml

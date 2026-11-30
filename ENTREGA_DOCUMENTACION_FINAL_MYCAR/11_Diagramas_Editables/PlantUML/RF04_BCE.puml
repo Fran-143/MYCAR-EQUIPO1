@@ -1,0 +1,16 @@
+@startuml
+title BCE — RF04 Actualizar datos personales
+actor Usuario
+boundary "I_Perfil" as I_Perfil
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Perfil" as C_Perfil
+entity "E_Usuario" as E_Usuario
+Usuario -> I_Perfil : consultarDatosPermitidos(idUsuario)
+I_Perfil -> C_ControlValidacion : retornarPerfilPropio()
+C_ControlValidacion -> C_Perfil : mostrarDatosYEdicion()
+C_Perfil -> E_Usuario : modificarDatosPermitidos()
+E_Usuario -> I_Perfil : actualizarDatosPersonales()
+I_Perfil -> C_ControlValidacion : retornarPerfilActualizado()
+C_ControlValidacion -> C_Perfil : mostrarPerfilActualizado()
+C_Perfil -> E_Usuario : confirmarActualizacion()
+@enduml

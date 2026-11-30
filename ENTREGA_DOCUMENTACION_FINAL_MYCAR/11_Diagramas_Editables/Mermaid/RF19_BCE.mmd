@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IDetalleMantenimient as I_DetalleMantenimiento
+  participant IHistorialMantenimie as I_HistorialMantenimiento
+  participant CControlHistorial as C_ControlHistorial
+  participant CControlRepuesto as C_ControlRepuesto
+  participant CControlTaller as C_ControlTaller
+  participant CControlValidacion as C_ControlValidacion
+  participant EMantenimiento as E_Mantenimiento
+  participant EMantenimientoRepues as E_MantenimientoRepuesto
+  participant ERepuesto as E_Repuesto
+  participant ETaller as E_Taller
+  U->>IDetalleMantenimient: inicia RF19
+  IDetalleMantenimient->>CControlHistorial: solicita
+  CControlHistorial->>EMantenimiento: persiste/consulta
+  EMantenimiento-->>CControlHistorial: resultado
+  CControlHistorial-->>IDetalleMantenimient: respuesta
+  IDetalleMantenimient-->>U: UI actualizada

@@ -35,6 +35,34 @@ class ReglasResumenInicioTest {
         assertEquals(3L,elegido?.id)
         assertNull(ReglasResumenInicio.ultimoRealizado(listOf(m(9,"ANULADO","2026-10-27"))))
     }
+
+    @Test fun inicioLimitaAlertasATresPorPrioridad() {
+        fun a(id: Long, estado: String) = ResumenAlertaInicio(id, "A$id", estado)
+        val top = ReglasResumenInicio.alertasParaInicio(
+            listOf(
+                a(1, "PROXIMA"), a(2, "PROGRAMADA"), a(3, "VENCIDA"),
+                a(4, "PENDIENTE"), a(5, "VENCIDA"), a(6, "PROXIMA"), a(7, "PENDIENTE")
+            )
+        )
+        assertEquals(listOf(5L, 3L, 7L), top.map { it.id })
+        assertEquals(3, top.size)
+    }
+
+    @Test fun inicioLimitaMantenimientosYTalleresATres() {
+        fun m(id: Long, fecha: String) =
+            MantenimientoHistorial(id, "FRENOS", "Frenos", null, LocalDate.parse(fecha), 50000, "REALIZADO", null)
+        val recientes = ReglasResumenInicio.recientesRealizados(
+            listOf(m(1, "2026-01-01"), m(2, "2026-03-01"), m(3, "2026-02-01"), m(4, "2026-04-01"))
+        )
+        assertEquals(listOf(4L, 2L, 3L), recientes.map { it.id })
+        val talleres = ReglasResumenInicio.talleresParaInicio(
+            listOf(
+                ResumenTallerInicio(1, "A"), ResumenTallerInicio(4, "B"),
+                ResumenTallerInicio(2, "C"), ResumenTallerInicio(3, "D")
+            )
+        )
+        assertEquals(listOf(4L, 3L, 2L), talleres.map { it.id })
+    }
     @Test fun barraTieneExactamenteLasCuatroSeccionesSolicitadas() {
         assertEquals(listOf("Inicio","Vehículos","Historial","Alertas"),SeccionMyCar.entries.map { it.titulo })
     }
@@ -51,5 +79,12 @@ class ReglasResumenInicioTest {
         assertEquals(config, config.abrir(SecundariaMyCar.SOAT_CORREGIR).atras())
         assertEquals(config, config.abrir(SecundariaMyCar.SOAT_RENOVAR).atras())
         assertEquals(detalle, config.atras())
+    }
+
+    @Test fun atrasKilometrajeNoFuerzaDetalleViejo() {
+        val desdeInicio = NavegacionInicio(SeccionMyCar.INICIO, SecundariaMyCar.KILOMETRAJE)
+        assertEquals(NavegacionInicio(SeccionMyCar.INICIO, null), desdeInicio.atras())
+        val desdeVehiculos = NavegacionInicio(SeccionMyCar.VEHICULOS, SecundariaMyCar.KILOMETRAJE)
+        assertEquals(NavegacionInicio(SeccionMyCar.VEHICULOS, null), desdeVehiculos.atras())
     }
 }

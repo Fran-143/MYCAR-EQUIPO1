@@ -1,0 +1,12 @@
+@startuml
+title BCE — RF23 Consultar alertas y evaluación automática diaria
+actor Usuario
+boundary "I_Alertas" as I_Alertas
+control "C_ConsultaAlertas" as C_ConsultaAlertas
+control "C_ProcesoEvaluacionAlertas" as C_ProcesoEvaluacionAlertas
+control "C_ProgramadorAlertas" as C_ProgramadorAlertas
+entity "E_Alerta" as E_Alerta
+entity "E_HistorialAlerta" as E_HistorialAlerta
+entity "E_Notificacion" as E_Notificacion
+entity "E_Vehiculo" as E_Vehiculo
+@enduml

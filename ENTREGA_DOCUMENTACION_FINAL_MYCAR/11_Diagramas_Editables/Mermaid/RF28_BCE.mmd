@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IInicio as I_Inicio
+  participant IPerfil as I_Perfil
+  participant IPlanes as I_Planes
+  participant CControlSuscripcion as C_ControlSuscripcion
+  participant CControlValidacion as C_ControlValidacion
+  participant CNavegacion as C_Navegacion
+  participant CPerfilUsuario as C_PerfilUsuario
+  participant ESuscripcion as E_Suscripcion
+  participant EUsuario as E_Usuario
+  U->>IInicio: inicia RF28
+  IInicio->>CControlSuscripcion: solicita
+  CControlSuscripcion->>ESuscripcion: persiste/consulta
+  ESuscripcion-->>CControlSuscripcion: resultado
+  CControlSuscripcion-->>IInicio: respuesta
+  IInicio-->>U: UI actualizada

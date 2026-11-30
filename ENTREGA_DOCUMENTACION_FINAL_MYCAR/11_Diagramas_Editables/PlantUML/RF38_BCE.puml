@@ -1,0 +1,25 @@
+@startuml
+title BCE — RF38 Registrar foto de perfil
+actor Usuario
+boundary "I_Inicio" as I_Inicio
+boundary "I_OpcionesFotoPerfil" as I_OpcionesFotoPerfil
+boundary "I_Perfil" as I_Perfil
+boundary "I_ResultadoOperacion" as I_ResultadoOperacion
+boundary "I_SeleccionFoto" as I_SeleccionFoto
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_FotoPerfil" as C_FotoPerfil
+control "C_Navegacion" as C_Navegacion
+control "C_PerfilUsuario" as C_PerfilUsuario
+control "C_ValidacionFoto" as C_ValidacionFoto
+entity "E_Usuario" as E_Usuario
+Usuario -> I_Inicio : solicitarDatosPresentacionPerfil(idUsuario)
+I_Inicio -> I_OpcionesFotoPerfil : consultarDatosPresentacionPerfil(idUsuario)
+I_OpcionesFotoPerfil -> I_Perfil : retornarDatosPresentacionPerfil(nombre,correo,fotoPerfil)
+I_Perfil -> I_ResultadoOperacion : determinarAvatarUsuario(nombre,fotoPerfil)
+I_ResultadoOperacion -> I_SeleccionFoto : mostrarVistaPerfil(nombre,correo,avatarUsuario)
+I_SeleccionFoto -> C_ControlValidacion : visualizarVistaPerfil()
+C_ControlValidacion -> C_FotoPerfil : seleccionarIconoFotoPerfil()
+C_FotoPerfil -> C_Navegacion : solicitarOpcionesFotoPerfil()
+C_Navegacion -> C_PerfilUsuario : mostrarOpcionesFotoPerfil()
+C_PerfilUsuario -> C_ValidacionFoto : visualizarOpcionesFotoPerfil()
+@enduml

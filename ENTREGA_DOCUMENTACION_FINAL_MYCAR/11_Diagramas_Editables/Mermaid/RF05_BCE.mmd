@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as Usuario
+  participant ICambiarContrasena as I_CambiarContrasena
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IInicio as I_Inicio
+  participant CCambioContrasena as C_CambioContrasena
+  participant CControlValidacion as C_ControlValidacion
+  participant CNavegacion as C_Navegacion
+  participant CPerfilUsuario as C_PerfilUsuario
+  participant EUsuario as E_Usuario
+  U->>ICambiarContrasena: inicia RF05
+  ICambiarContrasena->>CCambioContrasena: solicita
+  CCambioContrasena->>EUsuario: persiste/consulta
+  EUsuario-->>CCambioContrasena: resultado
+  CCambioContrasena-->>ICambiarContrasena: respuesta
+  ICambiarContrasena-->>U: UI actualizada

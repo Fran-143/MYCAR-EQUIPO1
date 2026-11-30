@@ -1,0 +1,24 @@
+@startuml
+title BCE — RF05 Cambiar contraseña
+actor Usuario
+boundary "I_CambiarContrasena" as I_CambiarContrasena
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_Inicio" as I_Inicio
+boundary "I_Perfil" as I_Perfil
+control "C_CambioContrasena" as C_CambioContrasena
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+control "C_PerfilUsuario" as C_PerfilUsuario
+control "C_ValidacionContrasena" as C_ValidacionContrasena
+entity "E_Usuario" as E_Usuario
+Usuario -> I_CambiarContrasena : solicitarDatosPresentacionPerfil(idUsuario)
+I_CambiarContrasena -> I_ConfirmacionOperacion : consultarDatosPresentacionPerfil(idUsuario)
+I_ConfirmacionOperacion -> I_Inicio : retornarDatosPresentacionPerfil(nombre,correo,fotoPerfil)
+I_Inicio -> I_Perfil : determinarAvatarUsuario(nombre,fotoPerfil)
+I_Perfil -> C_CambioContrasena : mostrarVistaPerfil(nombre,correo,avatarUsuario)
+C_CambioContrasena -> C_ControlValidacion : visualizarVistaPerfil()
+C_ControlValidacion -> C_Navegacion : seleccionarCambiarContrasena()
+C_Navegacion -> C_PerfilUsuario : solicitarCambioContrasena()
+C_PerfilUsuario -> C_ValidacionContrasena : iniciarCambioContrasena()
+C_ValidacionContrasena -> E_Usuario : inicializarCamposContrasena(OCULTA)
+@enduml

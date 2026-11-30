@@ -1,0 +1,22 @@
+@startuml
+title BCE — RF28 Consultar planes disponibles
+actor Usuario
+boundary "I_Inicio" as I_Inicio
+boundary "I_Perfil" as I_Perfil
+boundary "I_Planes" as I_Planes
+control "C_ControlSuscripcion" as C_ControlSuscripcion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+control "C_PerfilUsuario" as C_PerfilUsuario
+entity "E_Suscripcion" as E_Suscripcion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_Inicio : solicitarDatosPresentacionPerfil(idUsuario)
+I_Inicio -> I_Perfil : consultarDatosPresentacionPerfil(idUsuario)
+I_Perfil -> I_Planes : retornarDatosPresentacionPerfil(nombre,correo,fotoPerfil)
+I_Planes -> C_ControlSuscripcion : determinarAvatarUsuario(nombre,fotoPerfil)
+C_ControlSuscripcion -> C_ControlValidacion : mostrarVistaPerfil(nombre,correo,avatarUsuario)
+C_ControlValidacion -> C_Navegacion : visualizarVistaPerfil()
+C_Navegacion -> C_PerfilUsuario : presionarBotonPlanesSuscripcion()
+C_PerfilUsuario -> E_Suscripcion : solicitarVistaPlanes()
+E_Suscripcion -> E_Usuario : mostrarVistaPlanes()
+@enduml

@@ -1,0 +1,24 @@
+@startuml
+title BCE — RF30 Consultar estado de suscripción
+actor Usuario
+boundary "I_EstadoSuscripcion" as I_EstadoSuscripcion
+boundary "I_Inicio" as I_Inicio
+boundary "I_Perfil" as I_Perfil
+boundary "I_Planes" as I_Planes
+control "C_ControlPago" as C_ControlPago
+control "C_ControlSuscripcion" as C_ControlSuscripcion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+entity "E_Pago" as E_Pago
+entity "E_Suscripcion" as E_Suscripcion
+Usuario -> I_EstadoSuscripcion : mostrarVistaPerfil()
+I_EstadoSuscripcion -> I_Inicio : visualizarVistaPerfil()
+I_Inicio -> I_Perfil : presionarBotonPlanesSuscripcion()
+I_Perfil -> I_Planes : solicitarVistaPlanes()
+I_Planes -> C_ControlPago : mostrarVistaPlanes()
+C_ControlPago -> C_ControlSuscripcion : obtenerEstadoSuscripcion(idUsuario)
+C_ControlSuscripcion -> C_ControlValidacion : consultarSuscripcion(idUsuario)
+C_ControlValidacion -> C_Navegacion : retornarDatosSuscripcion(datosSuscripcion)
+C_Navegacion -> E_Pago : solicitarUltimoPago(idUsuario)
+E_Pago -> E_Suscripcion : consultarUltimoPago(idUsuario)
+@enduml

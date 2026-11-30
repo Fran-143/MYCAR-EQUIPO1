@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAlertas as I_Alertas
+  participant CConsultaAlertas as C_ConsultaAlertas
+  participant CProcesoEvaluacionAl as C_ProcesoEvaluacionAlertas
+  participant CProgramadorAlertas as C_ProgramadorAlertas
+  participant EAlerta as E_Alerta
+  participant EHistorialAlerta as E_HistorialAlerta
+  participant ENotificacion as E_Notificacion
+  participant EVehiculo as E_Vehiculo
+  U->>IAlertas: inicia RF23
+  IAlertas->>CConsultaAlertas: solicita
+  CConsultaAlertas->>EAlerta: persiste/consulta
+  EAlerta-->>CConsultaAlertas: resultado
+  CConsultaAlertas-->>IAlertas: respuesta
+  IAlertas-->>U: UI actualizada

@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IDetalleVehiculo as I_DetalleVehiculo
+  participant IEliminarImagenVehic as I_EliminarImagenVehiculo
+  participant CControlDetalleVehic as C_ControlDetalleVehiculo
+  participant CControlImagenVehicu as C_ControlImagenVehiculo
+  participant CControlValidacion as C_ControlValidacion
+  participant EImagenVehiculo as E_ImagenVehiculo
+  U->>IConfirmacionOperaci: inicia RF45
+  IConfirmacionOperaci->>CControlDetalleVehic: solicita
+  CControlDetalleVehic->>EImagenVehiculo: persiste/consulta
+  EImagenVehiculo-->>CControlDetalleVehic: resultado
+  CControlDetalleVehic-->>IConfirmacionOperaci: respuesta
+  IConfirmacionOperaci-->>U: UI actualizada

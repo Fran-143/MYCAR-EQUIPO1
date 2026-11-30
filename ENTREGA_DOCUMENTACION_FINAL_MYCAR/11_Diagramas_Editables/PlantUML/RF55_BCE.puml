@@ -1,0 +1,20 @@
+@startuml
+title BCE — RF55 Consultar TIVE del vehículo
+actor Usuario
+boundary "I_DetalleTIVE" as I_DetalleTIVE
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_SolicitudCorreccionTIVE" as I_SolicitudCorreccionTIVE
+control "C_ConsultaTIVE" as C_ConsultaTIVE
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_ImagenTIVE" as E_ImagenTIVE
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_DetalleTIVE : validarTitularidad()
+I_DetalleTIVE -> I_DetalleVehiculo : retornarPermisoConsulta()
+I_DetalleVehiculo -> I_SolicitudCorreccionTIVE : consultarTIVEPorVehiculo()
+I_SolicitudCorreccionTIVE -> C_ConsultaTIVE : retornarDatosTIVE()
+C_ConsultaTIVE -> C_ControlValidacion : consultarImagenPorIdVehiculo()
+C_ControlValidacion -> E_ImagenTIVE : retornarImagen()
+E_ImagenTIVE -> E_TIVE : mostrarTIVEConVinBloqueado()
+E_TIVE -> E_Vehiculo : seleccionarSolicitarCorreccionSiError()
+@enduml

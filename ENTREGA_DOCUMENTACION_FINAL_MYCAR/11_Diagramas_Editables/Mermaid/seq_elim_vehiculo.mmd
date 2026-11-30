@@ -1,0 +1,6 @@
+sequenceDiagram
+  Usuario->>App: eliminar vehículo
+  App->>API: eliminación
+  API->>DB: baja/borrado controlado
+  API->>Outbox: evitar push fantasma
+  API-->>App: confirmación

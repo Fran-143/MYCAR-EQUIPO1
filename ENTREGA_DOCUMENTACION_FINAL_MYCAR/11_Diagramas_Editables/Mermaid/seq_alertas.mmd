@@ -1,0 +1,5 @@
+sequenceDiagram
+  Cron->>API: evaluar alertas
+  API->>DB: actualizar estados
+  API->>Outbox: encolar push
+  API->>FCM: despachar
