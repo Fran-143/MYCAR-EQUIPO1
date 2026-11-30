@@ -11,7 +11,7 @@ Cloudflare R2 para backups queda **cancelado / permanentemente desactivado** has
 | Artifact GitHub 35d | **Activo** | $0 en repo público (Actions compute) |
 | Watchdog schedule | **Activo** | $0 (repo público) |
 | Código vault R2 4+1 (PR #64/#65) | **Conservado, OFF** (`MYCAR_BACKUP_R2_ENABLED` ≠ true) | $0 mientras off |
-| Vault local 4+1 | **Implementado** bajo `Downloads\MyCarSecure\vault` + Task Scheduler opcional | $0 (disco local) |
+| Vault local 4+1 | **Implementado** en `C:\Proyectos\MyCarSecure` (fuera de Git) + Task Scheduler opcional | $0 (disco local) |
 | Activación R2 / buckets / billing CF | **Cancelada** | N/A |
 
 ## Límites free (orientativos — verificar en cada dashboard)

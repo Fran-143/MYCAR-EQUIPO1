@@ -17,7 +17,7 @@ Sin dejar SQL en claro en GitHub ni en el repo. Clave privada age **fuera** de G
 | Artifact GH Actions | `retention-days: 35`, solo `.sql.age` + evidence — **activo** |
 | Schedule semanal | `17 6 * * 0` (domingo 01:17 America/Lima) — **activo en main** |
 | Vault R2 4+1 (código) | **Conservado, OFF permanente** (política $0; ver `BACKUP_COSTO_CERO.md`) |
-| Vault **local** 4+1 | **Activo como alternativa** → `BACKUP_LOCAL_VAULT.md` + `sync_local_backup_vault.ps1` |
+| Vault **local** 4+1 | **`C:\Proyectos\MyCarSecure`** → `BACKUP_LOCAL_VAULT.md` + `sync_local_backup_vault.ps1` |
 | Bucket R2 real | **No crear** (`BACKUP_R2_SETUP.md`) |
 | Watchdog ausencia semanal | `mycar-backup-watchdog.yml` (lunes 12:00 UTC) |
 
@@ -42,15 +42,15 @@ Pruebas locales (sin Neon/R2): `python scripts/ops/test_backup_vault_retention.p
 Tras cada domingo (o dispatch autorizado):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1
 ```
 
-Detalle: `docs/ops/BACKUP_LOCAL_VAULT.md`.
+Detalle: `docs/ops/BACKUP_LOCAL_VAULT.md` (ruta `C:\Proyectos\MyCarSecure`).
 
 Rotación manual equivalente:
 
 ```powershell
-py -3 scripts/ops/backup_vault_retention.py --backend local --local-root "$env:USERPROFILE\MyCarSecure\vault" --source-dir <carpeta_con_age>
+py -3 scripts/ops/backup_vault_retention.py --backend local --local-root "C:\Proyectos\MyCarSecure\vault" --source-dir <carpeta_con_age>
 ```
 
 ## Fase B — R2 (CANCELADA bajo política $0)

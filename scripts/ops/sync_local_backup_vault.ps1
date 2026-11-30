@@ -1,19 +1,20 @@
 ﻿# Descarga/importa backups Neon cifrados (.sql.age) al vault LOCAL 4+1 bajo MyCarSecure.
 # Política costo $0: sin R2. No usa Neon ni la clave privada age.
 #
-# Rutas por defecto (estructura existente):
-#   Backups (originales, SOLO LECTURA):  %USERPROFILE%\Downloads\MyCarSecure\Backups
-#   Vault gestionado 4+1:                %USERPROFILE%\Downloads\MyCarSecure\vault
-#   Clave age (NO tocar aquí):           %USERPROFILE%\MyCarSecure\*.key  (fuera de Backups/vault)
+# Rutas por defecto (fuera del repo Git; NO usar Descargas):
+#   Raíz segura:     C:\Proyectos\MyCarSecure
+#   Backups (copia de trabajo / solo lectura del sync): C:\Proyectos\MyCarSecure\Backups
+#   Vault 4+1:       C:\Proyectos\MyCarSecure\vault
+#   Clave age:       %USERPROFILE%\MyCarSecure\mycar-neon-backup-age.key  (independiente; NUNCA en vault/repo)
 #
 # Uso:
 #   -ListOnly
-#   -SeedFromLocal          # importa ZIP/age ya descargado en Backups\ (sin borrar originales)
+#   -SeedFromLocal          # importa ZIP/age desde Backups\ (sin borrar esos archivos)
 #   -DryRun                 # retención sin eliminaciones
 #   -VaultRoot / -BackupsDir
 param(
     [string]$Repo = "Fran-143/MYCAR-EQUIPO1",
-    [string]$MyCarSecureRoot = $(Join-Path $env:USERPROFILE "Downloads\MyCarSecure"),
+    [string]$MyCarSecureRoot = "C:\Proyectos\MyCarSecure",
     [string]$VaultRoot = "",
     [string]$BackupsDir = "",
     [string]$Workflow = "mycar-backup-neon.yml",

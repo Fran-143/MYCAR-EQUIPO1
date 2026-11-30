@@ -8,7 +8,7 @@
 param(
     [string]$TaskName = "MyCar-LocalBackupVault-Sync",
     [string]$RepoRoot = "",
-    [string]$MyCarSecureRoot = $(Join-Path $env:USERPROFILE "Downloads\MyCarSecure"),
+    [string]$MyCarSecureRoot = "C:\Proyectos\MyCarSecure",
     # Domingo 10:00 hora local (tras cron Neon 01:17 Lima / artifact ya disponible)
     [string]$ScheduleTime = "10:00",
     [switch]$WhatIfShow,
