@@ -34,7 +34,7 @@ $wrapperContent = @"
 Add-Content -LiteralPath '$logFile' -Value (`"`$ts START`")
 try {
   # Token efímero desde Git Credential Manager (no se escribe en disco ni en el repo).
-  `$credIn = \"protocol=https``nhost=github.com``n``n\"
+  `$credIn = "protocol=https``nhost=github.com``n``n"
   `$credOut = `$credIn | & git credential-manager get 2>`$null
   `$tok = (`$credOut | Where-Object { `$_ -like 'password=*' }) -replace '^password=',''
   if ([string]::IsNullOrWhiteSpace(`$tok)) {
