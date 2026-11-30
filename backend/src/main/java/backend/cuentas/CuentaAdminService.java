@@ -117,8 +117,10 @@ public class CuentaAdminService {
                 SELECT u.id_usuario, u.nombre, u.apellido, u.correo, u.estado_cuenta, u.codigo_rol,
                        u.bloqueo_admin_hasta_utc, u.login_bloqueo_hasta_utc, u.tipo_bloqueo,
                        u.constancia_eliminacion,
-                       (SELECT r.bloqueado_hasta_utc FROM mycar.restriccion_recuperacion r
-                         WHERE r.id_usuario=u.id_usuario) AS recup_hasta
+                       (SELECT MAX(r.bloqueado_hasta_utc) FROM mycar.restriccion_recuperacion r
+                         WHERE r.id_usuario=u.id_usuario
+                           AND r.bloqueado_hasta_utc IS NOT NULL
+                           AND r.bloqueado_hasta_utc > clock_timestamp()) AS recup_hasta
                   FROM mycar.usuario u
                 """ + where + " ORDER BY u.id_usuario DESC LIMIT ? OFFSET ?",
                 (rs, n) -> mapResumen(rs), pageArgs.toArray());
@@ -172,28 +174,41 @@ public class CuentaAdminService {
         Map<String, Object> det = rows.getFirst();
         if (Boolean.TRUE.equals(det.get("anonima"))) return det;
 
-        restriccion.estado(id).ifPresent(r -> {
-            // LinkedHashMap: Map.of no admite null (bloqueadoHastaUtc puede ser null).
-            Map<String, Object> restr = new LinkedHashMap<>();
-            restr.put("solicitudesCiclo", r.solicitudesCiclo());
-            restr.put("nivelBloqueo", r.nivelBloqueo());
-            restr.put("bloqueadoHastaUtc", r.bloqueadoHasta() == null ? null : r.bloqueadoHasta().toString());
-            restr.put("bloqueado", r.bloqueado(Instant.now()));
-            det.put("restriccionRecuperacion", restr);
-            if (r.bloqueado(Instant.now()) && CuentaEstados.ACTIVA.equals(det.get("estado"))) {
+        Instant ahora = Instant.now();
+        var rf03 = restriccion.estado(id, CuentaEstados.FINALIDAD_RECUPERAR);
+        var rf51 = restriccion.estado(id, CuentaEstados.FINALIDAD_REACTIVAR);
+        var preferida = restriccion.estadoActivoCualquiera(id, ahora)
+                .or(() -> rf03)
+                .or(() -> rf51);
+        preferida.ifPresent(r -> {
+            Map<String, Object> resumen = new LinkedHashMap<>();
+            resumen.put("finalidad", r.finalidad());
+            resumen.put("solicitudesCiclo", r.solicitudesCiclo());
+            resumen.put("intentosFallidosCiclo", r.intentosFallidosCiclo());
+            resumen.put("nivelBloqueo", r.nivelBloqueo());
+            resumen.put("bloqueadoHastaUtc", r.bloqueadoHasta() == null ? null : r.bloqueadoHasta().toString());
+            resumen.put("bloqueado", r.bloqueado(ahora));
+            det.put("restriccionRecuperacion", resumen);
+            if (r.bloqueado(ahora) && CuentaEstados.ACTIVA.equals(det.get("estado"))) {
                 det.put("estadoVisible", CuentaEstados.BLOQUEADA);
                 det.put("tipoBloqueoVisible", CuentaEstados.BLOQUEO_RECUPERACION);
-                det.put("restriccion", "Solicitud de códigos");
+                det.put("restriccion", CuentaEstados.FINALIDAD_REACTIVAR.equals(r.finalidad())
+                        ? "Recuperar cuenta (temporal)"
+                        : "Solicitud de códigos");
             }
         });
 
         Integer vehiculos = jdbc.queryForObject(
-                "SELECT count(*) FROM mycar.vehiculo WHERE id_usuario=?", Integer.class, id);
-        Integer activos = 0;
-        try {
-            activos = jdbc.queryForObject(
-                    "SELECT count(*) FROM mycar.vehiculo WHERE id_usuario=? AND estado='ACTIVO'", Integer.class, id);
-        } catch (Exception ignored) { }
+                """
+                SELECT count(*) FROM mycar.vehiculo
+                WHERE id_usuario=? AND COALESCE(estado_registro,'VIGENTE')='VIGENTE'
+                """, Integer.class, id);
+        Integer activos = jdbc.queryForObject(
+                """
+                SELECT count(*) FROM mycar.vehiculo
+                WHERE id_usuario=? AND estado_vehiculo='ACTIVO'
+                  AND COALESCE(estado_registro,'VIGENTE')='VIGENTE'
+                """, Integer.class, id);
         det.put("vehiculos", Map.of(
                 "cantidad", vehiculos == null ? 0 : vehiculos,
                 "activos", activos == null ? 0 : activos,
@@ -203,20 +218,24 @@ public class CuentaAdminService {
                 SELECT p.codigo, p.nombre, s.estado, s.origen, s.modalidad, s.inicio_utc, s.fin_utc
                   FROM mycar.suscripcion s JOIN mycar.plan p ON p.id_plan=s.id_plan
                  WHERE s.id_usuario=? AND s.estado='ACTIVA'
-                 ORDER BY s.inicio_utc DESC LIMIT 1
+                 ORDER BY s.inicio_utc DESC, s.id_suscripcion DESC LIMIT 1
                 """, (rs, n) -> {
             Map<String, Object> s = new LinkedHashMap<>();
-            s.put("plan", rs.getString("codigo"));
+            String plan = rs.getString("codigo");
+            String modalidad = rs.getString("modalidad");
+            s.put("plan", plan);
             s.put("nombrePlan", rs.getString("nombre"));
             s.put("estado", rs.getString("estado"));
             s.put("origen", rs.getString("origen"));
-            s.put("modalidad", rs.getString("modalidad"));
+            s.put("modalidad", modalidad);
             s.put("inicioUtc", rs.getTimestamp("inicio_utc").toInstant().toString());
             s.put("finUtc", rs.getTimestamp("fin_utc") == null ? null : rs.getTimestamp("fin_utc").toInstant().toString());
-            boolean prueba = "PRUEBA_GRATUITA".equals(rs.getString("modalidad"));
-            boolean sandbox = "PAGO_SANDBOX".equals(rs.getString("modalidad"));
+            boolean premiumActivo = "PREMIUM".equals(plan);
+            boolean prueba = premiumActivo && "PRUEBA_GRATUITA".equals(modalidad);
+            boolean sandbox = premiumActivo && "PAGO_SANDBOX".equals(modalidad);
             s.put("esPruebaGratuita", prueba);
             s.put("esSandbox", sandbox);
+            // Solo mientras Premium sandbox/prueba esté ACTIVA; al volver a FREE el botón desaparece.
             s.put("puedeCancelarAdmin", prueba || sandbox);
             return s;
         }, id);
@@ -367,28 +386,47 @@ public class CuentaAdminService {
         if (actorId == targetId) throw CuentaException.forbidden("Operación no permitida sobre tu cuenta.");
         requireMotivo(motivo);
         var u = lockUser(targetId);
-        if (!CuentaEstados.BLOQUEADA.equals(u.estado)
-                && (u.loginBloqueo == null || !Instant.now().isBefore(u.loginBloqueo))) {
-            // permitir limpiar solo login lock si estado ACTIVA
-            if (CuentaEstados.ACTIVA.equals(u.estado)) {
-                jdbc.update("UPDATE mycar.usuario SET login_bloqueo_hasta_utc=NULL, login_fallos_desde_utc=NULL WHERE id_usuario=?",
-                        targetId);
-                auditoria.registrar(targetId, null, actorId, "DESBLOQUEAR_LOGIN", u.estado, u.estado, motivo, null, "OK");
-                return Map.of("estado", u.estado, "resultado", "OK");
+        Instant now = Instant.now();
+        boolean adminBloqueada = CuentaEstados.BLOQUEADA.equals(u.estado);
+        boolean loginBloqueo = u.loginBloqueo != null && now.isBefore(u.loginBloqueo);
+        boolean restriccionTemporal = restriccion.estadoActivoCualquiera(targetId, now).isPresent();
+
+        if (!adminBloqueada && !loginBloqueo) {
+            if (restriccionTemporal) {
+                // No confundir restricción RF03/RF51 con bloqueo administrativo.
+                throw CuentaException.estadoInvalido(
+                        "La cuenta no tiene bloqueo administrativo. Hay una restricción temporal de recuperación independiente que no se retira con Desbloquear.");
             }
             throw CuentaException.estadoInvalido("La cuenta no está bloqueada.");
         }
-        // No restaurar ACTIVA si hubiera suspensión — BLOQUEADA y SUSPENDIDA son excluyentes aquí.
-        jdbc.update("""
-                UPDATE mycar.usuario
-                   SET estado_cuenta='ACTIVA', tipo_bloqueo=NULL, bloqueo_admin_hasta_utc=NULL,
-                       login_bloqueo_hasta_utc=NULL, login_fallos_desde_utc=NULL,
-                       motivo_estado=?, observacion_estado=NULL
-                 WHERE id_usuario=?
-                """, motivo, targetId);
-        auditoria.registrar(targetId, null, actorId, "DESBLOQUEAR",
-                CuentaEstados.BLOQUEADA, CuentaEstados.ACTIVA, motivo, null, "OK");
-        return Map.of("estado", CuentaEstados.ACTIVA, "resultado", "OK");
+
+        if (adminBloqueada) {
+            // No toca restriccion_recuperacion ni PENDIENTE_ELIMINACION / ELIMINADA.
+            jdbc.update("""
+                    UPDATE mycar.usuario
+                       SET estado_cuenta='ACTIVA', tipo_bloqueo=NULL, bloqueo_admin_hasta_utc=NULL,
+                           login_bloqueo_hasta_utc=NULL, login_fallos_desde_utc=NULL,
+                           motivo_estado=?, observacion_estado=NULL
+                     WHERE id_usuario=?
+                    """, motivo, targetId);
+            auditoria.registrar(targetId, null, actorId, "DESBLOQUEAR",
+                    CuentaEstados.BLOQUEADA, CuentaEstados.ACTIVA, motivo, null, "OK");
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("estado", CuentaEstados.ACTIVA);
+            out.put("resultado", "OK");
+            out.put("restriccionRecuperacionActiva", restriccion.estadoActivoCualquiera(targetId, now).isPresent());
+            return out;
+        }
+
+        // Solo bloqueo de login (ACCESO): no altera estado_cuenta ni restricciones RF03/RF51.
+        jdbc.update("UPDATE mycar.usuario SET login_bloqueo_hasta_utc=NULL, login_fallos_desde_utc=NULL WHERE id_usuario=?",
+                targetId);
+        auditoria.registrar(targetId, null, actorId, "DESBLOQUEAR_LOGIN", u.estado, u.estado, motivo, null, "OK");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("estado", u.estado);
+        out.put("resultado", "OK");
+        out.put("restriccionRecuperacionActiva", restriccionTemporal);
+        return out;
     }
 
     public Map<String, Object> asistenciaRecuperacion(long targetId) {

@@ -40,3 +40,9 @@ android/install-err.txt
 android/install-out.txt
 android/install-out-ui.xml
 
+
+# tooling local
+**/node_modules/
+**/.wrangler/
+dist/
+

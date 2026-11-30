@@ -488,6 +488,7 @@ public class RecordatorioPushService {
         };
     }
 
+    /** Mismos textos que NotificacionInternaService (bandeja y push alineados). */
     private static String cuerpoMant(String estado, String placa, String servicio) {
         String base = placa + " · " + servicio;
         return switch (estado) {

@@ -213,10 +213,12 @@ function Assert([bool]$cond, [string]$msg) {
 
 Assert ([int]$outAfterEval -eq 0) "eval_no_encola_push"
 Assert ([int]$legacyPend -eq 1) "legacy_pendiente_conservada"
-Assert ($push1.encolados -ge 3) "bootstrap_encola_ge3"
-Assert ($push1.enviados -ge 3) "bootstrap_simula_envio"
+# ≥2 alertas misma categoría → 1 resumen/día (RecordatorioPushService), no N individuales.
+Assert ($push1.encolados -ge 1) "bootstrap_encola_resumen"
+Assert ($push1.enviados -ge 2) "bootstrap_simula_envio_legacy_y_resumen"
 Assert ($push2.encolados -eq 0) "mismo_dia_sin_duplicados"
-Assert ($push3.encolados -ge 2) "pendiente_3d_y_vencida_diaria"
+# Tras rebobinar control ≥3d: al menos un RECORDATORIO (PENDIENTE o VENCIDA; VENCIDA MANT no es diaria).
+Assert ($push3.encolados -ge 1) "recordatorio_tras_rebobinar_3d"
 $parts = $stats1 -split '\|'
 Assert ([int]$parts[4] -ge 2) "resumen_vincula_alertas"
 Assert ($parts[5] -eq "ENVIADO") "legacy_drenada_a_enviado"
@@ -225,7 +227,8 @@ Assert ([int]$parts[2] -ge 3) "control_tras_envio"
 
 try {
   $w = Invoke-RestMethod "https://mycar-alertas-cron.mycargrupo1.workers.dev/" -TimeoutSec 20
-  Assert ($w.evalModoVars -eq "SIMULAR") "worker_prod_SIMULAR"
+  # Producción autorizada: EVAL_MODO=COMPLETO (wrangler.toml).
+  Assert ($w.evalModoVars -eq "COMPLETO") "worker_prod_COMPLETO"
 } catch { Log "WARN worker_check $_" }
 
 try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {}

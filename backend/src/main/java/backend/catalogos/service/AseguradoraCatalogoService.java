@@ -145,7 +145,12 @@ public class AseguradoraCatalogoService {
 
     public CatalogoAseguradorasSoat.PerfilValidacionPoliza perfil(String codigoONombre) {
         Entrada e = resolver(codigoONombre);
-        if (e == null) return CatalogoAseguradorasSoat.perfil(codigoONombre);
+        if (e == null) {
+            // Nombre libre con OTRA activa: no reentrar a CatalogoAseguradorasSoat.perfil
+            // (ese método vuelve a runtime.perfil → StackOverflow → HTTP 500 en alta SOAT).
+            return new CatalogoAseguradorasSoat.PerfilValidacionPoliza(
+                    null, null, "Validación general.", null, "mycar.aseguradora_soat", null, null, null);
+        }
         return new CatalogoAseguradorasSoat.PerfilValidacionPoliza(
                 e.codigo(), e.nombre(),
                 e.ayudaPoliza() == null ? "Validación general." : e.ayudaPoliza(),

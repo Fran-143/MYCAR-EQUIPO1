@@ -67,7 +67,7 @@ class CuentasRf55DetalleYRf03FixTest {
         jdbc.update("""
                 INSERT INTO mycar.restriccion_recuperacion(id_usuario, finalidad, solicitudes_ciclo, nivel_bloqueo, bloqueado_hasta_utc, actualizado_utc)
                 VALUES (?,'RECUPERAR_CONTRASENA',1,0,NULL,clock_timestamp())
-                ON CONFLICT (id_usuario) DO UPDATE
+                ON CONFLICT (id_usuario, finalidad) DO UPDATE
                   SET solicitudes_ciclo=1, nivel_bloqueo=0, bloqueado_hasta_utc=NULL, actualizado_utc=clock_timestamp()
                 """, userId);
         Map<String, Object> det = assertDoesNotThrow(() -> admin.detalle(userId));
@@ -87,7 +87,7 @@ class CuentasRf55DetalleYRf03FixTest {
         jdbc.update("""
                 INSERT INTO mycar.restriccion_recuperacion(id_usuario, finalidad, solicitudes_ciclo, nivel_bloqueo, bloqueado_hasta_utc, actualizado_utc)
                 VALUES (?,'RECUPERAR_CONTRASENA',0,2,?,?)
-                ON CONFLICT (id_usuario) DO UPDATE
+                ON CONFLICT (id_usuario, finalidad) DO UPDATE
                   SET solicitudes_ciclo=0, nivel_bloqueo=2, bloqueado_hasta_utc=EXCLUDED.bloqueado_hasta_utc, actualizado_utc=EXCLUDED.actualizado_utc
                 """, userId, OffsetDateTime.ofInstant(hasta, ZoneOffset.UTC), OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
         CuentaException ex = assertThrows(CuentaException.class,
