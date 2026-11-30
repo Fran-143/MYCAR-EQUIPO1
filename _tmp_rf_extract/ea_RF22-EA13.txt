@@ -1,0 +1,13 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22-EA13 — Sin mantenimiento histórico elegible | RECORRIDO ALTERNATIVO
+L2| Patrón BCE · 6 mensajes · Origen EF: RF22 pasos 25–28 y 44–46 · Versión final conciliada
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — SIN MANTENIMIENTOS HISTÓRICOS ELEGIBLES
+L5| A13.01 || B1 || AS_Usuario || ────► (llamada) || I_ProgramarAlerta || seleccionarDesdeMantenimiento() || El conductor elige DESDE_MANTENIMIENTO.
+L6| A13.02 || B1 || I_ProgramarAlerta || ────► (llamada) || C_ControlAlerta || listarMantenimientosElegibles(id_vehiculo,id_servicio) || Solicita mantenimientos REALIZADOS del mismo vehículo y servicio.
+L7| A13.03 || B1 || C_ControlAlerta || ────► (llamada) || E_Mantenimiento || consultarReferenciasElegibles() || Filtra mantenimiento REALIZADO propio, no anulado.
+L8| A13.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlAlerta || retornarListaVacia() || No hay candidatos elegibles.
+L9| A13.05 || B1 || C_ControlAlerta || ◄ - - - - - (return) || I_ProgramarAlerta || retornarSinReferenciasElegibles() || Sin datos históricos elegibles.
+L10| A13.06 || B1 || I_ProgramarAlerta || ────► (llamada) || AS_Usuario || mostrarAlternativaDesdeHoyORegistrarMantenimiento() || Permite DESDE_HOY o ir a RF17 sin guardar alerta; no selecciona una referencia ficticia.
+L11| RESULTADO / PUNTO DE RETORNO
+L12| Sin alerta guardada; puede elegir DESDE_HOY o registrar un mantenimiento real mediante RF17.
+L13| Punto de retorno: RF22 selector de modo y servicio; no hay operación INSERT.

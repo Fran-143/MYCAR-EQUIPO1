@@ -1,0 +1,40 @@
+L1| MYCAR · RF36 — Retirar taller del catálogo
+L2| DIAGRAMA BCE DE FLUJO • evento exitoso y alternativa • Actor: Usuario titular • CONSERVADO DEL ORIGINAL • ESTADO DE CÓDIGO POR VERIFICAR
+L3| Objetivo: El usuario elimina o retira un taller de su catálogo personal mediante una operación que preserva referencias históricas de los mantenimientos asociados.
+L4| Excepción: Si el taller es ajeno o la eliminación afectaría referencias protegidas, se aplica una baja lógica o se rechaza la eliminación física.
+L6| Paso || Bloque || Objeto origen || Flecha || Objeto destino || Método / mensaje || Descripción / nota || Regla / trazabilidad
+L7| BLOQUE 1 · NAVEGACIÓN Y LISTA DE TALLERES (Pasos 1–10)
+L8| 1 || B1 || AS_Usuario || ───►  (llamada) || I_Inicio || seleccionarPestanaHistorial() || El usuario presiona la pestaña Historial en la barra inferior.
+L9| 2 || B1 || I_Inicio || ───►  (llamada) || C_Navegacion || solicitarVistaHistorial() || La interfaz solicita la vista de Historial.
+L10| 3 || B1 || C_Navegacion || ───►  (llamada) || I_HistorialVehiculo || mostrarVistaHistorialVehiculo() || El controlador solicita mostrar I_HistorialVehiculo con las pestañas Mantenimientos, Kilometraje y Talleres.
+L11| 4 || B1 || I_HistorialVehiculo || ───►  (llamada) || AS_Usuario || visualizarVistaHistorialVehiculo() || El usuario visualiza I_HistorialVehiculo con las pestañas Mantenimientos, Kilometraje y Talleres.
+L12| 5 || B1 || AS_Usuario || ───►  (llamada) || I_HistorialVehiculo || presionarPestanaTalleres() || El usuario presiona la pestaña Talleres.
+L13| 6 || B1 || I_HistorialVehiculo || ───►  (llamada) || C_ControlTaller || solicitarListaTalleres(idUsuario) || La interfaz solicita los talleres activos de la cuenta.
+L14| 7 || B1 || C_ControlTaller || ───►  (llamada) || E_Taller || consultarTalleresActivosPorUsuario(idUsuario) || El controlador consulta talleres propios activos.
+L15| 8 || B1 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarListaTalleres(listaTalleres) || La entidad devuelve la lista.
+L16| 9 || B1 || C_ControlTaller || ───►  (llamada) || I_Taller || mostrarListaTalleres(listaTalleres) || El controlador solicita mostrar la lista dentro de la pestaña Talleres.
+L17| 10 || B1 || I_Taller || ───►  (llamada) || AS_Usuario || visualizarListaTalleres() || El usuario visualiza sus talleres.
+L18| BLOQUE 2 · SELECCIÓN Y VALIDACIÓN (Pasos 11–19)
+L19| 11 || B2 || AS_Usuario || ───►  (llamada) || I_Taller || presionarMenuTaller(idTaller) || El usuario presiona el ícono de menú (⋮) en la tarjeta del taller.
+L20| 12 || B2 || I_Taller || ───►  (llamada) || AS_Usuario || mostrarMenuAccionesTaller() || La interfaz despliega el menú de acciones: Editar, Marcar como favorito, Eliminar.
+L21| 13 || B2 || AS_Usuario || ───►  (llamada) || I_Taller || seleccionarOpcionEliminar() || El usuario selecciona "Eliminar".
+L22| 14 || B2 || I_Taller || ───►  (llamada) || C_ControlTaller || solicitarEliminacionTaller(idUsuario,idTaller) || La interfaz solicita validar la eliminación lógica.
+L23| 15 || B2 || C_ControlTaller || ───►  (llamada) || E_Taller || consultarTaller(idTaller) || El controlador consulta propietario, estado, condición de favorito y versión.
+L24| 16 || B2 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarDatosTaller(taller,idUsuarioPropietario,activo,favorito,versionTaller) || La entidad devuelve los datos del taller.
+L25| 17 || B2 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarTallerPropioActivo(idUsuarioPropietario,idUsuario,activo) || El controlador confirma que el taller es propio y está activo.
+L26| 18 || B2 || C_ControlTaller || ───►  (llamada) || I_ConfirmacionOperacion || mostrarConfirmacionEliminacionTaller() || I_ConfirmacionOperacion se presenta como diálogo reutilizable sobre I_Taller y advierte que la baja es lógica: el taller deja de estar disponible para nuevos mantenimientos, pero los históricos conservan su referencia.
+L27| 19 || B2 || I_ConfirmacionOperacion || ───►  (llamada) || AS_Usuario || visualizarConfirmacionEliminacionTaller() || El usuario visualiza la advertencia.
+L28| BLOQUE 3 · CONFIRMACIÓN Y BAJA LÓGICA (Pasos 20–23)
+L29| 20 || B3 || AS_Usuario || ───►  (llamada) || I_ConfirmacionOperacion || confirmarEliminacionTaller() || El usuario presiona "Sí, eliminar" en el diálogo de advertencia.
+L30| 21 || B3 || I_ConfirmacionOperacion || ───►  (llamada) || C_ControlTaller || enviarConfirmacionEliminacion(idTaller,versionTaller) || La interfaz envía la confirmación.
+L31| 22 || B3 || C_ControlTaller || ───►  (llamada) || E_Taller || desactivarTallerLogicamente(idTaller,versionTaller,activo=false,favorito=false) || La entidad aplica la baja lógica y retira la condición de favorito si la tenía; no elimina referencias históricas.
+L32| 23 || B3 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarTallerDesactivado(datosTaller) || La entidad confirma la baja lógica.
+L33| BLOQUE 4 · CONFIRMACIÓN (Pasos 24–25)
+L34| 24 || B4 || C_ControlTaller || ───►  (llamada) || I_Taller || mostrarListaTalleresActualizada(idTaller) || Como ya hubo un diálogo de confirmación antes de eliminar, el controlador vuelve directo a la lista (el taller eliminado ya no aparece, solo se listan activos), sin otra pantalla de éxito aparte.
+L35| 25 || B4 || I_Taller || ───►  (llamada) || AS_Usuario || visualizarListaTalleresActualizada() || El usuario ve que el taller ya no está disponible para nuevas selecciones.
+L36| ESCENARIO ALTERNATIVO / EXCEPCIÓN
+L37| EA1 || EA || AS_Usuario / Sistema || ───► || C_ControlValidacion || controlarExcepcion1() || Si el taller es ajeno o la eliminación afectaría referencias protegidas, se aplica una baja lógica o se rechaza la eliminación física. || No guardar datos no autorizados; aplicar RF según caso.
+L38| PRUEBA DE ACEPTACIÓN
+L39| DCET || Prueba || Actor / sistema || → || Resultado esperado || comprobarResultado() || Dado un taller propio sin restricciones para baja lógica, cuando confirma Eliminar, entonces deja de ofrecerse para registros nuevos y los mantenimientos históricos siguen consultables. || Prueba propuesta para validar antes de implementar.
+L40| FUENTE Y CAMBIOS
+L41| INFO || Origen || Excel original || → || RF36 || trazabilidad() || RF036-EF1 || Sin cambio de negocio, redacción normalizada.

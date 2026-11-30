@@ -7,17 +7,15 @@ workers_dev = true
 
 [vars]
 BACKEND_URL = "https://mycar-backend-1dxi.onrender.com"
-# Primera publicación / pruebas: SIMULAR (sin escrituras Neon/FCM).
-# Activación futura COMPLETO (tras aprobación): cambiar a "COMPLETO" y redeploy.
-EVAL_MODO = "SIMULAR"
+# ACTIVADO (autorización 2026-11-12): evaluación y despacho reales.
+EVAL_MODO = "COMPLETO"
 MAX_ATTEMPTS = "4"
 RETRY_BASE_MS = "8000"
 FETCH_TIMEOUT_MS = "25000"
 
-# Sin programación hasta autorización.
-# Futuro: crons = ["10 5 * * *", "0 10 * * *"]  # 00:10 eval + 05:00 push (America/Lima = UTC-5)
+# 00:10 Lima = 05:10 UTC eval | 05:00 Lima = 10:00 UTC push
 [triggers]
-crons = []
+crons = ["10 5 * * *", "0 10 * * *"]
 
 # Secretos (NO en este archivo):
 #   npx wrangler secret put CRON_SECRET

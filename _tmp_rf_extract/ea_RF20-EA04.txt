@@ -1,0 +1,27 @@
+L1| DIAGRAMA DE SECUENCIAS — RF20 — EA04 — Taller nuevo inactivo, inexistente o no autorizado | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  17 mensajes  |  4 bloques  |  Origen EF pasos 24–27. Patrón BCE: Actor → Interfaz → Control → Entidad  |  17 pasos  |  4 bloques  |  Se activa al elegir OTRO taller cuando es inválido inicialmente o cuando pierde vigencia antes del UPDATE.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — SELECCIÓN DE OTRO TALLER — PREFIJO COMÚN — Mensajes 1–3 — Mensajes 1–3
+L5| A04.01 || B1 || AS_Usuario || ────► (llamada) || I_EditarMantenimiento || seleccionarNuevoTaller(id_taller_nuevo) || Formulario RF20 válido; se elige un taller distinto del actual.
+L6| A04.02 || B1 || I_EditarMantenimiento || ────► (llamada) || C_ControlMantenimiento || enviarCambiosPermitidos(id_mantenimiento,id_taller_nuevo,costo,observaciones) || Se envían solo campos permitidos, sin tocar repuestos o km.
+L7| A04.03 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || validarCamposComplementarios() || Costo y observaciones admisibles; el taller se revalida en servidor.
+L8| BLOQUE 2 — 2 — [ALT A] RECHAZO INICIAL DEL TALLER — Mensajes 4–7 — Mensajes 4–7
+L9| A04.04 || B2 || C_ControlMantenimiento || ────► (llamada) || C_ControlTaller || validarNuevoTallerSeleccionado(id_usuario,id_taller_nuevo) || [alt A, excluye B] Verifica taller NUEVO antes de abrir transacción.
+L10| A04.05 || B2 || C_ControlTaller || ────► (llamada) || E_Taller || consultarNuevoTallerValido(id_usuario,id_taller_nuevo) || [alt A] Taller inactivo, inexistente o ajeno desde la primera validación.
+L11| A04.06 || B2 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarTallerNoVigenteONoAutorizado() || No revelar datos de taller no autorizado.
+L12| A04.07 || B2 || C_ControlTaller || ◄ - - - - - (return) || C_ControlMantenimiento || retornarTallerInvalido() || [alt A] No iniciar UPDATE; pasar directamente a respuesta de error compartida.
+L13| BLOQUE 3 — 3 — [ALT B] VALIDACIÓN INICIAL CORRECTA Y CAMBIO ANTES DE GUARDAR — Mensajes 8–15 — Mensajes 8–15
+L14| A04.08 || B3 || C_ControlMantenimiento || ────► (llamada) || C_ControlTaller || validarNuevoTallerSeleccionado(id_usuario,id_taller_nuevo) || [alt B, excluye A] El taller era válido al seleccionar; se continúa hacia revalidación final.
+L15| A04.09 || B3 || C_ControlTaller || ────► (llamada) || E_Taller || consultarNuevoTallerValido(id_usuario,id_taller_nuevo) || [alt B] Validación inicial exitosa; no sigue el rechazo de la rama A.
+L16| A04.10 || B3 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarTallerInicialmenteValido(datos_taller) || Mantener el ID seleccionado para comprobarlo de nuevo.
+L17| A04.11 || B3 || C_ControlTaller || ◄ - - - - - (return) || C_ControlMantenimiento || retornarValidacionInicialCorrecta() || Continúa solo en rama B; el tiempo transcurrido exige revalidar antes del UPDATE.
+L18| A04.12 || B3 || C_ControlMantenimiento || ────► (llamada) || C_ControlTaller || revalidarTallerSeleccionado(id_usuario,id_taller_nuevo) || [alt B] Tras revalidar vehículo/mantenimiento según RF20-EF, verifica ACTIVO y propiedad nuevamente.
+L19| A04.13 || B3 || C_ControlTaller || ────► (llamada) || E_Taller || consultarTallerActivoUsuario(id_usuario,id_taller_nuevo) || [alt B] El taller cambió de estado o dejó de estar autorizado antes del UPDATE.
+L20| A04.14 || B3 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarTallerDesactivado() || No utilizar la primera respuesta positiva como permiso definitivo.
+L21| A04.15 || B3 || C_ControlTaller || ◄ - - - - - (return) || C_ControlMantenimiento || retornarTallerRechazadoEnRevalidacion() || No ejecutar UPDATE; B finaliza en respuesta común, nunca A seguido de B.
+L22| BLOQUE 4 — 4 — SALIDA COMÚN — BORRADOR SIN PERSISTIR — Mensajes 16–17 — Mensajes 16–17
+L23| A04.16 || B4 || C_ControlMantenimiento || ────► (llamada) || I_EditarMantenimiento || mostrarTallerNoDisponible() || [join A|B] Solicitar elegir taller ACTIVO propio o «Sin taller», conservando costo/observaciones.
+L24| A04.17 || B4 || I_EditarMantenimiento || ────► (llamada) || AS_Usuario || visualizarErrorTaller() || No crear ni eliminar E_Taller ni modificar el mantenimiento por este rechazo.
+L25| RESULTADO / PUNTO DE RETORNO
+L26| Ramas [alt A/B] excluyentes: ninguna actualiza mantenimiento; conservar borrador y permitir taller ACTIVO propio o «Sin taller» (EA01).
+L27| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: validación de taller antes del UPDATE

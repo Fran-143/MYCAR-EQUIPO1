@@ -8,7 +8,11 @@ import com.mycar.app.features.vehiculos.data.VehiculoResumenDto
 import kotlinx.coroutines.*
 import java.time.Instant
 
-/** Solo lecturas mediante los contratos existentes. No programa alertas ni modifica estados. */
+/**
+ * RF50: resumen de inicio en solo lectura.
+ * Usa listado ACTIVO, contexto RF17 (km) e historial RF18.
+ * No programa/atiende/anula alertas ni muta mantenimientos al abrir Inicio.
+ */
 class RemoteResumenInicioRepository(private val vehiculos: ListadoVehiculosRepository,
     private val historial: HistorialRepository, private val mantenimiento: MantenimientoRepository) : ResumenInicioRepository {
     override suspend fun vehiculosActivos(): List<VehiculoResumenDto> = try {
@@ -21,7 +25,7 @@ class RemoteResumenInicioRepository(private val vehiculos: ListadoVehiculosRepos
             try {
                 val actual=mantenimiento.contexto().vehiculos.singleOrNull { it.idVehiculo==vehiculo.idVehiculo }
                     ?: return@async null
-                actual.kmActual?.takeIf { it>0 }?.let { km -> km to actual.fechaLecturaActual?.let(Instant::parse) }
+                actual.kmActual?.takeIf { it>0 }?.let { km -> km.toDouble() to actual.fechaLecturaActual?.let(Instant::parse) }
             } catch(e: CancellationException) { throw e }
             catch(e: ErrorMantenimientoRemoto) {
                 if(e.codigo in setOf("SESION_REQUERIDA","SESION_NO_VALIDA","SESION_INVALIDA")) throw ErrorResumenInicio(sesion=true)

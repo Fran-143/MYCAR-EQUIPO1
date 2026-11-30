@@ -1,0 +1,3 @@
+27	RF22 | Programar alerta preventiva manual | 12 | 0 | 12 | SI | CUBIERTO CON EA PROPIO | Alineado documentalmente con RF maestro; verificar backend en desarrollo. | EA02, EA03, EA04, EA05, EA06, EA07, EA08, EA09, EA10, EA11, EA12, EA13
+28	RF23 | Consultar alertas y evaluación automática diaria | 6 | 0 | 6 | SI | CUBIERTO CON EA PROPIO | Alineado documentalmente con RF maestro; verificar backend en desarrollo. | EA01, EA02, EA03, EA04, EA05, EA06
+29	RF24 | Atender alerta de mantenimiento | 8 | 0 | 8 | SI | CUBIERTO CON EA PROPIO | Alineado documentalmente con RF maestro; verificar backend en desarrollo. | EA01, EA02, EA03, EA04, EA05, EA06, EA07, EA08

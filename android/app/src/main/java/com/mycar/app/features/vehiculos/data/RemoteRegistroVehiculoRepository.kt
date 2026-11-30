@@ -7,7 +7,7 @@ import retrofit2.Response
 
 class RemoteRegistroVehiculoRepository(private val api: RegistroVehiculoApi) : RegistroVehiculoRepository {
     private val gson = Gson()
-    private data class ErrorApi(val codigo: String?, val campos: List<String>?)
+    private data class ErrorApi(val codigo: String?, val mensaje: String?, val campos: List<String>?)
 
     override suspend fun catalogos(): CatalogosRegistroDto {
         val c = cuerpo(api.catalogos())
@@ -18,9 +18,11 @@ class RemoteRegistroVehiculoRepository(private val api: RegistroVehiculoApi) : R
     }
     override suspend fun cupo(): CupoRegistroDto {
         val c = cuerpo(api.cupo())
-        if (c.plan != "FREE" || c.limite != 1 || c.registrados < 0 ||
-            c.puedeRegistrar != (c.registrados < c.limite)) throw FalloRegistroVehiculo("RESPUESTA_INVALIDA")
-        return c
+        if (c.plan.isNullOrBlank() || c.limite < 1 || c.registrados < 0) {
+            throw FalloRegistroVehiculo("RESPUESTA_INVALIDA")
+        }
+        // Recalcula en cliente para no depender de un booleano desfasado del servidor.
+        return c.copy(puedeRegistrar = c.registrados < c.limite)
     }
     override suspend fun registrar(solicitud: SolicitudRegistroVehiculoDto) = cuerpo(api.registrar(solicitud))
     override suspend fun operacion(idOperacion: String) = cuerpo(api.operacion(idOperacion))
@@ -34,6 +36,6 @@ class RemoteRegistroVehiculoRepository(private val api: RegistroVehiculoApi) : R
             401, 403 -> "SESION_NO_VALIDA"
             else -> "ERROR_HTTP"
         }
-        throw FalloRegistroVehiculo(codigo, respuesta.code(), error?.campos?.toSet().orEmpty())
+        throw FalloRegistroVehiculo(codigo, respuesta.code(), error?.campos?.toSet().orEmpty(), error?.mensaje)
     }
 }

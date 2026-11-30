@@ -43,13 +43,21 @@ fun VehiculosRoute(
                     try {
                         // Recuperar pendientes tiene prioridad sobre cupo: el registro podría estar confirmado.
                         val hayPendiente = withContext(Dispatchers.IO) { pendientes.cargar() != null }
-                        val permitido = hayPendiente || registroRepository.cupo().puedeRegistrar
-                        if (permitido) pantalla = "registro"
-                        else mensaje = "Tu plan Free permite un vehículo registrado, aunque esté inactivo."
+                        if (hayPendiente) {
+                            pantalla = "registro"
+                        } else {
+                            val cupo = runCatching { registroRepository.cupo() }.getOrNull()
+                            when {
+                                cupo == null -> pantalla = "registro" // backend revalida al guardar
+                                cupo.puedeRegistrar -> pantalla = "registro"
+                                else -> mensaje =
+                                    "Alcanzaste el límite de ${cupo.limite} vehículos de tu plan ${cupo.plan}."
+                            }
+                        }
                     } catch (cancelada: CancellationException) { throw cancelada }
                     catch (error: Exception) {
                         if (error is FalloRegistroVehiculo && error.estadoHttp == 401) onIniciarSesion()
-                        else mensaje = "No se pudo comprobar el registro. Inténtalo nuevamente; tu solicitud pendiente se conserva."
+                        else pantalla = "registro"
                     } finally { comprobando = false }
                 }
             }

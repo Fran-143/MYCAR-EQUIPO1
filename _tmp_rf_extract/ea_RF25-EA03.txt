@@ -1,0 +1,21 @@
+L1| DIAGRAMA DE SECUENCIAS — RF25 — EA03 — Vehículo principal ausente o selección ajena | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  12 mensajes  |  3 bloques  |  Origen EF pasos 1–4. Sin principal configurado se pide selección propia; selección inexistente/ajena se rechaza.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — [ALT A] SIN PRINCIPAL, LISTA NO VACÍA — Mensajes 1–6
+L5| A03.01 || B1 || I_HistorialIntegral || ────► (llamada) || C_ControlVehiculo || solicitarVehiculosUsuarioYPrincipal(id_usuario) || [alt A] Es la llamada del RF25-EF 3–4, donde no se encontró principal.
+L6| A03.02 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculosUsuarioYPrincipal(id_usuario) || [alt A] Vehículos propios disponibles pero ningún principal configurado.
+L7| A03.03 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculosYPrincipal(lista_vehiculos,NULL) || La entidad devuelve el resultado al controlador solicitante.
+L8| A03.04 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || I_HistorialIntegral || retornarVehiculosYPrincipal(lista_vehiculos,NULL) || [alt A] Continuación del RF25-EF 1–4: vehículos propios disponibles pero ninguno principal.
+L9| A03.05 || B1 || I_HistorialIntegral || ────► (llamada) || AS_Usuario || mostrarSelectorSinPrincipal(lista_vehiculos) || [alt A] Solicita escoger vehículo sin modificar RF13.
+L10| A03.06 || B1 || AS_Usuario || ────► (llamada) || I_HistorialIntegral || seleccionarVehiculoConsulta(id_vehiculo) || [alt A] Usuario elige vehículo propio, ACTIVO o INACTIVO.
+L11| BLOQUE 2 — [ALT B] VALIDACIÓN FALLIDA DE PROPIEDAD — Mensajes 7–10
+L12| A03.07 || B2 || C_HistorialIntegral || ────► (llamada) || C_ControlVehiculo || validarVehiculoHistorialUsuario(id_usuario,id_vehiculo) || [alt B] Tras selección, se valida RF25-EF 3–4. Las ramas A y B son excluyentes si se produce rechazo.
+L13| A03.08 || B2 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoUsuario(id_usuario,id_vehiculo) || [alt B] No se permite consultar vehículo ajeno; vehículo inactivo propio SÍ se admite.
+L14| A03.09 || B2 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoInexistenteONoAutorizado() || La entidad devuelve el resultado al controlador solicitante.
+L15| A03.10 || B2 || C_ControlVehiculo || ◄ - - - - - (return) || C_HistorialIntegral || retornarVehiculoNoAutorizado() || [alt B] Detiene las consultas de E_Mantenimiento y E_Kilometraje.
+L16| BLOQUE 3 — RESPUESTA SEGÚN RAMA — Mensajes 11–12
+L17| A03.11 || B3 || C_HistorialIntegral || ────► (llamada) || I_HistorialIntegral || mostrarSelectorOErrorAccesoSegunResultado() || [alt A autorizada] continuar RF25-EF pasos 5–13; [alt B denegada] sin datos del vehículo ajeno.
+L18| A03.12 || B3 || I_HistorialIntegral || ────► (llamada) || AS_Usuario || visualizarResultadoSeleccionVehiculo() || El usuario recibe el resultado; no se modifica información no autorizada.
+L19| RESULTADO / PUNTO DE RETORNO
+L20| Permite elegir vehículo propio sin establecerlo principal; si no autorizado, no consulta historial.
+L21| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF25 maestro renumerado (referencia documental)   |   Punto EF: 5–14

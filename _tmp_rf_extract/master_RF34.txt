@@ -1,0 +1,40 @@
+L1| MYCAR · RF34 — Registrar taller asociado
+L2| DIAGRAMA BCE DE FLUJO • evento exitoso y alternativa • Actor: Usuario autenticado • CONSERVADO DEL ORIGINAL • ESTADO DE CÓDIGO POR VERIFICAR
+L3| Objetivo: El usuario registra los datos de un taller de referencia en su catálogo personal; el sistema crea el registro asociado a su cuenta.
+L4| Excepción: Si los datos obligatorios son inválidos, no se crea un taller.
+L6| Paso || Bloque || Objeto origen || Flecha || Objeto destino || Método / mensaje || Descripción / nota || Regla / trazabilidad
+L7| BLOQUE 1 · NAVEGACIÓN Y LISTA DE TALLERES (Pasos 1–10)
+L8| 1 || B1 || AS_Usuario || ───►  (llamada) || I_Inicio || seleccionarPestanaHistorial() || El usuario presiona la pestaña Historial en la barra de navegación inferior.
+L9| 2 || B1 || I_Inicio || ───►  (llamada) || C_Navegacion || solicitarVistaHistorialVehiculo() || La interfaz solicita cargar la vista Historial del vehículo, coherente con RF25.
+L10| 3 || B1 || C_Navegacion || ───►  (llamada) || I_HistorialVehiculo || mostrarVistaHistorialVehiculo() || El controlador de navegación solicita mostrar Historial.
+L11| 4 || B1 || I_HistorialVehiculo || ───►  (llamada) || AS_Usuario || visualizarVistaHistorialVehiculo() || El usuario visualiza Historial con las pestañas Mantenimientos, Kilometraje y Talleres.
+L12| 5 || B1 || AS_Usuario || ───►  (llamada) || I_HistorialVehiculo || seleccionarSeccionTalleres() || El usuario selecciona Talleres. El vehículo puede permanecer visible en el encabezado, pero los talleres pertenecen al usuario y no dependen del vehículo seleccionado.
+L13| 6 || B1 || I_HistorialVehiculo || ───►  (llamada) || C_ControlTaller || solicitarListaTalleres(idUsuario) || La interfaz solicita los talleres activos de la cuenta, sin usar idVehiculo como criterio.
+L14| 7 || B1 || C_ControlTaller || ───►  (llamada) || E_Taller || consultarTalleresActivosPorUsuario(idUsuario) || El controlador consulta los talleres propios activos.
+L15| 8 || B1 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarListaTalleres(listaTalleres) || La entidad devuelve la lista.
+L16| 9 || B1 || C_ControlTaller || ───►  (llamada) || I_Taller || mostrarListaTalleres(listaTalleres) || El controlador solicita mostrar la lista dentro de la pestaña Talleres.
+L17| 10 || B1 || I_Taller || ───►  (llamada) || AS_Usuario || visualizarListaTalleres() || El usuario visualiza sus talleres.
+L18| BLOQUE 2 · APERTURA DEL REGISTRO (Pasos 11–14)
+L19| 11 || B2 || AS_Usuario || ───►  (llamada) || I_Taller || seleccionarAgregarTaller() || El usuario selecciona Agregar taller.
+L20| 12 || B2 || I_Taller || ───►  (llamada) || C_ControlTaller || solicitarRegistroTaller() || La interfaz solicita iniciar el registro.
+L21| 13 || B2 || C_ControlTaller || ───►  (llamada) || I_RegistroTaller || mostrarFormularioRegistroTaller() || El controlador solicita mostrar el formulario.
+L22| 14 || B2 || I_RegistroTaller || ───►  (llamada) || AS_Usuario || visualizarFormularioRegistroTaller() || El usuario visualiza el formulario.
+L23| BLOQUE 3 · INGRESO Y VALIDACIÓN (Pasos 15–21)
+L24| 15 || B3 || AS_Usuario || ───►  (llamada) || I_RegistroTaller || ingresarDatosTaller(nombre,telefono?,correo?,direccion?,notas?) || El usuario ingresa nombre obligatorio y, opcionalmente, teléfono, correo, dirección y notas.
+L25| 16 || B3 || I_RegistroTaller || ───►  (llamada) || AS_Usuario || habilitarBotonRegistrarTaller() || La interfaz habilita el botón al detectar que el nombre (único campo obligatorio) está completo.
+L26| 17 || B3 || AS_Usuario || ───►  (llamada) || I_RegistroTaller || presionarBotonRegistrarTaller() || El usuario presiona "Registrar taller".
+L27| 18 || B3 || I_RegistroTaller || ───►  (llamada) || C_ControlTaller || enviarDatosTaller(idUsuario,nombre,telefono,correo,direccion,notas) || La interfaz envía el nombre y los datos opcionales informados.
+L28| 19 || B3 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarNombreObligatorio(nombre) || El controlador valida que el nombre esté informado.
+L29| 20 || B3 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarTelefonoSiInformado(telefono) || Si se informó teléfono, valida su formato.
+L30| 21 || B3 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarCorreoSiInformado(correo) || Si se informó correo, valida que tenga un formato válido.
+L31| BLOQUE 4 · REGISTRO Y CONFIRMACIÓN (Pasos 22–25)
+L32| 22 || B4 || C_ControlTaller || ───►  (llamada) || E_Taller || registrarTaller(idUsuario,nombre,telefono,correo,direccion,notas,ACTIVO,favorito=false) || La entidad registra el taller para la cuenta con correo opcional. No se marca automáticamente como favorito; RF37 gestiona esa condición.
+L33| 23 || B4 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarTallerRegistrado(idTaller) || La entidad confirma el registro y devuelve el identificador del taller.
+L34| 24 || B4 || C_ControlTaller || ───►  (llamada) || I_ConfirmacionOperacion || mostrarRegistroTallerExitoso(datosTaller) || El controlador solicita mostrar la confirmación.
+L35| 25 || B4 || I_ConfirmacionOperacion || ───►  (llamada) || AS_Usuario || visualizarRegistroTallerExitoso() || El usuario visualiza que el taller quedó registrado.
+L36| ESCENARIO ALTERNATIVO / EXCEPCIÓN
+L37| EA1 || EA || AS_Usuario / Sistema || ───► || C_ControlValidacion || controlarExcepcion1() || Si los datos obligatorios son inválidos, no se crea un taller. || No guardar datos no autorizados; aplicar RF según caso.
+L38| PRUEBA DE ACEPTACIÓN
+L39| DCET || Prueba || Actor / sistema || → || Resultado esperado || comprobarResultado() || Dado un usuario con sesión activa, cuando guarda un taller válido, entonces aparece en su lista de talleres propios. || Prueba propuesta para validar antes de implementar.
+L40| FUENTE Y CAMBIOS
+L41| INFO || Origen || Excel original || → || RF34 || trazabilidad() || RF034-EF1 || Sin cambio de negocio, redacción normalizada.

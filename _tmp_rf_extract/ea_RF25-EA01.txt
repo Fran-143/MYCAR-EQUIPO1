@@ -1,0 +1,18 @@
+L1| DIAGRAMA DE SECUENCIAS — RF25 — EA01 — Secciones de historial sin registros | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad | 10 mensajes | 2 bloques | Origen RF25-EF pasos 5–10. Aplica cuando Mantenimientos y Kilometraje no tienen registros en el vehículo seleccionado; Talleres se consulta separadamente y puede tener datos.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — CONSULTA DE HISTORIAL SIN REGISTROS — Mensajes 1–8
+L5| A01.01 || B1 || C_HistorialIntegral || ────► (llamada) || E_Mantenimiento || buscarMantenimientosPorVehiculo(id_usuario,id_vehiculo) || Mantenimientos no tiene registros; no implica que Kilometraje o Talleres también estén vacíos.
+L6| A01.02 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialIntegral || retornarListaMantenimientosHistoricos([]) || La entidad devuelve el resultado al controlador solicitante.
+L7| A01.03 || B1 || C_HistorialIntegral || ────► (llamada) || C_ControlKilometraje || solicitarHistorialKilometraje(id_vehiculo) || La pestaña Kilometraje habilitada integra lecturas y correcciones de solo lectura por RF15.
+L8| A01.04 || B1 || C_ControlKilometraje || ────► (llamada) || E_Kilometraje || consultarHistorialKilometraje(id_vehiculo) || No se inventa kilometraje actual.
+L9| A01.05 || B1 || E_Kilometraje || ◄ - - - - - (return) || C_ControlKilometraje || retornarHistorialKilometraje([],NULL) || La entidad devuelve el resultado al controlador solicitante.
+L10| A01.06 || B1 || C_ControlKilometraje || ────► (llamada) || E_CorreccionKilometraje || consultarCorreccionesPorLecturas([]) || Sin lecturas, no hay correcciones asociadas; consulta opcional y vacía.
+L11| A01.07 || B1 || E_CorreccionKilometraje || ◄ - - - - - (return) || C_ControlKilometraje || retornarCorreccionesHistorial([]) || La entidad devuelve el resultado al controlador solicitante.
+L12| A01.08 || B1 || C_ControlKilometraje || ◄ - - - - - (return) || C_HistorialIntegral || retornarHistorialKilometraje([],NULL) || Datos integrados vacíos; no cambia odómetro ni historial.
+L13| BLOQUE 2 — MOSTRAR PESTAÑAS VACÍAS — Mensajes 9–10
+L14| A01.09 || B2 || C_HistorialIntegral || ────► (llamada) || I_HistorialIntegral || mostrarHistorialVehiculoVacio(id_vehiculo) || El selector se conserva; Talleres es una sección separada conforme RF25-EF pasos 11–13.
+L15| A01.10 || B2 || I_HistorialIntegral || ────► (llamada) || AS_Usuario || visualizarSeccionesSinRegistros() || El usuario recibe el resultado; no se modifica información no autorizada.
+L16| RESULTADO / PUNTO DE RETORNO
+L17| Resultado: secciones consultadas muestran estado vacío solo donde no existen registros; las tres pestañas siguen habilitadas.
+L18| Revisión documental: ajustado a RF25-EF 5–10; validar integración de controles RF18 y RF15.

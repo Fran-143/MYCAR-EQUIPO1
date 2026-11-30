@@ -8,7 +8,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 internal fun autoInicio(id:Long=1,principal:Boolean=true,estado:String="ACTIVO") =
-    VehiculoResumenDto(id,"A1B234","Toyota","Corolla",2020,"Particular","Gris","Combustión","Gasolina",estado,principal,58240)
+    VehiculoResumenDto(id,"A1B234","Toyota","Corolla",2020,"Particular","Gris","Combustión","Gasolina",estado,principal,58240.0)
 class ReglasResumenInicioTest {
     @Test fun seleccionInicialEsPrincipalAunqueNoSeaElPrimero() {
         assertEquals(2L,ReglasResumenInicio.validarYSeleccionar(listOf(autoInicio(1,false),autoInicio(2)),null))

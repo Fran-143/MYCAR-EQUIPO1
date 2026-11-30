@@ -1,0 +1,16 @@
+L1| DIAGRAMA DE SECUENCIAS — RF21 — EA02 — Referencias históricas cerradas sin alerta activa | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad | 10 mensajes | 2 bloques | Origen RF21-EF pasos 18–21. Existen alertas cerradas REALIZADA/ANULADA vinculadas históricamente, pero NINGUNA alerta activa; no reabrir, eliminar ni conciliar automáticamente alertas.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — CONSULTA TRANSACCIONAL DE DEPENDENCIAS
+L5| A02.01 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlAlerta || verificarAusenciaDeVinculosActivos(id_usuario,id_mantenimiento) || Dentro de la transacción iniciada en RF21-EF18, consulta referencias activas.
+L6| A02.02 || B1 || C_ControlAlerta || ────► (llamada) || E_Alerta || consultarAlertasReferenciadasYEstado(id_mantenimiento) || Consulta alertas vinculadas con estados PROGRAMADA, PRÓXIMA, PENDIENTE, VENCIDA, REALIZADA y ANULADA.
+L7| A02.03 || B1 || E_Alerta || ◄ - - - - - (return) || C_ControlAlerta || retornarReferenciasHistoricasSinActivas(lista_cerradas) || Solo hay alertas cerradas; cero referencias activas.
+L8| A02.04 || B1 || C_ControlAlerta || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVerificacionVinculosActivosSinDependencias() || Confirma cero alertas activas que bloqueen la anulación, manteniendo vínculos históricos.
+L9| A02.05 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || conservarReferenciasHistoricasSinModificarlas() || No se alteran alertas REALIZADAS/ANULADAS ni sus historiales. Continúa RF21-EF21.
+L10| BLOQUE 2 — ANULACIÓN LÓGICA SIN REABRIR ALERTAS
+L11| A02.06 || B2 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || actualizarEstadoYFechaAnulacionSiRealizado(id_mantenimiento,REALIZADO,ANULADO,anulado_utc_servidor) || Solo con ausencia de referencias activas y manteniendo titularidad, actualiza estado del mantenimiento.
+L12| A02.07 || B2 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarMantenimientoAnulado(datos) || Mantiene fecha, km y repuestos del servicio histórico.
+L13| A02.08 || B2 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || confirmarAnulacionLogicaSinDependencias(id_mantenimiento) || Valida restricciones y COMMIT según RF21-EF22–25; ante falla, ROLLBACK.
+L14| A02.09 || B2 || C_ControlMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarHistorialActualizado(lista_historial) || Tras COMMIT se consulta el historial según RF21-EF26–35.
+L15| A02.10 || B2 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || visualizarMantenimientoAnuladoConTrazabilidad() || El conductor ve el mantenimiento ANULADO, mientras las alertas cerradas conservan su historial.
+L20| RESULTADO: mantenimiento ANULADO sin modificar ninguna alerta histórica; si aparece referencia activa concurrente, ROLLBACK y RF21-EA04.

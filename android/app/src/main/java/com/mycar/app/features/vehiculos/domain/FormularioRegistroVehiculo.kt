@@ -21,19 +21,19 @@ data class FormularioRegistroVehiculo(
     val tipoAceiteOtro: String = ""
 ) {
     fun cambiar(campo: String, valor: String, catalogos: CatalogosRegistroDto?): FormularioRegistroVehiculo = when (campo) {
-        "marca" -> copy(marca = valor)
-        "modelo" -> copy(modelo = valor)
+        "marca" -> copy(marca = valor.uppercase())
+        "modelo" -> copy(modelo = valor.uppercase())
         "usoVehiculoCodigo" -> copy(usoVehiculoCodigo = valor)
-        "placa" -> copy(placa = valor)
+        "placa" -> copy(placa = valor.uppercase())
         "anioFabricacion" -> copy(anioFabricacion = valor)
-        "color" -> copy(color = valor)
+        "color" -> copy(color = valor.uppercase())
         "kilometrajeInicial" -> copy(kilometrajeInicial = valor)
-        "numeroVin" -> copy(numeroVin = valor)
-        "numeroSerie" -> copy(numeroSerie = valor)
-        "numeroMotor" -> copy(numeroMotor = valor)
-        "tipoMotorOtro" -> copy(tipoMotorOtro = valor)
-        "combustibleOtro" -> copy(combustibleOtro = valor)
-        "tipoAceiteOtro" -> copy(tipoAceiteOtro = valor)
+        "numeroVin" -> copy(numeroVin = valor.uppercase())
+        "numeroSerie" -> copy(numeroSerie = valor.uppercase())
+        "numeroMotor" -> copy(numeroMotor = valor.uppercase())
+        "tipoMotorOtro" -> copy(tipoMotorOtro = valor.uppercase())
+        "combustibleOtro" -> copy(combustibleOtro = valor.uppercase())
+        "tipoAceiteOtro" -> copy(tipoAceiteOtro = valor.uppercase())
         "idTipoMotor" -> {
             val motor = catalogos?.tiposMotor?.find { it.idTipoMotor.toString() == valor }
             copy(

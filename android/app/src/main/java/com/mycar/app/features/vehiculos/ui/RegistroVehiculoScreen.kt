@@ -194,24 +194,26 @@ private fun FormularioRegistroContenido(estado: EstadoRegistroVehiculo, onCambia
     Text("* Campos obligatorios", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     SeccionRegistro("Información general", R.drawable.ic_rf08_informacion, generales || errorGeneral,
         { generales = if (errorGeneral) true else !generales }, habilitado, errorGeneral) {
-        CampoRegistro("Marca *", "marca", f.marca, estado, onCambiar, ejemplo = "Ej. Toyota")
-        CampoRegistro("Modelo *", "modelo", f.modelo, estado, onCambiar, ejemplo = "Ej. Corolla")
+        CampoRegistro("Marca *", "marca", f.marca, estado, onCambiar, mayusculas = true, ejemplo = "Ej. TOYOTA")
+        CampoRegistro("Modelo *", "modelo", f.modelo, estado, onCambiar, mayusculas = true, ejemplo = "Ej. COROLLA")
         SelectorRegistro("Uso del vehículo *", f.usoVehiculoCodigo,
             catalogos.usos.map { it.codigo to it.nombre }, estado.errores["usoVehiculoCodigo"], habilitado) { onCambiar("usoVehiculoCodigo", it) }
         CampoRegistro("Placa *", "placa", f.placa, estado, onCambiar, mayusculas = true,
-            ejemplo = "Ej. A1B234 o ABC123", ayuda = "Dos formatos: A1B234 o ABC123. Sin espacios ni guiones.")
+            ejemplo = "Ej. ABC123 o A1B234",
+            ayuda = "Exactamente 6 caracteres. Válidos: ABC123 o A1B234. Se escriben en mayúsculas automáticamente.")
         CampoRegistro("Año de fabricación *", "anioFabricacion", f.anioFabricacion, estado, onCambiar,
             numerico = true, ejemplo = "Ej. 2020", ayuda = "Solo el año, no una fecha completa.")
-        CampoRegistro("Color *", "color", f.color, estado, onCambiar, ejemplo = "Ej. Gris")
+        CampoRegistro("Color *", "color", f.color, estado, onCambiar, mayusculas = true, ejemplo = "Ej. GRIS")
     }
     SeccionRegistro("Identificación adicional (opcional)", R.drawable.ic_rf08_identificacion, identificacion || errorIdentificacion,
         { identificacion = if (errorIdentificacion) true else !identificacion }, habilitado, errorIdentificacion) {
-        Text("Puedes completar estos datos ahora o dejarlos vacíos.", style = MaterialTheme.typography.bodySmall,
+        Text("Opcional. Las letras se convierten a mayúsculas automáticamente.",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         CampoRegistro("VIN", "numeroVin", f.numeroVin, estado, onCambiar, mayusculas = true,
             ayuda = "17 caracteres; no admite I, O ni Q.")
-        CampoRegistro("Número de serie", "numeroSerie", f.numeroSerie, estado, onCambiar,
-            mayusculas = true, ayuda = "De 6 a 80 letras mayúsculas o números.")
+        CampoRegistro("Número de serie", "numeroSerie", f.numeroSerie, estado, onCambiar, mayusculas = true,
+            ayuda = "De 6 a 80 letras o números.")
         if (tipo?.esElectrico != true) CampoRegistro("Número de motor", "numeroMotor", f.numeroMotor, estado,
             onCambiar, mayusculas = true, ayuda = "De 5 a 15 caracteres; admite guiones y espacios.")
     }
@@ -219,21 +221,22 @@ private fun FormularioRegistroContenido(estado: EstadoRegistroVehiculo, onCambia
         { motor = if (errorMotor) true else !motor }, habilitado, errorMotor) {
         SelectorRegistro("Tipo de motor *", f.idTipoMotor,
             catalogos.tiposMotor.map { it.idTipoMotor.toString() to it.nombre }, estado.errores["idTipoMotor"], habilitado) { onCambiar("idTipoMotor", it) }
-        if (tipo?.codigo == "OTRO") CampoRegistro("Especifica el tipo de motor *", "tipoMotorOtro", f.tipoMotorOtro, estado, onCambiar)
+        if (tipo?.codigo == "OTRO") CampoRegistro("Especifica el tipo de motor *", "tipoMotorOtro", f.tipoMotorOtro, estado, onCambiar, mayusculas = true)
         if (tipo?.esElectrico == true) {
             Text("Combustible, aceite y número de motor no aplican a vehículos eléctricos.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             SelectorRegistro("Combustible *", f.idCombustible,
                 catalogos.combustibles.map { it.idCombustible.toString() to it.nombre }, estado.errores["idCombustible"], habilitado) { onCambiar("idCombustible", it) }
-            if (combustible?.codigo == "OTRO") CampoRegistro("Especifica el combustible *", "combustibleOtro", f.combustibleOtro, estado, onCambiar)
+            if (combustible?.codigo == "OTRO") CampoRegistro("Especifica el combustible *", "combustibleOtro", f.combustibleOtro, estado, onCambiar, mayusculas = true)
             SelectorRegistro("Tipo de aceite (opcional)", f.idTipoAceite,
                 listOf("" to "Sin especificar") + catalogos.tiposAceite.map { it.idTipoAceite.toString() to it.nombre },
                 estado.errores["idTipoAceite"], habilitado) { onCambiar("idTipoAceite", it) }
-            if (aceite?.codigo == "OTRO") CampoRegistro("Especifica el tipo de aceite *", "tipoAceiteOtro", f.tipoAceiteOtro, estado, onCambiar)
+            if (aceite?.codigo == "OTRO") CampoRegistro("Especifica el tipo de aceite *", "tipoAceiteOtro", f.tipoAceiteOtro, estado, onCambiar, mayusculas = true)
         }
         CampoRegistro("Kilometraje inicial *", "kilometrajeInicial", f.kilometrajeInicial, estado, onCambiar,
-            numerico = true, ejemplo = "Ej. 58240", ayuda = "Número entero mayor que cero.", unidad = "km")
+            numerico = true, decimal = true, ejemplo = "Ej. 58240.00",
+            ayuda = "Máximo 9 999 999.99 · hasta 2 decimales · solo números.", unidad = "km")
     }
 }
 
@@ -266,11 +269,21 @@ private fun SeccionRegistro(titulo: String, icono: Int, abierta: Boolean, onAlte
 
 @Composable
 private fun CampoRegistro(etiqueta: String, campo: String, valor: String, estado: EstadoRegistroVehiculo,
-                          onCambiar: (String, String) -> Unit, numerico: Boolean = false, mayusculas: Boolean = false,
+                          onCambiar: (String, String) -> Unit, numerico: Boolean = false, decimal: Boolean = false,
+                          mayusculas: Boolean = false,
                           ejemplo: String = "", ayuda: String? = null, unidad: String? = null) {
     val error = estado.errores[campo]
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(value = valor, onValueChange = { onCambiar(campo, it) },
+        OutlinedTextField(
+            value = valor,
+            onValueChange = { nuevo ->
+                onCambiar(
+                    campo,
+                    if (campo == "kilometrajeInicial") {
+                        com.mycar.app.features.vehiculos.domain.KilometrajeTexto.filtrarEntrada(nuevo)
+                    } else nuevo
+                )
+            },
             modifier = Modifier.fillMaxWidth(), enabled = !estado.ocupado,
             singleLine = true, isError = error != null, shape = RoundedCornerShape(10.dp),
             textStyle = MaterialTheme.typography.bodyMedium,
@@ -280,7 +293,11 @@ private fun CampoRegistro(etiqueta: String, campo: String, valor: String, estado
             supportingText = if (error == null && ayuda == null) null else ({ Text(error ?: ayuda.orEmpty()) }),
             keyboardOptions = KeyboardOptions(
                 capitalization = if (mayusculas) KeyboardCapitalization.Characters else KeyboardCapitalization.Sentences,
-                keyboardType = if (numerico) KeyboardType.Number else KeyboardType.Text,
+                keyboardType = when {
+                    decimal -> KeyboardType.Decimal
+                    numerico -> KeyboardType.Number
+                    else -> KeyboardType.Text
+                },
                 imeAction = if (campo == "kilometrajeInicial") ImeAction.Done else ImeAction.Next))
     }
 }

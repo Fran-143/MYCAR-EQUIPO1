@@ -1,0 +1,15 @@
+L1| DIAGRAMA DE SECUENCIAS — RF20 — EA03 — Datos inválidos o modificación de campos protegidos | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  7 mensajes  |  2 bloques  |  Origen EF pasos 20–23. Patrón BCE: Actor → Interfaz → Control → Entidad  |  7 pasos  |  2 bloques  |  Se activa al guardar RF20-EF 20–23 con costo inválido, datos no permitidos o payload que intenta alterar campos de solo lectura.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — ENVÍO DE CAMBIOS Y VALIDACIÓN FALLIDA — Mensajes 1–5 — Mensajes 1–5
+L5| A03.01 || B1 || AS_Usuario || ────► (llamada) || I_EditarMantenimiento || guardarCambios(datos_formulario) || La interfaz envía campos editables; un cliente alterado podría mandar campos protegidos.
+L6| A03.02 || B1 || I_EditarMantenimiento || ────► (llamada) || C_ControlMantenimiento || validarYGuardarCambiosRF20(id_mantenimiento,datos) || Nunca confiar en restricciones visuales como única validación.
+L7| A03.03 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || validarSoloCamposEditables(datos) || [alt A] Detecta intento de modificar tipo, fecha, km histórico, estado, repuestos o recomendaciones.
+L8| A03.04 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || validarCostoInformado(costo) || [alt B] Costo no numérico, negativo o incompatible con reglas definidas. Campos opcionales pueden estar vacíos.
+L9| A03.05 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || agruparErroresDeValidacion() || No ejecutar UPDATE si falla cualquiera de los controles; son ramas alternativas, no requisitos simultáneos.
+L10| BLOQUE 2 — 2 — DEVOLUCIÓN DE ERRORES Y CORRECCIÓN — Mensajes 6–7 — Mensajes 6–7
+L11| A03.06 || B2 || C_ControlMantenimiento || ────► (llamada) || I_EditarMantenimiento || mostrarErroresValidacion(campos,lista_errores) || Conserva el borrador, resalta campos y protege los de solo lectura.
+L12| A03.07 || B2 || I_EditarMantenimiento || ────► (llamada) || AS_Usuario || visualizarErroresEdicion() || Usuario puede corregir los datos permitidos y volver a guardar.
+L13| RESULTADO / PUNTO DE RETORNO
+L14| No se persiste nada; se mantiene formulario para corregir solo Taller, Costo y Observaciones.
+L15| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: 20–23

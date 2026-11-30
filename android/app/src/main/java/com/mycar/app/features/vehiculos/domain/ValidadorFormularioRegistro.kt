@@ -22,8 +22,8 @@ object ValidadorFormularioRegistro {
         if (!placa.matches(f.placa)) errores["placa"] = "Usa A1B234 o ABC123, sin espacios ni guiones."
         if (!entero.matches(f.anioFabricacion) || f.anioFabricacion.toIntOrNull()?.let { it > 0 && it <= anioActual } != true)
             errores["anioFabricacion"] = "Ingresa un año positivo que no sea futuro."
-        if (!entero.matches(f.kilometrajeInicial) || f.kilometrajeInicial.toIntOrNull()?.let { it > 0 } != true)
-            errores["kilometrajeInicial"] = "Ingresa un kilometraje entero mayor que cero."
+        val kmError = KilometrajeTexto.mensajeError(f.kilometrajeInicial)
+        if (kmError != null) errores["kilometrajeInicial"] = kmError
         if (c.usos.none { it.codigo == f.usoVehiculoCodigo }) errores["usoVehiculoCodigo"] = "Selecciona el uso."
         val tipo = c.tiposMotor.find { it.idTipoMotor.toString() == f.idTipoMotor }
         if (tipo == null) errores["idTipoMotor"] = "Selecciona el tipo de motor."
@@ -55,7 +55,7 @@ object ValidadorFormularioRegistro {
         return SolicitudRegistroVehiculoDto(
             idOperacion, f.marca, f.modelo, f.usoVehiculoCodigo, f.placa, f.anioFabricacion.toInt(),
             f.color, tipo.idTipoMotor, if (tipo.esElectrico) null else combustible?.idCombustible,
-            f.kilometrajeInicial.toInt(), f.numeroVin.takeIf { it.isNotEmpty() },
+            KilometrajeTexto.aDouble(f.kilometrajeInicial)!!, f.numeroVin.takeIf { it.isNotEmpty() },
             f.numeroSerie.takeIf { it.isNotEmpty() },
             if (tipo.esElectrico) null else f.numeroMotor.takeIf { it.isNotEmpty() },
             if (tipo.esElectrico) null else aceite?.idTipoAceite,

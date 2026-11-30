@@ -1,0 +1,12 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18-EA07 — Filtros válidos sin coincidencias | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Boundary → Control → Entity. Originado en antiguo RF26-EA02; adaptado a RF18, pasos 7–13. Los filtros se aplican a Mantenimientos sin alterar las pestañas funcionales Kilometraje ni Talleres.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — FILTROS VÁLIDOS SIN COINCIDENCIAS — Mensajes 1–6
+L5| A07.01 || B1 || AS_Usuario || ────► (llamada) || I_HistorialMantenimiento || elegirTipoYOrden(tipo,orden) || Elige tipo de catálogo de RF62 y orden válidos.
+L6| A07.02 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || solicitarHistorialFiltrado(tipo,orden) || Solicita filtro en vehículo autorizado.
+L7| A07.03 || B1 || C_HistorialMantenimiento || ────► (llamada) || E_Mantenimiento || consultarSegunCriterios(id_vehiculo,tipo,orden) || Busca mantenimientos propios, incluidos estados históricos.
+L8| A07.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarListaVacia() || No existen coincidencias.
+L9| A07.05 || B1 || C_HistorialMantenimiento || ◄ - - - - - (return) || I_HistorialMantenimiento || retornarSinCoincidencias() || Devuelve lista vacía sin considerar error.
+L10| A07.06 || B1 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || mostrarEstadoSinResultadosYLimpiarFiltros() || Muestra aviso y opción de limpiar filtros.
+L11| RESULTADO / RETORNO
+L12| Vuelve a RF18-EF pasos 8–13, sin crear registros.

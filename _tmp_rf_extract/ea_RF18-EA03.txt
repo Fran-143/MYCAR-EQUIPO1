@@ -1,0 +1,32 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18 — EA03 — No existe vehículo principal configurado | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  23 mensajes  |  3 bloques  |  Origen EF pasos 1–4. Patrón BCE: Actor → Interfaz → Control → Entidad  |  23 pasos  |  3 bloques  |  Se activa cuando RF18-EF paso 4 devuelve una lista no vacía de vehículos propios con vehiculo_principal=NULL.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — RESPUESTA SIN PRINCIPAL CONFIGURADO — Mensajes 1–5 — Mensajes 1–5
+L5| A03.01 || B1 || I_HistorialVehiculo || ────► (llamada) || C_ControlVehiculo || solicitarVehiculosUsuarioYPrincipal(id_usuario) || RF18-EF 4; se consulta el selector general.
+L6| A03.02 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculosUsuarioYPrincipal(id_usuario) || Se confirma que hay vehículos propios pero ninguno principal.
+L7| A03.03 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculosYPrincipal(lista_no_vacia,NULL) || Vehículos ACTIVOS e INACTIVOS disponibles; ningún principal definido.
+L8| A03.04 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || I_HistorialVehiculo || retornarVehiculosSinPrincipal(lista_vehiculos) || No se selecciona automáticamente un vehículo arbitrario.
+L9| A03.05 || B1 || I_HistorialVehiculo || ────► (llamada) || AS_Usuario || mostrarSelectorSinVehiculoPreseleccionado(lista_vehiculos) || El usuario debe elegir expresamente uno; se mantiene la pestaña Mantenimientos.
+L10| BLOQUE 2 — 2 — SELECCIÓN EXPLÍCITA Y VALIDACIÓN DEL VEHÍCULO — Mensajes 6–12 — Mensajes 6–12
+L11| A03.06 || B2 || AS_Usuario || ────► (llamada) || I_HistorialVehiculo || seleccionarVehiculoConsulta(id_vehiculo) || Elige un vehículo propio sin convertirlo en principal.
+L12| A03.07 || B2 || I_HistorialVehiculo || ────► (llamada) || C_ControlVehiculo || validarVehiculoSeleccionado(id_usuario,id_vehiculo) || Comprueba propiedad del vehículo para la consulta del historial; ACTIVO e INACTIVO admitidos en RF18/RF19.
+L13| A03.08 || B2 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoUsuario(id_usuario,id_vehiculo) || Consulta la relación usuario–vehículo y estado real.
+L14| A03.09 || B2 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarResultadoVehiculo(valido,datos_vehiculo) || Resultado incluye el estado ACTIVO/INACTIVO sin excluir los INACTIVOS.
+L15| A03.10 || B2 || C_ControlVehiculo || ◄ - - - - - (return) || I_HistorialVehiculo || retornarValidacionVehiculo(valido,datos_vehiculo) || No entrega datos de un vehículo ajeno.
+L16| A03.11 || B2 || I_HistorialVehiculo || ────► (llamada) || C_HistorialMantenimiento || solicitarSeccionMantenimiento(id_vehiculo) || [válido] Carga automáticamente el historial de la selección actual.
+L17| A03.12 || B2 || C_HistorialMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarVistaHistorialMantenimiento(id_vehiculo) || La pestaña permanece activa; el vehículo principal no se modifica.
+L18| BLOQUE 3 — 3 — CONSULTA DE MANTENIMIENTOS Y PRESENTACIÓN — Mensajes 13–23 — Mensajes 13–23
+L19| A03.13 || B3 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || solicitarHistorialMantenimiento(id_usuario,id_vehiculo) || Consulta de lectura para el vehículo seleccionado.
+L20| A03.14 || B3 || C_HistorialMantenimiento || ────► (llamada) || E_Mantenimiento || buscarMantenimientosPorVehiculoConKmServicio(id_usuario,id_vehiculo) || Incluir REALIZADO y ANULADO, y km histórico del servicio, incluso si vehículo inactivo.
+L21| A03.15 || B3 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarListaMantenimientosConKmServicio(lista) || Si lista vacía, aplica presentación de RF18-EA01, no es fallo.
+L22| A03.16 || B3 || C_HistorialMantenimiento || ────► (llamada) || C_ControlTaller || solicitarNombresTalleresSiCorresponde(lista_id_taller_no_nulos) || [opt: solo si hay mantenimientos con id_taller] Aplicar el mismo fragmento RF18-EF 5–7 (consulta y presentación del historial); de otro modo omitir las cuatro interacciones y fijar lista_talleres=[].
+L23| A03.17 || B3 || C_ControlTaller || ────► (llamada) || E_Taller || consultarTalleresReferenciados(lista_id_taller_no_nulos) || [opt] Consulta los nombres históricos de talleres referenciados, incluso si están ahora INACTIVOS.
+L24| A03.18 || B3 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarNombresTalleres(lista_talleres) || [opt] Devuelve nombres, sin modificar talleres.
+L25| A03.19 || B3 || C_ControlTaller || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarNombresTalleresHistorial(lista_talleres) || [opt] Proporciona nombres al controlador; si no había referencias, no se ejecuta el fragmento y se utiliza [].
+L26| A03.20 || B3 || C_HistorialMantenimiento || ↩ (auto-msg) || C_HistorialMantenimiento || ordenarHistorialPorFechaDescendente(lista_mantenimientos) || Orden MÁS_RECIENTE, con id_mantenimiento DESC como desempate, según RF18-EF paso 7.
+L27| A03.21 || B3 || C_HistorialMantenimiento || ↩ (auto-msg) || C_HistorialMantenimiento || prepararResumenHistorial(lista_mantenimientos_ordenada,lista_talleres) || Combina tipo o servicio_otro, fecha, km histórico obligatorio, estado y taller solo si existe; no establece vehículo principal.
+L28| A03.22 || B3 || C_HistorialMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarHistorialMantenimiento(lista_preparada,MAS_RECIENTE) || Muestra conteo y tarjetas completas, incluyendo taller histórico cuando corresponda.
+L29| A03.23 || B3 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || visualizarHistorialVehiculoElegido() || El usuario consulta el vehículo elegido sin cambios en el principal.
+L30| RESULTADO / PUNTO DE RETORNO
+L31| Tras selección explícita del vehículo, retoma RF18-EF pasos 2–7; no asigna principal ni lo cambia implícitamente.
+L32| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: 6–9

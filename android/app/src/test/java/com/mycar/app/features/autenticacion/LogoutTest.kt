@@ -183,6 +183,23 @@ class LogoutTest {
         api.logoutGate!!.complete(Unit)
     }
 
+    /** RF06 EA1 / Perfil: confirmación visual ya hecha → executeLogout deja SIGNED_OUT sin tokens. */
+    @Test fun executeLogoutFromPerfilClearsSessionWithoutDialogGate() = runBlocking<Unit> {
+        val api = Api().apply { logoutGate = CompletableDeferred() }
+        val store = Store()
+        val repo = repo(api, store)
+        repo.validateSession()
+        assertEquals(SessionPhase.AUTHENTICATED, repo.session.value.phase)
+        val vm = AuthViewModel(repo, Dispatchers.Unconfined)
+        assertTrue(vm.session.value.canRequestLogout)
+        vm.executeLogout()
+        api.logoutStarted.await()
+        assertEquals(SessionPhase.SIGNED_OUT, vm.session.value.phase)
+        assertNull(store.value.tokens)
+        assertEquals(1, api.logouts)
+        api.logoutGate!!.complete(Unit)
+    }
+
     @Test fun noStoredSessionDoesNotSendAnonymousLogout() = runBlocking<Unit> {
         val api = Api(); val store = Store().apply { value = CredentialVault(uuid, null) }
         repo(api, store).logout()

@@ -21,7 +21,7 @@ data class SolicitudRegistroVehiculoDto(
     val color: String,
     val idTipoMotor: Long,
     val idCombustible: Long?,
-    val kilometrajeInicial: Int,
+    val kilometrajeInicial: Double,
     val numeroVin: String?,
     val numeroSerie: String?,
     val numeroMotor: String?,
@@ -35,7 +35,7 @@ data class ResultadoRegistroVehiculoDto(
     val idVehiculo: Long,
     val placa: String,
     val principal: Boolean,
-    val kilometrajeActual: Int,
+    val kilometrajeActual: Double,
     val idLecturaKm: Long,
     val fechaLectura: String,
     val versionKm: Int

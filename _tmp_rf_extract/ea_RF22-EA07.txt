@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA07 — Vehículo inactivo, ajeno o no autorizado | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 16–19, 64–67. Al seleccionar o confirmar, el vehículo no pertenece al usuario o pasó a INACTIVO.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — COMPROBACIÓN SERVIDOR DEL VEHÍCULO — Mensajes 1–4
+L5| A07.01 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlVehiculo || revalidarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Se activa en EF 16 o 64; comprobar propiedad y ACTIVO de nuevo antes de guardar.
+L6| A07.02 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Respuesta negativa; no devolver datos de un vehículo ajeno.
+L7| A07.03 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoInactivoONoAutorizado() || La entidad devuelve el resultado al controlador solicitante.
+L8| A07.04 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlAlerta || retornarVehiculoNoAutorizado() || No continuar con E_Alerta ni transacción.
+L9| BLOQUE 2 — DENEGAR PROGRAMACIÓN — Mensajes 5–6
+L10| A07.05 || B2 || C_ControlAlerta || ────► (llamada) || I_ProgramarAlerta || mostrarVehiculoNoDisponible() || Permite cambiar a uno propio ACTIVO; si no existe, aplica EA08.
+L11| A07.06 || B2 || I_ProgramarAlerta || ────► (llamada) || AS_Usuario || visualizarVehiculoNoDisponible() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| Bloquea la programación; no escribe alerta.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF22 congelado   |   Punto EF: 16–19, 64–67

@@ -40,11 +40,15 @@ class CoordinadorRegistroVehiculo(
                 comprobar()
                 return
             }
-            val cupo = repository.cupo()
-            if (!cupo.puedeRegistrar) {
-                estado = estado.copy(fase = FaseRegistro.SIN_CUPO, mensaje = "Tu plan Free ya tiene un vehículo registrado.")
+            val cupo = runCatching { repository.cupo() }.getOrNull()
+            if (cupo != null && !cupo.puedeRegistrar) {
+                estado = estado.copy(
+                    fase = FaseRegistro.SIN_CUPO,
+                    mensaje = "Alcanzaste el límite de ${cupo.limite} vehículo(s) de tu plan ${cupo.plan}."
+                )
                 return
             }
+            // Si el cupo no se pudo leer, el backend revalida al guardar (plan Premium temporal).
             estado = estado.copy(fase = FaseRegistro.FORMULARIO,
                 catalogos = repository.catalogos(), mensaje = null, errores = emptyMap())
         } catch (cancelada: CancellationException) { throw cancelada }
@@ -57,9 +61,13 @@ class CoordinadorRegistroVehiculo(
     suspend fun guardar() {
         if (estado.fase != FaseRegistro.FORMULARIO || estado.pendiente != null) return
         val catalogos = estado.catalogos ?: return
-        val errores = ValidadorFormularioRegistro.validar(estado.formulario, catalogos)
+        val kmNormalizado = KilometrajeTexto.normalizarConCeros(estado.formulario.kilometrajeInicial)
+            ?: estado.formulario.kilometrajeInicial
+        val formulario = estado.formulario.copy(kilometrajeInicial = kmNormalizado)
+        estado = estado.copy(formulario = formulario)
+        val errores = ValidadorFormularioRegistro.validar(formulario, catalogos)
         if (errores.isNotEmpty()) { estado = estado.copy(errores = errores); return }
-        val solicitud = ValidadorFormularioRegistro.solicitud(estado.formulario, catalogos, UUID.randomUUID().toString())
+        val solicitud = ValidadorFormularioRegistro.solicitud(formulario, catalogos, UUID.randomUUID().toString())
         try {
             // Persistir ANTES de enviar. No se publica una petición sin conservar su UUID/contenido.
             pendientes.guardar(solicitud)
@@ -117,21 +125,36 @@ class CoordinadorRegistroVehiculo(
             }
             val rechazo = error as? FalloRegistroVehiculo
             val definitivo = (rechazo?.estadoHttp == 400 && rechazo.codigo in setOf("DATOS_INVALIDOS", "SOLICITUD_INVALIDA")) ||
-                (rechazo?.estadoHttp == 409 && rechazo.codigo in setOf("LIMITE_FREE", "PLAN_FREE_NO_DISPONIBLE", "PLACA_DUPLICADA", "VIN_DUPLICADO", "CONFLICTO_REGISTRO"))
+                (rechazo?.estadoHttp == 409 && rechazo.codigo in setOf(
+                    "LIMITE_FREE", "PLAN_FREE_NO_DISPONIBLE", "PLACA_DUPLICADA",
+                    "VIN_DUPLICADO", "VEHICULO_DUPLICADO", "CONFLICTO_REGISTRO"))
             if (definitivo) {
                 try { pendientes.eliminar(solicitud.idOperacion) }
                 catch (_: Exception) { incierta("No se pudo recuperar el estado local. Vuelve a comprobar el registro.", false); return }
                 val sinCupo = rechazo?.codigo in setOf("LIMITE_FREE", "PLAN_FREE_NO_DISPONIBLE")
+                val mensaje = when (rechazo?.codigo) {
+                    "PLACA_DUPLICADA" -> "Esta placa ya se encuentra registrada en MyCar"
+                    "VEHICULO_DUPLICADO" -> "Ya tienes un vehículo registrado con exactamente los mismos datos."
+                    "VIN_DUPLICADO" -> "El VIN ya está registrado."
+                    "LIMITE_FREE" -> rechazo.mensajeServidor
+                        ?: "Alcanzaste el límite de vehículos registrados de tu plan."
+                    "PLAN_FREE_NO_DISPONIBLE" -> "Tu cuenta no tiene un plan disponible para registrar."
+                    else -> rechazo?.mensajeServidor ?: "Revisa los datos antes de volver a guardar."
+                }
                 estado = estado.copy(fase = if (sinCupo) FaseRegistro.SIN_CUPO else FaseRegistro.FORMULARIO,
                     pendiente = null, permiteReenviar = false,
-                    errores = rechazo?.campos.orEmpty().associateWith { "Revisa este campo." },
-                    mensaje = when (rechazo?.codigo) {
-                        "PLACA_DUPLICADA" -> "La placa ya está registrada."
-                        "VIN_DUPLICADO" -> "El VIN ya está registrado."
-                        "LIMITE_FREE" -> "Tu plan Free ya tiene un vehículo registrado."
-                        "PLAN_FREE_NO_DISPONIBLE" -> "Tu cuenta no tiene un plan disponible para registrar."
-                        else -> "Revisa los datos antes de volver a guardar."
-                    })
+                    errores = rechazo?.campos.orEmpty().associateWith { campo ->
+                        when {
+                            rechazo?.codigo == "PLACA_DUPLICADA" && campo == "placa" ->
+                                "Esta placa ya se encuentra registrada en MyCar"
+                            rechazo?.codigo == "VEHICULO_DUPLICADO" ->
+                                "Ya registraste un vehículo con estos mismos datos."
+                            rechazo?.codigo == "VIN_DUPLICADO" && campo == "numeroVin" ->
+                                "El VIN ya está registrado."
+                            else -> rechazo?.mensajeServidor ?: "Revisa este campo."
+                        }
+                    },
+                    mensaje = mensaje)
             } else {
                 incierta("No se pudo confirmar el registro. Comprueba su estado antes de volver a enviarlo.", false)
             }
@@ -140,7 +163,9 @@ class CoordinadorRegistroVehiculo(
 
     private fun confirmar(r: ResultadoRegistroVehiculoDto, solicitud: SolicitudRegistroVehiculoDto) {
         if (r.idOperacion != solicitud.idOperacion || r.idVehiculo <= 0 || r.idLecturaKm <= 0 ||
-            r.placa != solicitud.placa || r.kilometrajeActual != solicitud.kilometrajeInicial || r.fechaLectura.isNullOrBlank())
+            r.placa != solicitud.placa
+                || kotlin.math.abs(r.kilometrajeActual - solicitud.kilometrajeInicial) > 0.001
+                || r.fechaLectura.isNullOrBlank())
             throw FalloRegistroVehiculo("RESPUESTA_INVALIDA")
         estado = estado.copy(fase = FaseRegistro.CONFIRMADA, resultado = r, mensaje = null, permiteReenviar = false)
         // Mantener la solicitud hasta que la persona navegue desde la confirmación.

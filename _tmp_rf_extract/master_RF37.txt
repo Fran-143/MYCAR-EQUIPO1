@@ -1,0 +1,37 @@
+L1| MYCAR · RF37 — Marcar taller como favorito
+L2| DIAGRAMA BCE DE FLUJO • evento exitoso y alternativa • Actor: Usuario titular • CONSERVADO DEL ORIGINAL • ESTADO DE CÓDIGO POR VERIFICAR
+L3| Objetivo: El usuario marca o desmarca un taller propio como favorito; el sistema guarda el estado de preferencia.
+L4| Excepción: Si el taller es ajeno o inexistente, no se modifica ningún favorito.
+L6| Paso || Bloque || Objeto origen || Flecha || Objeto destino || Método / mensaje || Descripción / nota || Regla / trazabilidad
+L7| BLOQUE 1 · NAVEGACIÓN Y LISTA DE TALLERES (Pasos 1–10)
+L8| 1 || B1 || AS_Usuario || ───►  (llamada) || I_Inicio || seleccionarPestanaHistorial() || El usuario presiona la pestaña Historial en la barra inferior.
+L9| 2 || B1 || I_Inicio || ───►  (llamada) || C_Navegacion || solicitarVistaHistorial() || La interfaz solicita la vista de Historial.
+L10| 3 || B1 || C_Navegacion || ───►  (llamada) || I_HistorialVehiculo || mostrarVistaHistorialVehiculo() || El controlador solicita mostrar I_HistorialVehiculo con las pestañas Mantenimientos, Kilometraje y Talleres.
+L11| 4 || B1 || I_HistorialVehiculo || ───►  (llamada) || AS_Usuario || visualizarVistaHistorialVehiculo() || El usuario visualiza Historial, con las pestañas Mantenimientos, Kilometraje y Talleres.
+L12| 5 || B1 || AS_Usuario || ───►  (llamada) || I_HistorialVehiculo || presionarPestanaTalleres() || El usuario presiona la pestaña Talleres.
+L13| 6 || B1 || I_HistorialVehiculo || ───►  (llamada) || C_ControlTaller || solicitarListaTalleres(idUsuario) || La interfaz solicita los talleres activos de la cuenta.
+L14| 7 || B1 || C_ControlTaller || ───►  (llamada) || E_Taller || consultarTalleresActivosPorUsuario(idUsuario) || El controlador consulta talleres propios activos.
+L15| 8 || B1 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarListaTalleres(listaTalleres) || La entidad devuelve la lista e identifica el taller favorito actual si existe.
+L16| 9 || B1 || C_ControlTaller || ───►  (llamada) || I_Taller || mostrarListaTalleres(listaTalleres) || El controlador solicita mostrar la lista dentro de la pestaña Talleres.
+L17| 10 || B1 || I_Taller || ───►  (llamada) || AS_Usuario || visualizarListaTalleres() || El usuario visualiza los talleres y cuál es el favorito.
+L18| BLOQUE 2 · SELECCIÓN Y VALIDACIÓN (Pasos 11–18)
+L19| 11 || B2 || AS_Usuario || ───►  (llamada) || I_Taller || presionarMenuTaller(idTaller) || El usuario presiona el ícono de menú (⋮) en la tarjeta del taller.
+L20| 12 || B2 || I_Taller || ───►  (llamada) || AS_Usuario || mostrarMenuAccionesTaller() || La interfaz despliega el menú de acciones: Editar, Marcar como favorito, Eliminar.
+L21| 13 || B2 || AS_Usuario || ───►  (llamada) || I_Taller || seleccionarOpcionMarcarFavorito() || El usuario selecciona "Marcar como favorito".
+L22| 14 || B2 || I_Taller || ───►  (llamada) || C_ControlTaller || establecerTallerFavorito(idUsuario,idTaller) || La interfaz envía la selección.
+L23| 15 || B2 || C_ControlTaller || ───►  (llamada) || E_Taller || consultarTaller(idTaller) || El controlador consulta propietario, estado y condición actual.
+L24| 16 || B2 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarDatosTaller(taller,idUsuarioPropietario,activo,favorito) || La entidad devuelve los datos.
+L25| 17 || B2 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarTallerPropio(idUsuarioPropietario,idUsuario) || El controlador confirma que el taller pertenece al usuario.
+L26| 18 || B2 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarTallerActivo(activo) || El controlador confirma que el taller está activo.
+L27| BLOQUE 3 · ASIGNACIÓN ATÓMICA DEL TALLER FAVORITO (Pasos 19–20)
+L28| 19 || B3 || C_ControlTaller || ───►  (llamada) || E_Taller || cambiarTallerFavoritoAtomico(idUsuario,idTaller) || La entidad retira la condición al anterior, si existía, y asigna el nuevo en una sola operación. Queda como máximo uno activo.
+L29| 20 || B3 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarCambioFavorito(idTallerFavoritoAnterior) || La entidad confirma el cambio y devuelve el identificador del taller que dejó de ser favorito, si existía.
+L30| BLOQUE 4 · CONFIRMACIÓN (Pasos 21–22)
+L31| 21 || B4 || C_ControlTaller || ───►  (llamada) || I_Taller || mostrarListaTalleresActualizada(idTaller) || Al ser un simple cambio de preferencia, el controlador vuelve directo a la lista actualizada, sin pantalla de confirmación aparte; este taller se propondrá primero al registrar mantenimiento.
+L32| 22 || B4 || I_Taller || ───►  (llamada) || AS_Usuario || visualizarListaTalleresActualizada() || El usuario ve cuál taller quedó marcado como favorito.
+L33| ESCENARIO ALTERNATIVO / EXCEPCIÓN
+L34| EA1 || EA || AS_Usuario / Sistema || ───► || C_ControlValidacion || controlarExcepcion1() || Si el taller es ajeno o inexistente, no se modifica ningún favorito. || No guardar datos no autorizados; aplicar RF según caso.
+L35| PRUEBA DE ACEPTACIÓN
+L36| DCET || Prueba || Actor / sistema || → || Resultado esperado || comprobarResultado() || Dado un taller propio no favorito, cuando el usuario lo marca como favorito, entonces su ficha queda con indicador FAVORITO. || Prueba propuesta para validar antes de implementar.
+L37| FUENTE Y CAMBIOS
+L38| INFO || Origen || Excel original || → || RF37 || trazabilidad() || RF037-EF1 || Sin cambio de negocio, redacción normalizada.

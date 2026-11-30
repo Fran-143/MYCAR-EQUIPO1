@@ -1,0 +1,2 @@
+[01_DICCIONARIO] L132: alerta | version_fila | INTEGER | Sí | CHECK >=0 | Control de sincronización concurrente | Nayu | RF22/23 | DISEÑO LÓGICO | POR VERIFICAR
+[10_PENDIENTES_NAYU] L11: Frontera alcance | RF17 sin taller ni nuevas alertas; RF23 sync al abrir | solo backend autorizado y transacciones | Contratos y DB final tras revisar mvp | No implementar motor de alertas ni push

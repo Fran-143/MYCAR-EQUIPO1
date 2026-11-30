@@ -1,0 +1,48 @@
+L1| DIAGRAMA DE SECUENCIAS — RF17 — EA05 — Vehículo, tipo o taller no disponible | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  38 mensajes  |  4 bloques  |  Origen EF pasos 16–19; 49–59. Patrón BCE: Actor → Interfaz → Control → Entidad  |  38 pasos  |  4 bloques  |  Punto de activación: RF17-EF 16–19, 49–50, 52–55 o 56–59. Cuatro ramas ALT excluyentes: vehículo inicialmente inválido, tipo desactivado, vehículo deja de ser válido antes de guardar y taller seleccionado pierde disponibilidad. La rama D permite corregir taller antes de reintentar.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1A — [ALT A] VEHÍCULO NO AUTORIZADO O INACTIVO AL ABRIR REGISTRO — Mensajes 1–8 — Mensajes 1–8
+L5| A05.01 || B1 || AS_Usuario || ────► (llamada) || I_HistorialMantenimiento || seleccionarRegistrarMantenimiento(id_vehiculo) || El usuario intenta Registrar para el vehículo seleccionado.
+L6| A05.02 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_ControlMantenimiento || solicitarRegistroMantenimiento(id_usuario,id_vehiculo) || El control revalida propiedad/estado aun si la interfaz había mostrado botón habilitado.
+L7| A05.03 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || validarVehiculoSeleccionado(id_usuario,id_vehiculo) || Verifica que pertenezca al usuario y esté ACTIVO.
+L8| A05.04 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Consulta actual de servidor; no depende solo de estado del selector.
+L9| A05.05 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoNoElegible(motivo) || Puede ser INACTIVO, inexistente o no perteneciente al usuario.
+L10| A05.06 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarValidacionVehiculoFallida(motivo) || Bloquea apertura del formulario sin modificar datos.
+L11| A05.07 || B1 || C_ControlMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarRegistroNoDisponible(motivo) || Permite consultar historial, pero deshabilita nuevo registro.
+L12| A05.08 || B1 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || visualizarImpedimentoRegistro() || Finaliza rama A sin persistencia.
+L13| BLOQUE 2 — 1B — [ALT B] TIPO DESACTIVADO DESPUÉS DE ABRIR EL FORMULARIO — Mensajes 9–18 — Mensajes 9–18
+L14| A05.09 || B2 || AS_Usuario || ────► (llamada) || I_RegistroMantenimiento || seleccionarGuardarMantenimiento() || El usuario intenta guardar un tipo que aparecía activo cuando abrió RF17.
+L15| A05.10 || B2 || I_RegistroMantenimiento || ────► (llamada) || C_ControlMantenimiento || enviarDatosMantenimiento(datos_formulario) || Requiere validación de tipo actual, sin confiar en catálogo cargado.
+L16| A05.11 || B2 || C_ControlMantenimiento || ────► (llamada) || C_ValidacionMantenimiento || validarDatosRegistro(datos_mantenimiento) || Solicita comprobar datos y tipo.
+L17| A05.12 || B2 || C_ValidacionMantenimiento || ────► (llamada) || C_ControlTipoMantenimiento || revalidarTipoActivoPermitidoParaRegistro(id_tipo) || Consulta el estado ACTUAL del tipo de mantenimiento.
+L18| A05.13 || B2 || C_ControlTipoMantenimiento || ────► (llamada) || E_TipoMantenimiento || consultarEstadoTipoActual(id_tipo) || La entidad devuelve el estado real persistido.
+L19| A05.14 || B2 || E_TipoMantenimiento || ◄ - - - - - (return) || C_ControlTipoMantenimiento || retornarTipoDesactivadoOProhibido() || El tipo está INACTIVO o no permitido para nuevos registros; puede estar en registros históricos.
+L20| A05.15 || B2 || C_ControlTipoMantenimiento || ◄ - - - - - (return) || C_ValidacionMantenimiento || retornarTipoNoDisponible() || Comunica al validador la prohibición de registrar el mantenimiento.
+L21| A05.16 || B2 || C_ValidacionMantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarValidacionFallida(TIPO_NO_DISPONIBLE) || No se inicia la transacción de guardado.
+L22| A05.17 || B2 || C_ControlMantenimiento || ────► (llamada) || I_RegistroMantenimiento || mostrarTipoNoDisponibleYSolicitarOtro() || Conserva datos del borrador, pero exige elegir otro tipo ACTIVO si corresponde.
+L23| A05.18 || B2 || I_RegistroMantenimiento || ────► (llamada) || AS_Usuario || visualizarAdvertenciaTipoDesactivado() || Finaliza rama B sin guardar; no se restablece el tipo desactivado.
+L24| BLOQUE 3 — 1C — [ALT C] VEHÍCULO CAMBIÓ DE ESTADO JUSTO ANTES DE GUARDAR — Mensajes 19–24 — Mensajes 19–24
+L25| A05.19 || B3 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || revalidarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Después de validar el formulario, consulta otra vez la propiedad y estado, como en EF 52–55.
+L26| A05.20 || B3 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || La revalidación prevalece sobre el estado previo presentado.
+L27| A05.21 || B3 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoNoElegible(motivo) || Vehículo desactivado/retirado/no autorizado antes del guardado.
+L28| A05.22 || B3 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarRevalidacionFallida(motivo) || Impide insertar mantenimiento aun con formulario válido.
+L29| A05.23 || B3 || C_ControlMantenimiento || ────► (llamada) || I_RegistroMantenimiento || mostrarVehiculoNoDisponible(motivo) || Solicita volver a Historial y seleccionar vehículo ACTIVO propio; conserva lo posible del borrador sin prometer reutilizarlo.
+L30| A05.24 || B3 || I_RegistroMantenimiento || ────► (llamada) || AS_Usuario || visualizarErrorEstadoVehiculo() || Finaliza rama C sin persistencia.
+L31| BLOQUE 4 — 1D — [ALT D] TALLER SELECCIONADO NO DISPONIBLE (RECUPERABLE) — Mensajes 25–38 — Mensajes 25–38
+L32| A05.25 || B4 || C_ControlMantenimiento || ────► (llamada) || C_ControlTaller || validarTallerSeleccionadoSiCorresponde(id_usuario,id_taller) || [Solo taller elegido] Se activa durante EF 56–59; con «Sin taller» se omite esta consulta y el escenario no se dispara.
+L33| A05.26 || B4 || C_ControlTaller || ────► (llamada) || E_Taller || consultarTallerActivoUsuario(id_usuario,id_taller) || Reconsulta el taller seleccionado y su propiedad/estado.
+L34| A05.27 || B4 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarTallerNoDisponible(motivo) || La entidad indica inactivo, inexistente o ajeno al usuario.
+L35| A05.28 || B4 || C_ControlTaller || ◄ - - - - - (return) || C_ControlMantenimiento || retornarValidacionTallerFallida(motivo) || Se bloquea el guardado hasta corregir el taller seleccionado.
+L36| A05.29 || B4 || C_ControlMantenimiento || ────► (llamada) || I_RegistroMantenimiento || mostrarTallerNoDisponibleYOpciones(motivo) || Conserva el formulario y ofrece seleccionar otro taller autorizado o «Sin taller». No ejecuta INSERT.
+L37| A05.30 || B4 || I_RegistroMantenimiento || ────► (llamada) || AS_Usuario || visualizarOpcionesCorregirTaller() || El usuario ve el motivo y las alternativas.
+L38| A05.31 || B4 || AS_Usuario || ────► (llamada) || I_RegistroMantenimiento || seleccionarOtroTallerOSinTaller(id_taller_o_NULL) || El usuario selecciona una opción distinta o elimina la asociación con el taller.
+L39| A05.32 || B4 || I_RegistroMantenimiento || ────► (llamada) || C_ControlMantenimiento || reenviarTallerCorregido(id_taller_o_NULL) || Se envía la nueva selección; no se acepta un taller no autorizado por el navegador.
+L40| A05.33 || B4 || C_ControlMantenimiento || ────► (llamada) || C_ControlTaller || revalidarTallerCorregido(id_usuario,id_taller_o_NULL) || Revalida nuevo taller. Si es NULL, acepta «Sin taller» sin consultar E_Taller.
+L41| A05.34 || B4 || C_ControlTaller || ────► (llamada) || E_Taller || consultarTallerActivoUsuario(id_usuario,id_taller) || [opt: solo si se eligió otro taller] Confirma su pertenencia y estado ACTIVO.
+L42| A05.35 || B4 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarTallerCorregidoDisponible() || [opt: otro taller] Devuelve resultado satisfactorio.
+L43| A05.36 || B4 || C_ControlTaller || ◄ - - - - - (return) || C_ControlMantenimiento || retornarTallerCorregidoValidoORechazado(resultado) || Si válida o «Sin taller», se puede reanudar RF17-EF; si falla, repetir la selección sin guardar.
+L44| A05.37 || B4 || C_ControlMantenimiento || ────► (llamada) || I_RegistroMantenimiento || mostrarSeleccionTallerCorregida() || Si la revalidación es satisfactoria vuelve a EF; NO confirma mantenimiento todavía.
+L45| A05.38 || B4 || I_RegistroMantenimiento || ────► (llamada) || AS_Usuario || visualizarFormularioCorregido() || Finaliza rama D; se mantiene la edición y se continúa con las validaciones restantes.
+L46| RESULTADO / PUNTO DE RETORNO
+L47| Ramas A–C: registro bloqueado, sin INSERT. Rama D: si el taller es inválido se impide guardar, se permite cambiarlo o seleccionar «Sin taller» y solo entonces reanudar EF con validaciones vigentes. Un tipo desactivado puede consultarse históricamente, pero no utilizarse en nuevos registros.
+L48| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF17_EA01_EA07_CORREGIDO_AUTOAUDITADO(2).xlsx   |   Punto EF: 16–19; 49–59

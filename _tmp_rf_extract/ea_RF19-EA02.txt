@@ -1,0 +1,39 @@
+L1| DIAGRAMA DE SECUENCIAS — RF19 — EA02 — Consultar detalle y seleccionar «Editar mantenimiento» | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  29 mensajes  |  4 bloques  |  Origen EF pasos 22. Patrón BCE: Actor → Interfaz → Control → Entidad  |  29 pasos  |  4 bloques  |  Se activa después de RF19-EF 22 cuando el vehículo está ACTIVO y el mantenimiento REALIZADO; el usuario elige «Editar».
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — SELECCIÓN Y CONSULTA AUTORIZADA DEL MANTENIMIENTO — Mensajes 1–4 — Mensajes 1–4
+L5| A02.01 || B1 || AS_Usuario || ────► (llamada) || I_HistorialMantenimiento || seleccionarMantenimiento(id_mantenimiento) || RF19-EF 1: selecciona tarjeta del historial.
+L6| A02.02 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_ControlHistorial || solicitarDetalleMantenimiento(id_usuario,id_vehiculo,id_mantenimiento) || RF19-EF 2: solicita detalle del mantenimiento seleccionado.
+L7| A02.03 || B1 || C_ControlHistorial || ────► (llamada) || E_Mantenimiento || consultarDetalleMantenimientoUsuarioConKmServicio(id_usuario,id_vehiculo,id_mantenimiento) || Recupera estado, tipo/servicio_otro, fecha, km AL MOMENTO del servicio y taller opcional.
+L8| A02.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlHistorial || retornarDetalleMantenimiento(datos_mantenimiento) || El mantenimiento corresponde al usuario y vehículo; no reescribe el kilometraje.
+L9| BLOQUE 2 — 2 — VALIDACIÓN DEL VEHÍCULO Y CONSULTAS COMPLEMENTARIAS — Mensajes 5–18 — Mensajes 5–18
+L10| A02.05 || B2 || C_ControlHistorial || ────► (llamada) || C_ControlVehiculo || solicitarDatosVehiculo(id_usuario,id_vehiculo) || El detalle requiere estado ACTIVO/INACTIVO para determinar acciones.
+L11| A02.06 || B2 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoUsuario(id_usuario,id_vehiculo) || Los vehículos INACTIVOS son consultables en historial.
+L12| A02.07 || B2 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarDatosVehiculo(datos_vehiculo) || Retorna estado y datos propios del vehículo.
+L13| A02.08 || B2 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlHistorial || retornarDatosVehiculo(datos_vehiculo) || Permite calcular acciones del detalle sin activar edición indebida.
+L14| A02.09 || B2 || C_ControlHistorial || ────► (llamada) || C_ControlTaller || solicitarDatosTallerSiExiste(id_taller) || [opt] Solo si id_taller!=NULL; si NULL, omitir esta consulta y mostrar «Sin taller».
+L15| A02.10 || B2 || C_ControlTaller || ────► (llamada) || E_Taller || consultarTallerReferenciado(id_taller) || [opt] Taller se consulta como histórico aunque actualmente esté INACTIVO.
+L16| A02.11 || B2 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarDatosTaller(datos_taller) || Solo lectura.
+L17| A02.12 || B2 || C_ControlTaller || ◄ - - - - - (return) || C_ControlHistorial || retornarDatosTallerSiCorresponde(datos_taller) || [opt] Devuelve taller o se asume NULL si bloque omitido.
+L18| A02.13 || B2 || C_ControlHistorial || ────► (llamada) || C_ControlRepuesto || solicitarRepuestosMantenimiento(id_mantenimiento) || Consulta solo lectura; no editar ni quitar repuestos desde RF19.
+L19| A02.14 || B2 || C_ControlRepuesto || ────► (llamada) || E_MantenimientoRepuesto || consultarRelacionesRepuestos(id_mantenimiento) || Devuelve asociación, cantidad y precio histórico de los repuestos.
+L20| A02.15 || B2 || E_MantenimientoRepuesto || ◄ - - - - - (return) || C_ControlRepuesto || retornarRelacionesRepuestos(lista_relaciones) || Si lista vacía, no consultar E_Repuesto.
+L21| A02.16 || B2 || C_ControlRepuesto || ────► (llamada) || E_Repuesto || consultarRepuestosPorIds(ids_repuestos) || [opt] Solo si hay asociaciones; sin datos, omitir esta pareja de mensajes.
+L22| A02.17 || B2 || E_Repuesto || ◄ - - - - - (return) || C_ControlRepuesto || retornarDatosRepuestos(lista_repuestos) || Devuelve nombre y marca de repuestos utilizados.
+L23| A02.18 || B2 || C_ControlRepuesto || ◄ - - - - - (return) || C_ControlHistorial || retornarRepuestosMantenimiento(lista_detalle) || Integra repuestos (o []) para presentación.
+L24| BLOQUE 3 — 3 — DETERMINAR ACCIONES Y MOSTRAR DETALLE — Mensajes 19–22 — Mensajes 19–22
+L25| A02.19 || B3 || C_ControlHistorial || ↩ (auto-msg) || C_ControlHistorial || determinarAccionesDetalle(estado_vehiculo,estado_mantenimiento) || Editar y Anular solo disponibles si vehículo ACTIVO y mantenimiento REALIZADO.
+L26| A02.20 || B3 || C_ControlHistorial || ↩ (auto-msg) || C_ControlHistorial || prepararDetalleParaVista() || Muestra km histórico, OTRO con servicio específico y repuestos de solo lectura.
+L27| A02.21 || B3 || C_ControlHistorial || ────► (llamada) || I_DetalleMantenimiento || mostrarDetalleMantenimiento(datos,acciones) || Se muestra detalle completo con acciones permitidas.
+L28| A02.22 || B3 || I_DetalleMantenimiento || ────► (llamada) || AS_Usuario || visualizarDetalleMantenimiento() || El usuario ve los datos; a partir de aquí decide una acción voluntaria.
+L29| BLOQUE 4 — 4 — ACCIÓN VOLUNTARIA EDITAR E INICIO DEL CASO DE USO RF20 — Mensajes 23–29 — Mensajes 23–29
+L30| A02.23 || B4 || AS_Usuario || ────► (llamada) || I_DetalleMantenimiento || seleccionarEditarMantenimiento(id_mantenimiento) || Habilitado solo con vehículo ACTIVO y mantenimiento REALIZADO.
+L31| A02.24 || B4 || I_DetalleMantenimiento || ────► (llamada) || C_ControlMantenimiento || solicitarEdicionMantenimiento(id_usuario,id_mantenimiento) || Invoca RF20; RF19 termina en esta derivación, sin persistencia.
+L32| A02.25 || B4 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || consultarMantenimientoEditableUsuario(id_usuario,id_mantenimiento) || Revalidación de estado/propiedad al entrar a RF20; el detalle previo no basta.
+L33| A02.26 || B4 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarDatosMantenimiento(datos_mantenimiento) || Devuelve información vigente del mantenimiento y su vehículo.
+L34| A02.27 || B4 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || validarEstadoEditable(REALIZADO) || [Si no es REALIZADO] bloquear apertura y mostrar solo lectura; no modificar.
+L35| A02.28 || B4 || C_ControlMantenimiento || ────► (llamada) || I_EditarMantenimiento || mostrarPreparacionEdicionRF20() || RF20 continuará sus validaciones y carga de repuestos de solo lectura y talleres (RF20-EF 6–19); aún no muestra formulario completo.
+L36| A02.29 || B4 || I_EditarMantenimiento || ────► (llamada) || AS_Usuario || visualizarCargaEdicionRF20() || La edición real de Taller/Costo/Observaciones pertenece íntegramente a RF20; no se guardan cambios en RF19.
+L37| RESULTADO / PUNTO DE RETORNO
+L38| Da paso a RF20. RF19 no modifica taller, costo, observaciones ni repuestos; no guarda antes de RF20.
+L39| REVISIÓN DOCUMENTAL ACTUALIZADA 23/10/2026: RF19-EA02. Ajustes documentales de EF y BD; pruebas de servicio y transacciones pendientes.

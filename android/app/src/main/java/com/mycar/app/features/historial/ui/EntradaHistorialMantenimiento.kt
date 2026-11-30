@@ -16,11 +16,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mycar.app.features.historial.domain.EstadoHistorial
+import com.mycar.app.features.historial.domain.FuenteLecturasKilometraje
 import com.mycar.app.features.historial.domain.HistorialRepository
+import com.mycar.app.features.historial.domain.LecturaKilometrajeHistorial
 import com.mycar.app.features.historial.viewmodel.HistorialViewModel
 import com.mycar.app.features.mantenimiento.domain.MantenimientoRepository
 import com.mycar.app.features.mantenimiento.ui.EntradaRegistroMantenimiento
 import com.mycar.app.features.mantenimiento.viewmodel.OfertaProgramarAlerta
+import com.mycar.app.features.vehiculos.domain.ActualizarKilometrajeRepository
+import com.mycar.app.features.vehiculos.ui.CorregirKilometrajeRoute
 
 /** Host de producción. El equipo inyecta ambos repositorios autenticados y la clave opaca de cuenta. */
 @Composable
@@ -32,12 +36,15 @@ fun FlujoHistorialMantenimiento(
     claveCuenta: String? = null,
     onIniciarSesion: (() -> Unit)? = null,
     onActualizarKm: ((Long) -> Unit)? = null,
+    kilometrajeRepository: ActualizarKilometrajeRepository? = null,
     idVehiculoInicial: Long? = null,
     archivoPendiente: com.mycar.app.features.mantenimiento.data.ArchivoRegistroPendiente? = null,
     estadoEnSistema: Boolean = true,
     onRegistroAbierto: (Boolean) -> Unit = {},
     recargaRegistroToken: Int = 0,
-    onProgramarAlerta: ((OfertaProgramarAlerta) -> Unit)? = null
+    onProgramarAlerta: ((OfertaProgramarAlerta) -> Unit)? = null,
+    onVolverAlVehiculo: ((Long) -> Unit)? = null,
+    talleresRepository: com.mycar.app.features.talleres.domain.TalleresRepository? = null
 ) {
     key(claveCuenta) {
         var registrando by rememberSaveable { mutableStateOf(false) }
@@ -53,7 +60,8 @@ fun FlujoHistorialMantenimiento(
                     onProgramarAlerta = { oferta ->
                         registrando = false
                         onProgramarAlerta?.invoke(oferta)
-                    })
+                    },
+                    talleresRepository = talleresRepository)
             }
         } else {
             AmbitoHistorial {
@@ -61,7 +69,10 @@ fun FlujoHistorialMantenimiento(
                     idInicial = vehiculoElegido, onSeleccionConfirmada = { vehiculoElegido = it },
                     onVolver = onVolverInicio, modifier = modifier,
                     registroDisponible = mantenimientoRepository != null && !claveCuenta.isNullOrBlank(),
-                    onRegistrar = { vehiculoElegido = it; registrando = true }, onIniciarSesion = onIniciarSesion)
+                    onRegistrar = { vehiculoElegido = it; registrando = true }, onIniciarSesion = onIniciarSesion,
+                    kilometrajeRepository = kilometrajeRepository,
+                    onVolverAlVehiculo = onVolverAlVehiculo,
+                    talleresRepository = talleresRepository)
             }
         }
     }
@@ -89,23 +100,43 @@ fun EntradaHistorialMantenimiento(
     repository: HistorialRepository?, claveCuenta: String?, idInicial: Long?,
     onSeleccionConfirmada: (Long) -> Unit, onVolver: () -> Unit, onRegistrar: (Long) -> Unit,
     modifier: Modifier = Modifier, registroDisponible: Boolean = false,
-    onIniciarSesion: (() -> Unit)? = null
+    onIniciarSesion: (() -> Unit)? = null,
+    kilometrajeRepository: ActualizarKilometrajeRepository? = null,
+    onVolverAlVehiculo: ((Long) -> Unit)? = null,
+    talleresRepository: com.mycar.app.features.talleres.domain.TalleresRepository? = null
 ) {
     var detalleId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var correccionLecturaId by rememberSaveable { mutableStateOf<Long?>(null) }
     BackHandler(onBack = {
-        if (detalleId != null) detalleId = null else onVolver()
+        when {
+            correccionLecturaId != null -> correccionLecturaId = null
+            detalleId != null -> detalleId = null
+            else -> onVolver()
+        }
     })
     if (repository == null || claveCuenta.isNullOrBlank()) {
         HistorialMantenimientoScreen(EstadoHistorial(), onVolver, {}, {}, {}, {}, modifier,
             registroDisponible = false, onIniciarSesion = onIniciarSesion)
         return
     }
-    val factory = remember(repository, claveCuenta, idInicial) {
+    val fuenteKm = remember(kilometrajeRepository) {
+        kilometrajeRepository?.let { repo ->
+            FuenteLecturasKilometraje { id ->
+                repo.listarLecturas(id).map {
+                    LecturaKilometrajeHistorial(
+                        it.idLectura, it.valorKm, it.origen, it.fechaLecturaUtc,
+                        it.kmAnteriorCorreccion, it.motivoCorreccion, it.fechaRectificacionUtc
+                    )
+                }
+            }
+        }
+    }
+    val factory = remember(repository, claveCuenta, idInicial, fuenteKm) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 require(modelClass.isAssignableFrom(HistorialViewModel::class.java))
-                return HistorialViewModel(repository, idInicial) as T
+                return HistorialViewModel(repository, idInicial, fuenteKm) as T
             }
         }
     }
@@ -124,22 +155,55 @@ fun EntradaHistorialMantenimiento(
             estado.seleccionado?.id?.let(onSeleccionConfirmada)
     }
     val idVehiculoDetalle = estado.seleccionado?.id
-    if (detalleId != null && idVehiculoDetalle != null) {
-        DetalleMantenimientoRoute(
-            repository = repository,
-            idVehiculo = idVehiculoDetalle,
-            idMantenimiento = detalleId!!,
-            onVolver = {
-                detalleId = null
-                vm.recargar()
-            },
-            modifier = modifier
-        )
-    } else {
-        HistorialMantenimientoScreen(
-            estado, onVolver, vm::seleccionar, vm::reintentar, vm::recargar,
-            onRegistrar, modifier, registroDisponible, onIniciarSesion,
-            onVerDetalle = { detalleId = it }
-        )
+    val idCorreccion = correccionLecturaId
+    when {
+        idCorreccion != null && idVehiculoDetalle != null && kilometrajeRepository != null -> {
+            CorregirKilometrajeRoute(
+                clave = claveCuenta,
+                idVehiculo = idVehiculoDetalle,
+                idLectura = idCorreccion,
+                repository = kilometrajeRepository,
+                onVolver = { correccionLecturaId = null },
+                onIniciarSesion = { onIniciarSesion?.invoke() },
+                onVerHistorial = {
+                    correccionLecturaId = null
+                    vm.recargarKilometraje()
+                },
+                onVolverVehiculo = {
+                    correccionLecturaId = null
+                    onVolverAlVehiculo?.invoke(idVehiculoDetalle) ?: onVolver()
+                },
+                modifier = modifier
+            )
+        }
+        detalleId != null && idVehiculoDetalle != null -> {
+            DetalleMantenimientoRoute(
+                repository = repository,
+                idVehiculo = idVehiculoDetalle,
+                idMantenimiento = detalleId!!,
+                onVolver = {
+                    detalleId = null
+                    vm.recargar()
+                },
+                modifier = modifier,
+                talleresRepository = talleresRepository
+            )
+        }
+        else -> {
+            HistorialMantenimientoScreen(
+                estado, onVolver, vm::seleccionar, vm::reintentar, vm::recargar,
+                onRegistrar, modifier, registroDisponible, onIniciarSesion,
+                onVerDetalle = { detalleId = it },
+                onFiltrarTipo = vm::filtrarTipo,
+                onOrdenar = vm::ordenar,
+                onLimpiarFiltros = vm::limpiarFiltros,
+                onRecargarKm = vm::recargarKilometraje,
+                onCorregirKm = { idLectura ->
+                    if (kilometrajeRepository != null) correccionLecturaId = idLectura
+                },
+                vehiculoActivo = estado.seleccionado?.activo == true,
+                talleresRepository = talleresRepository
+            )
+        }
     }
 }

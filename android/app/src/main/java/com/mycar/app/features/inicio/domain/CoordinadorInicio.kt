@@ -5,7 +5,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Un coordinador por ciclo de cuenta. Respuestas viejas nunca reemplazan el vehículo seleccionado. */
-class CoordinadorInicio(private val repository: ResumenInicioRepository, private val scope: CoroutineScope) {
+class CoordinadorInicio(
+    private val repository: ResumenInicioRepository,
+    private val scope: CoroutineScope,
+    private val nombreUsuario: (() -> String?)? = null
+) {
     private val mutable = MutableStateFlow(EstadoResumenInicio(fase=FaseInicio.CARGANDO))
     val estado = mutable.asStateFlow()
     private var revision=0L
@@ -13,17 +17,23 @@ class CoordinadorInicio(private val repository: ResumenInicioRepository, private
     fun cargar(): Job {
         val turno=++revision; trabajo?.cancel()
         val anterior=mutable.value.seleccionado
-        mutable.value=mutable.value.copy(fase=FaseInicio.CARGANDO,mensaje=null,bloques=null)
+        val saludo=nombreUsuario?.invoke() ?: mutable.value.nombreUsuario
+        mutable.value=mutable.value.copy(fase=FaseInicio.CARGANDO,mensaje=null,bloques=null,nombreUsuario=saludo)
         return scope.launch {
             try {
                 val lista=repository.vehiculosActivos()
                 val elegido=ReglasResumenInicio.validarYSeleccionar(lista,anterior)
                 if(turno!=revision) return@launch
-                mutable.value=EstadoResumenInicio(if(elegido==null) FaseInicio.SIN_VEHICULOS else FaseInicio.LISTO,lista,elegido)
+                mutable.value=EstadoResumenInicio(
+                    if(elegido==null) FaseInicio.SIN_VEHICULOS else FaseInicio.LISTO,
+                    lista, elegido, nombreUsuario = nombreUsuario?.invoke() ?: saludo)
                 if(elegido!=null) cargarBloques(turno,lista.single { it.idVehiculo==elegido })
             } catch(e: CancellationException) { throw e }
             catch(e: Exception) { if(turno==revision) publicarError(e) }
         }.also { trabajo=it }
+    }
+    fun actualizarNombre(nombre: String?) {
+        mutable.value = mutable.value.copy(nombreUsuario = nombre)
     }
     fun seleccionar(id: Long): Job? {
         val v=mutable.value.vehiculos.firstOrNull { it.idVehiculo==id } ?: return null

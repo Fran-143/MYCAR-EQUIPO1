@@ -1,0 +1,12 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18-EA10 — Fallo al recuperar resultados filtrados | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Boundary → Control → Entity. Originado en antiguo RF26-EA05; adaptado a RF18, pasos 7–13. Los filtros se aplican a Mantenimientos sin alterar las pestañas funcionales Kilometraje ni Talleres.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — FALLO AL RECUPERAR RESULTADOS FILTRADOS — Mensajes 1–6
+L5| A10.01 || B1 || AS_Usuario || ────► (llamada) || I_HistorialMantenimiento || elegirTipoYOrden() || Conductor aplica criterios válidos.
+L6| A10.02 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || solicitarHistorialFiltrado() || Consulta filtrada autenticada.
+L7| A10.03 || B1 || C_HistorialMantenimiento || ────► (llamada) || E_Mantenimiento || consultarSegunCriterios() || Falla la consulta por error técnico.
+L8| A10.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarErrorTecnico() || No se devuelve respuesta confiable.
+L9| A10.05 || B1 || C_HistorialMantenimiento || ◄ - - - - - (return) || I_HistorialMantenimiento || retornarFalloConsulta() || Distingue error técnico de lista vacía.
+L10| A10.06 || B1 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || mostrarErrorYReintentar() || Conserva criterios sin mostrar datos no confirmados y permite reintentar.
+L11| RESULTADO / RETORNO
+L12| Vuelve a RF18-EF paso 9 tras reintento autorizado.

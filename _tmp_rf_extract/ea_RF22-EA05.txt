@@ -1,0 +1,15 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA05 — Cambiaron bases vigentes antes de confirmar | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  7 mensajes  |  2 bloques  |  Origen EF pasos 53–55 y 76–80. [alt] Cambian fecha actual o KM vigente; se respeta DESDE_HOY / DESDE_MANTENIMIENTO.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — REVALIDACIÓN DE BASES DE CÁLCULO — Mensajes 1–5
+L5| A05.01 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || obtenerFechaActualConfiableAntesDeCalcular() || Obtiene fecha actual confiable. En DESDE_HOY puede cambiar la fecha base; en DESDE_MANTENIMIENTO solo se usa para comprobar que el objetivo histórico sigue siendo futuro.
+L6| A05.02 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlKilometraje || solicitarUltimaLecturaValidaRF14(id_vehiculo) || Solo para POR_KM/AMBOS solicita la lectura vigente RF14. Se utiliza como base si DESDE_HOY y como comparador actual de vigencia si DESDE_MANTENIMIENTO; POR_TIEMPO no exige lectura.
+L7| A05.03 || B1 || C_ControlKilometraje || ◄ - - - - - (return) || C_ControlAlerta || retornarKilometrajeActualYFecha(km_vigente,fecha_lectura) || Retorna KM vigente y fecha de lectura como dato interno; no lo confunde con el KM histórico del mantenimiento seleccionado.
+L8| A05.04 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || detectarCambioBasesRespectoAResumen(fecha_actual,km_vigente) || Si fecha actual o KM vigente cambiaron respecto al resumen y afectan la vigencia de los objetivos, invalida la confirmación previa; cambio de la referencia histórica seleccionada corresponde a EA06.
+L9| A05.05 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || recalcularYValidarObjetivosSegunOrigen(criterio,origen_calculo,fecha_actual,km_vigente,referencia_historica,intervalos) || DESDE_HOY: recalcula objetivos usando fecha actual y KM vigente RF14. DESDE_MANTENIMIENTO: mantiene como base fecha/KM históricos del mantenimiento EXACTO elegido; revalida objetivos frente a fecha/KM vigentes, sin sustituir la referencia. Si el objetivo ya fue alcanzado aplica EA03; si cambió referencia histórica aplica EA06.
+L10| BLOQUE 2 — NUEVA REVISIÓN OBLIGATORIA — Mensajes 6–7
+L11| A05.06 || B2 || C_ControlAlerta || ────► (llamada) || I_ConfirmacionProgramacion || mostrarResumenProgramacionActualizado() || Muestra origen, base, objetivos y estado recalculados; exige revisión y una nueva confirmación explícita, sin guardar valores obsoletos.
+L12| A05.07 || B2 || I_ConfirmacionProgramacion || ────► (llamada) || AS_Usuario || visualizarResumenRecalculado() || El usuario recibe el resultado; no se modifica información no autorizada.
+L13| RESULTADO / PUNTO DE RETORNO
+L14| No se guarda con un resumen obsoleto: revisar bases según origen, recalcular si corresponde y obtener nueva confirmación.
+L15| REVISIÓN DOCUMENTAL: CONCILIADO CON RF22 DEL MAESTRO AUDITADO 2026-11-04  |  EF 53–55 y 76–80.

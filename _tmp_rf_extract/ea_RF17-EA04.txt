@@ -1,0 +1,23 @@
+L1| DIAGRAMA DE SECUENCIAS — RF17 — EA04 — Datos obligatorios inválidos o incompletos | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  14 mensajes  |  3 bloques  |  Origen EF pasos 42–51. Patrón BCE: Actor → Interfaz → Control → Entidad  |  14 pasos  |  3 bloques  |  Punto de activación: RF17-EF 42–51, al seleccionar Guardar con formulario incompleto/incorrecto. No se insertan registros, no se modifica km actual y se conserva el borrador.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — INTENTO DE REGISTRO CON DATOS INCONSISTENTES — Mensajes 1–3 — Mensajes 1–3
+L5| A04.01 || B1 || AS_Usuario || ────► (llamada) || I_RegistroMantenimiento || seleccionarGuardarMantenimiento() || El usuario pulsa Guardar aunque falte algún dato o exista un valor inválido.
+L6| A04.02 || B1 || I_RegistroMantenimiento || ────► (llamada) || C_ControlMantenimiento || enviarDatosMantenimiento(datos_editables,referencia_km_servicio) || El control recibe la fecha, tipo, servicio_otro condicional, taller, costo, recomendaciones y referencia segura de km.
+L7| A04.03 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ValidacionMantenimiento || validarDatosRegistro(datos_mantenimiento,km_servicio,contexto) || No confía solo en validaciones visuales.
+L8| BLOQUE 2 — 2 — VALIDACIONES QUE DETIENEN EL GUARDADO — Mensajes 4–10 — Mensajes 4–10
+L9| A04.04 || B2 || C_ValidacionMantenimiento || ↩ (auto-msg) || C_ValidacionMantenimiento || validarCamposObligatorios() || Verifica tipo registrable y fecha; si tipo=OTRO, exige «Especificar servicio» no vacío, independiente de Observaciones.
+L10| A04.05 || B2 || C_ValidacionMantenimiento || ↩ (auto-msg) || C_ValidacionMantenimiento || validarFechaServicioNoFutura() || La fecha del mantenimiento debe ser válida y no futura.
+L11| A04.06 || B2 || C_ValidacionMantenimiento || ↩ (auto-msg) || C_ValidacionMantenimiento || validarKmRealServicioPositivoYCorrespondiente() || Se requiere valor positivo del servicio y origen verificado; si fecha es histórica no se toma automáticamente el km actual.
+L12| A04.07 || B2 || C_ValidacionMantenimiento || ↩ (auto-msg) || C_ValidacionMantenimiento || validarCostoOpcionalSiExiste() || Costo opcional, pero si se introduce debe ser numérico y no negativo.
+L13| A04.08 || B2 || C_ValidacionMantenimiento || ↩ (auto-msg) || C_ValidacionMantenimiento || validarRecomendacionFuturaSiExiste() || Próxima fecha > fecha servicio; próximo km entero y > km REAL servicio, no necesariamente > km actual.
+L14| A04.09 || B2 || C_ValidacionMantenimiento || ↩ (auto-msg) || C_ValidacionMantenimiento || validarRepuestosTemporalesSiExisten() || Si activó EA03, revisa campos, cantidades positivas y precio unitario válido. Repuestos son opcionales.
+L15| A04.10 || B2 || C_ValidacionMantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarValidacionFallida(lista_errores_por_campo) || No llama a E_Mantenimiento ni inicia la transacción del EF.
+L16| BLOQUE 3 — 3 — MOSTRAR ERRORES Y PERMITIR CORRECCIÓN — Mensajes 11–14 — Mensajes 11–14
+L17| A04.11 || B3 || C_ControlMantenimiento || ────► (llamada) || I_RegistroMantenimiento || mostrarErroresSinPerderBorrador(lista_errores) || Resalta solamente campos con errores; mantiene datos correctos y repuestos temporales.
+L18| A04.12 || B3 || I_RegistroMantenimiento || ────► (llamada) || AS_Usuario || visualizarErroresDeRegistro() || El usuario identifica qué debe corregir.
+L19| A04.13 || B3 || AS_Usuario || ────► (llamada) || I_RegistroMantenimiento || corregirCamposYContinuar() || Puede completar fecha, km desde EA01, servicio_otro, costo, recomendaciones o repuestos.
+L20| A04.14 || B3 || I_RegistroMantenimiento || ────► (llamada) || C_ControlMantenimiento || reenviarBorradorCorregido(datos_corregidos) || Retorna a la validación normal RF17-EF sin crear registros duplicados.
+L21| RESULTADO / PUNTO DE RETORNO
+L22| Retorna al formulario RF17-EF mensaje 41 para corregir y luego reintentar EF 42–51; validación del tipo INACTIVO se documenta en EA05.
+L23| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF17_EA01_EA07_CORREGIDO_AUTOAUDITADO(2).xlsx   |   Punto EF: 42–51

@@ -1,0 +1,33 @@
+Smoke RF48 preferencias — probe AUD146 — 2026-11-08
+
+Entorno: backend :8081 (iniciar_backend_integracion_local.ps1 + JWT), emulator-5554, adb reverse.
+Cuenta: probe.integracion.local@example.invalid / Prueba Integracion / AUD146.
+Sin Francesca/AVB456. Sin outbox/FCM.
+
+A Abrir Perfil → Notificaciones externas
+- 02_perfil_hub / 10_perfil / 11_prefs / 03_prefs_abiertas PASS
+- Switches Mantenimiento/SOAT/Kilometraje + permiso + Guardar
+
+B EA01 todas OFF sin diálogo permiso
+- 13_ea01_saved: tres switches OFF + «Preferencias guardadas.» PASS
+- API putOff all false; notificaciones count estable (api_smoke_rf48.json) PASS
+
+C EA12/bandeja tras OFF (internals)
+- 16_bandeja: Pendientes de gestión: 2 (SOAT + MANT) PASS
+- Semántica RF48 OFF ≠ silenciar RF46 PASS
+
+D EA03 permiso ya CONCEDIDO
+- 35_ea03: MANT ON + Permiso CONCEDIDO + Preferencias guardadas (sin diálogo OS) PASS
+- Unit PreferenciasNotificacionViewModelTest.ea03 PASS
+
+E EA04 revocado en OS
+- Unit ea04_alAbrirRevocadoActualizaSoloPermiso PASS
+- API PATCH permiso-dispositivo DENEGADO PASS (api_smoke)
+- UI reopen tras pm revoke flaky (keyevent salió a launcher) — PARCIAL UI
+
+F EA05 fallo guardar
+- Unit ea05_falloGuardarRevierteSwitches PASS
+- UI offline (remove reverse) flaky misma navegación — PARCIAL UI
+
+Backend unit/MockMvc preferencias + NotificacionInternaService (sin gate) PASS.
+Android unit preferencias + notificaciones PASS.

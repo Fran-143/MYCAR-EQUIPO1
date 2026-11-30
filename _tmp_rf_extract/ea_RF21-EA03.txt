@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF21-EA03 — Bloqueo por alerta activa vinculada | RECORRIDO ALTERNATIVO
+L2| Patrón BCE · 7 mensajes · Origen EF: RF21 pasos 18–20 · Versión final conciliada
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — BLOQUEO POR DEPENDENCIA ACTIVA
+L5| A03.01 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlAlerta || verificarAusenciaVinculosActivos(id_mantenimiento) || Consulta transaccional antes de cambiar el mantenimiento.
+L6| A03.02 || B1 || C_ControlAlerta || ────► (llamada) || E_Alerta || consultarAlertasActivasConReferencia(id_mantenimiento) || Consulta las alertas activas referidas al mantenimiento.
+L7| A03.03 || B1 || E_Alerta || ◄ - - - - - (return) || C_ControlAlerta || retornarReferenciasActivas(lista) || Devuelve referencias activas sin modificar estados.
+L8| A03.04 || B1 || C_ControlAlerta || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVinculosActivos(lista) || Informa al control que hay dependencias.
+L9| A03.05 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || cancelarTransaccionSinCambios() || ROLLBACK: no cambiar mantenimiento, alertas ni historial.
+L10| A03.06 || B1 || C_ControlMantenimiento || ────► (llamada) || I_AnulacionMantenimiento || mostrarAnulacionBloqueada(lista) || Avisar que debe resolver primero las alertas desde una operación autorizada.
+L11| A03.07 || B1 || I_AnulacionMantenimiento || ────► (llamada) || AS_Usuario || visualizarAlertasVinculadas() || Conductor ve bloqueo e identificadores de alertas dependientes.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| No se anula ni reabre ninguna alerta. Las alertas REALIZADAS y ANULADAS son históricas cerradas y no bloquean por sí solas; este escenario aplica únicamente cuando la consulta devuelve por lo menos una alerta activa.
+L14| Restricción: solo alertas ACTIVAS bloquean la anulación por referencia histórica; este escenario documenta exclusivamente el bloqueo cuando efectivamente hay una referencia activa.

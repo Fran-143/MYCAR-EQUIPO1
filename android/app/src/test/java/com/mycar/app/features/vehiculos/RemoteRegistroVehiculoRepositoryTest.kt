@@ -26,6 +26,29 @@ class RemoteRegistroVehiculoRepositoryTest {
     @Test fun cupoRealSeDevuelveSinInventarDatos() = runBlocking<Unit> {
         assertEquals(0, RemoteRegistroVehiculoRepository(ApiPrueba()).cupo().registrados)
     }
+    @Test fun cupoPremiumConLimiteTresSeAcepta() = runBlocking<Unit> {
+        val api = ApiPrueba().apply {
+            cupoRespuesta = Response.success(CupoRegistroDto("PREMIUM", 3, 1, false))
+        }
+        val cupo = RemoteRegistroVehiculoRepository(api).cupo()
+        assertEquals("PREMIUM", cupo.plan)
+        assertEquals(3, cupo.limite)
+        assertTrue(cupo.puedeRegistrar)
+    }
+    @Test fun placaDuplicadaPropagaMensajeDelServidor() = runBlocking<Unit> {
+        val cuerpo = """{"codigo":"PLACA_DUPLICADA","mensaje":"Esta placa ya se encuentra registrada en MyCar","campos":["placa"]}"""
+        val api = ApiPrueba().apply {
+            cupoRespuesta = Response.error(409, cuerpo.toResponseBody("application/json".toMediaType()))
+        }
+        try {
+            RemoteRegistroVehiculoRepository(api).cupo()
+            fail("Se esperaba error")
+        } catch (error: FalloRegistroVehiculo) {
+            assertEquals("PLACA_DUPLICADA", error.codigo)
+            assertEquals("Esta placa ya se encuentra registrada en MyCar", error.mensajeServidor)
+            assertTrue(error.campos.contains("placa"))
+        }
+    }
     @Test fun errorNoJsonDeSesionSeConvierteEnSesionRequerida() = runBlocking<Unit> {
         val api = ApiPrueba().apply { cupoRespuesta = Response.error(401, "<html>Error</html>".toResponseBody("text/html".toMediaType())) }
         try { RemoteRegistroVehiculoRepository(api).cupo(); fail("Se esperaba error") }

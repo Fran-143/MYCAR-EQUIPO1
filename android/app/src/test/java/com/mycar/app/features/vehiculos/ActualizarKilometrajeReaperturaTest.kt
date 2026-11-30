@@ -32,7 +32,7 @@ class ActualizarKilometrajeReaperturaTest {
     @After fun clean() { Dispatchers.resetMain() }
 
     private class Repo(
-        var km: Int = 1000,
+        var km: Double = 1000.0,
         var fallar: Boolean = false,
         var registros: Int = 0,
         var estadoOperacion: String = "CONFIRMADA",
@@ -41,6 +41,7 @@ class ActualizarKilometrajeReaperturaTest {
     ) : ActualizarKilometrajeRepository {
         override suspend fun contexto(idVehiculo: Long) =
             ContextoKilometrajeDto(idVehiculo, 11L, km, "2026-10-28T12:00:00Z", 1, "ACTIVO")
+        override suspend fun listarLecturas(idVehiculo: Long) = emptyList<com.mycar.app.features.vehiculos.data.LecturaKilometrajeDto>()
         override suspend fun registrar(idVehiculo: Long, solicitud: SolicitudActualizarKmDto): ResultadoActualizarKmDto {
             ultimoIdRegistrado = solicitud.idOperacion
             if (fallar) throw IllegalStateException("Fallo de red")
@@ -55,6 +56,15 @@ class ActualizarKilometrajeReaperturaTest {
             } else null
             return EstadoOperacionKmDto(idOperacion, estadoOperacion, resultado)
         }
+        override suspend fun contextoCorreccion(idVehiculo: Long, idLectura: Long) =
+            throw UnsupportedOperationException()
+        override suspend fun corregir(
+            idVehiculo: Long,
+            idLectura: Long,
+            solicitud: com.mycar.app.features.vehiculos.data.SolicitudCorregirKmDto
+        ) = throw UnsupportedOperationException()
+        override suspend fun operacionCorreccion(idOperacion: UUID) =
+            throw UnsupportedOperationException()
     }
 
     @Test fun abrirNoEnviaActualizacion() = runTest(dispatcher) {
@@ -81,7 +91,7 @@ class ActualizarKilometrajeReaperturaTest {
         advanceUntilIdle()
         assertEquals(PasoKm.EDICION, segundo.estado.value.paso)
         assertNull(segundo.estado.value.kmConfirmado)
-        assertEquals(1500, segundo.estado.value.contexto?.kmActual)
+        assertEquals(1500.0, segundo.estado.value.contexto?.kmActual)
         assertNotEquals(PasoKm.EXITO, segundo.estado.value.paso)
     }
 
@@ -112,7 +122,7 @@ class ActualizarKilometrajeReaperturaTest {
     }
 
     @Test fun cambiarKmConOperacionPendienteNoDescartaSiYaConfirmo() = runTest(dispatcher) {
-        val repo = Repo(fallar = true, km = 1000)
+        val repo = Repo(fallar = true, km = 1000.0)
         val vm = ActualizarKilometrajeViewModel(5L, repo)
         advanceUntilIdle()
         vm.cambiarKm("1500")
@@ -125,13 +135,13 @@ class ActualizarKilometrajeReaperturaTest {
 
         // El servidor sí guardó; solo se perdió la respuesta.
         repo.fallar = false
-        repo.km = 1500
+        repo.km = 1500.0
         repo.estadoOperacion = "CONFIRMADA"
         vm.cambiarKm("1600")
         advanceUntilIdle()
 
         assertEquals(PasoKm.EXITO, vm.estado.value.paso)
-        assertEquals(1500, vm.estado.value.kmConfirmado)
+        assertEquals(1500.0, vm.estado.value.kmConfirmado)
         assertEquals(0, repo.registros)
         assertTrue(repo.consultasOperacion >= 1)
     }
@@ -152,7 +162,7 @@ class ActualizarKilometrajeReaperturaTest {
         advanceUntilIdle()
 
         assertEquals(op, vm.estado.value.idOperacion)
-        assertEquals("1500", vm.estado.value.kmNuevoTexto)
+        assertEquals("1500.00", vm.estado.value.kmNuevoTexto)
         assertEquals(PasoKm.ERROR, vm.estado.value.paso)
         assertEquals(0, repo.registros)
     }

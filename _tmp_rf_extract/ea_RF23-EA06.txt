@@ -1,0 +1,12 @@
+L1| DIAGRAMA DE SECUENCIAS — RF23 — EA06 — Cuenta sin licencia previa o sin alertas de licencia | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  4 mensajes  |  2 bloques  |  Origen EF pasos 1–6. La cuenta es ACTIVA pero no registra licencia propia vinculada a una alerta.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — CONSULTA DEL TITULAR AUTORIZADO — Mensajes 1–2
+L5| A06.01 || B1 || C_ControlAlerta || ────► (llamada) || E_Alerta || consultarAlertasLicenciaVisiblesDeTitular(idUsuarioAutenticado,categoria=LICENCIA) || Después de EF 72–79 autorizado; sin id_vehiculo ni km.
+L6| A06.02 || B1 || E_Alerta || ◄ - - - - - (return) || C_ControlAlerta || retornarAlertasLicenciaVisibles([]) || No hay licencia/alerta propia; no habilita alta en plan Free.
+L7| BLOQUE 2 — PANTALLA PERSONAL SIN DATOS — Mensajes 3–4
+L8| A06.03 || B2 || C_ControlAlerta || ────► (llamada) || I_Alertas || mostrarPestanaLicenciaSinRegistros() || No confundir vacío con prohibición de leer registros conservados.
+L9| A06.04 || B2 || I_Alertas || ────► (llamada) || AS_Usuario || visualizarSinAlertasLicencia() || El usuario recibe el resultado; no se modifica información no autorizada.
+L10| RESULTADO / PUNTO DE RETORNO
+L11| Se muestra pestaña LICENCIA vacía, sin exigir Premium para consulta de lo previamente conservado.
+L12| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF23 congelado   |   Punto EF: 2–6

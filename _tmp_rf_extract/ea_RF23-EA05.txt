@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF23 — EA05 — Fallo de reconciliación o notificación automática | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 10–18. Una actualización obligatoria de estado, historial o notificación falla antes de COMMIT.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — TRANSACCIÓN DE EVALUACIÓN — Mensajes 1–4
+L5| A05.01 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || iniciarReconciliacionTransaccionalYRevalidarEstados() || Deriva de EF 24–33 para vehículo o EF 60–69 en motor autónomo.
+L6| A05.02 || B1 || C_ControlAlerta || ────► (llamada) || E_HistorialAlerta || registrarTransicionesAutomaticasSiCorresponde(lista_transiciones) || [alt] Después de E_Alerta provisional se produce fallo de escritura del historial.
+L7| A05.03 || B1 || E_HistorialAlerta || ◄ - - - - - (return) || C_ControlAlerta || retornarErrorHistorialAlerta() || No se permite confirmar el estado de E_Alerta sin su transición obligatoria.
+L8| A05.04 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || revertirReconciliacionAlertaHistorialNotificacion() || ROLLBACK común para fallos en cualquiera de las tres entidades; no ejecutar dispatch externo.
+L9| BLOQUE 2 — SALIDA SIN ESTADO ENGAÑOSO — Mensajes 5–6
+L10| A05.05 || B2 || C_ControlAlerta || ────► (llamada) || I_Alertas || mostrarErrorActualizacionAlertas() || Se puede reintentar la consulta; no mostrar como confirmada una transición fallida.
+L11| A05.06 || B2 || I_Alertas || ────► (llamada) || AS_Usuario || visualizarErrorTemporalAlertas() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| Ejecuta ROLLBACK del lote; evita estados/notificaciones parcialmente sincronizados.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF23 congelado   |   Punto EF: 13–18

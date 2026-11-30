@@ -1,0 +1,45 @@
+L1| MYCAR · RF35 — Modificar taller registrado
+L2| DIAGRAMA BCE DE FLUJO • evento exitoso y alternativa • Actor: Usuario titular • CONSERVADO DEL ORIGINAL • ESTADO DE CÓDIGO POR VERIFICAR
+L3| Objetivo: El usuario modifica los datos autorizados de uno de sus talleres registrados; el sistema actualiza la ficha conservando sus relaciones con mantenimientos previos.
+L4| Excepción: Si el taller es ajeno o la información es inválida, se rechaza la edición.
+L6| Paso || Bloque || Objeto origen || Flecha || Objeto destino || Método / mensaje || Descripción / nota || Regla / trazabilidad
+L7| BLOQUE 1 · NAVEGACIÓN Y LISTA DE TALLERES (Pasos 1–10)
+L8| 1 || B1 || AS_Usuario || ───►  (llamada) || I_Inicio || seleccionarPestanaHistorial() || El usuario presiona la pestaña Historial en la barra inferior.
+L9| 2 || B1 || I_Inicio || ───►  (llamada) || C_Navegacion || solicitarVistaHistorialVehiculo() || La interfaz solicita cargar la vista Historial del vehículo, coherente con RF25.
+L10| 3 || B1 || C_Navegacion || ───►  (llamada) || I_HistorialVehiculo || mostrarVistaHistorialVehiculo() || El controlador de navegación solicita mostrar Historial.
+L11| 4 || B1 || I_HistorialVehiculo || ───►  (llamada) || AS_Usuario || visualizarVistaHistorialVehiculo() || El usuario visualiza Historial con las pestañas Mantenimientos, Kilometraje y Talleres.
+L12| 5 || B1 || AS_Usuario || ───►  (llamada) || I_HistorialVehiculo || seleccionarSeccionTalleres() || El usuario selecciona Talleres. El listado pertenece a la cuenta y no al vehículo seleccionado.
+L13| 6 || B1 || I_HistorialVehiculo || ───►  (llamada) || C_ControlTaller || solicitarListaTalleres(idUsuario) || La interfaz solicita los talleres activos de la cuenta.
+L14| 7 || B1 || C_ControlTaller || ───►  (llamada) || E_Taller || consultarTalleresActivosPorUsuario(idUsuario) || El controlador consulta los talleres propios activos.
+L15| 8 || B1 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarListaTalleres(listaTalleres) || La entidad devuelve la lista.
+L16| 9 || B1 || C_ControlTaller || ───►  (llamada) || I_Taller || mostrarListaTalleres(listaTalleres) || El controlador solicita mostrar la lista dentro de la pestaña Talleres.
+L17| 10 || B1 || I_Taller || ───►  (llamada) || AS_Usuario || visualizarListaTalleres() || El usuario visualiza sus talleres.
+L18| BLOQUE 2 · CONSULTA DEL TALLER (Pasos 11–19)
+L19| 11 || B2 || AS_Usuario || ───►  (llamada) || I_Taller || presionarMenuTaller(idTaller) || El usuario presiona el ícono de menú (⋮) en la tarjeta del taller.
+L20| 12 || B2 || I_Taller || ───►  (llamada) || AS_Usuario || mostrarMenuAccionesTaller() || La interfaz despliega el menú de acciones: Editar, Marcar como favorito, Eliminar.
+L21| 13 || B2 || AS_Usuario || ───►  (llamada) || I_Taller || seleccionarOpcionEditar() || El usuario selecciona "Editar" en el menú.
+L22| 14 || B2 || I_Taller || ───►  (llamada) || C_ControlTaller || solicitarDatosTaller(idUsuario,idTaller) || La interfaz solicita el taller propio.
+L23| 15 || B2 || C_ControlTaller || ───►  (llamada) || E_Taller || consultarTaller(idTaller) || El controlador consulta datos, propietario, estado y versión.
+L24| 16 || B2 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarDatosTaller(taller,idUsuarioPropietario,activo,versionTaller) || La entidad devuelve el taller.
+L25| 17 || B2 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarTallerPropioActivo(idUsuarioPropietario,idUsuario,activo) || El controlador confirma propiedad y estado activo.
+L26| 18 || B2 || C_ControlTaller || ───►  (llamada) || I_EditarTaller || mostrarFormularioEdicion(taller) || El controlador solicita mostrar los datos editables.
+L27| 19 || B2 || I_EditarTaller || ───►  (llamada) || AS_Usuario || visualizarFormularioEdicion() || El usuario visualiza el formulario prellenado.
+L28| BLOQUE 3 · EDICIÓN Y VALIDACIÓN (Pasos 20–26)
+L29| 20 || B3 || AS_Usuario || ───►  (llamada) || I_EditarTaller || modificarDatosTaller(nombre,telefono?,correo?,direccion?,notas?) || El usuario corrige uno o más campos: nombre y, opcionalmente, teléfono, correo, dirección o notas.
+L30| 21 || B3 || I_EditarTaller || ───►  (llamada) || AS_Usuario || habilitarBotonGuardarCambios() || La interfaz habilita el botón al mantener el nombre completo.
+L31| 22 || B3 || AS_Usuario || ───►  (llamada) || I_EditarTaller || presionarBotonGuardarCambios() || El usuario presiona "Guardar cambios".
+L32| 23 || B3 || I_EditarTaller || ───►  (llamada) || C_ControlTaller || enviarDatosActualizadosTaller(idTaller,versionTaller,nombre,telefono,correo,direccion,notas) || La interfaz envía los cambios.
+L33| 24 || B3 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarNombreObligatorio(nombre) || El nombre continúa siendo obligatorio.
+L34| 25 || B3 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarTelefonoSiInformado(telefono) || Si se informó teléfono, valida su formato.
+L35| 26 || B3 || C_ControlTaller || ↩  (auto-msg) || C_ControlTaller || validarCorreoSiInformado(correo) || Si se informó correo, valida que tenga un formato válido.
+L36| BLOQUE 4 · ACTUALIZACIÓN Y CONFIRMACIÓN (Pasos 27–30)
+L37| 27 || B4 || C_ControlTaller || ───►  (llamada) || E_Taller || actualizarTaller(idTaller,versionTaller,nombre,telefono,correo,direccion,notas) || La entidad actualiza el taller, incluido el correo opcional, sin alterar los mantenimientos históricos vinculados ni sus costos/descripciones.
+L38| 28 || B4 || E_Taller || ◄ ─ ─  (return) || C_ControlTaller || retornarTallerActualizado(datosTaller,nuevaVersionTaller) || La entidad confirma la modificación.
+L39| 29 || B4 || C_ControlTaller || ───►  (llamada) || I_Taller || mostrarListaTalleresActualizada(datosTaller) || Al ser una simple corrección de datos, el controlador vuelve directo a la lista actualizada, sin pantalla de confirmación aparte.
+L40| 30 || B4 || I_Taller || ───►  (llamada) || AS_Usuario || visualizarListaTalleresActualizada() || El usuario ve el taller con los datos ya corregidos.
+L41| ESCENARIO ALTERNATIVO / EXCEPCIÓN
+L42| EA1 || EA || AS_Usuario / Sistema || ───► || C_ControlValidacion || controlarExcepcion1() || Si el taller es ajeno o la información es inválida, se rechaza la edición. || No guardar datos no autorizados; aplicar RF según caso.
+L43| PRUEBA DE ACEPTACIÓN
+L44| DCET || Prueba || Actor / sistema || → || Resultado esperado || comprobarResultado() || Dado un taller propio, cuando confirma un nuevo teléfono válido, entonces el registro muestra el teléfono nuevo sin perder sus vínculos. || Prueba propuesta para validar antes de implementar.
+L45| FUENTE Y CAMBIOS
+L46| INFO || Origen || Excel original || → || RF35 || trazabilidad() || RF035-EF1 || Sin cambio de negocio, redacción normalizada.

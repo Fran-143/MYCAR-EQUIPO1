@@ -1,0 +1,37 @@
+L1| DIAGRAMA DE SECUENCIAS — RF20 — EA07 — Error al guardar modificaciones | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  26 mensajes  |  5 bloques  |  Origen EF pasos 32–33 (UPDATE y COMMIT). Patrón BCE: Actor → Interfaz → Control → Entidad  |  26 pasos  |  5 bloques  |  Se activa después de validar los campos y revalidar vehículo, mantenimiento y taller si el UPDATE falla o el COMMIT no tiene respuesta definitiva.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — ENVÍO VÁLIDO Y REVALIDACIÓN FINAL — Mensajes 1–13 — Mensajes 1–13
+L5| A07.01 || B1 || AS_Usuario || ────► (llamada) || I_EditarMantenimiento || seleccionarGuardarCambios() || El usuario introduce únicamente taller, costo y observaciones válidos.
+L6| A07.02 || B1 || I_EditarMantenimiento || ────► (llamada) || C_ControlMantenimiento || enviarCambiosPermitidos(id_mantenimiento,id_taller,costo,observaciones) || La interfaz remite únicamente campos editables.
+L7| A07.03 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || validarSoloCamposEditablesYCosto() || Valida coste, campos protegidos y datos permitidos.
+L8| A07.04 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || revalidarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Justo antes del UPDATE, estado/propiedad del vehículo se revalidan.
+L9| A07.05 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Consulta persistida reciente.
+L10| A07.06 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoActivo(datos) || Solo un ACTIVO propio puede continuar.
+L11| A07.07 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVehiculoActivo(datos) || Bloquear si falló revalidación.
+L12| A07.08 || B1 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || verificarMantenimientoRealizadoUsuario(id_usuario,id_mantenimiento,id_vehiculo) || Revalida que siga REALIZADO y vinculado al mismo vehículo al momento del UPDATE.
+L13| A07.09 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarMantenimientoVigente(REALIZADO) || No modificar si se anuló o cambió acceso después de abrir formulario.
+L14| A07.10 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlTaller || revalidarTallerSeleccionado(id_usuario,id_taller) || [opt: solo si se eligió un taller NUEVO no nulo] comprobar ACTIVO y propiedad antes de guardar; omitir todo el fragmento para Sin taller o conservar taller original.
+L15| A07.11 || B1 || C_ControlTaller || ────► (llamada) || E_Taller || consultarTallerActivoUsuario(id_usuario,id_taller) || [opt: solo taller NUEVO] No permitir id_taller ajeno/inactivo.
+L16| A07.12 || B1 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarTallerVigente(datos) || Resultado válido solo con taller propio ACTIVO.
+L17| A07.13 || B1 || C_ControlTaller || ◄ - - - - - (return) || C_ControlMantenimiento || retornarTallerValidado(datos) || Taller verificado.
+L18| BLOQUE 2 — 2 — INICIO COMÚN DE LA TRANSACCIÓN — SIN RESULTADO DECLARADO — Mensajes 14–14 — Mensajes 14–14
+L19| A07.14 || B2 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || iniciarTransaccionEdicion(id_operacion) || Transacción identificable y única para un mantenimiento REALIZADO del usuario; no anunciar éxito todavía.
+L20| BLOQUE 3 — 3 — [ALT A] ERROR CONFIRMADO DEL UPDATE — ROLLBACK — Mensajes 15–17 — Mensajes 15–17
+L21| A07.15 || B3 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || actualizarDatosComplementariosSiRealizado(id_mantenimiento,id_taller,costo,observaciones) || [alt A] El UPDATE falla antes de COMMIT, devuelve error conocido o cero filas por concurrencia.
+L22| A07.16 || B3 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarErrorActualizacion(codigo) || No llega al COMMIT ni a la rama B.
+L23| A07.17 || B3 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || revertirTransaccionYConservarDatosAnteriores() || [alt A] ROLLBACK confirmado; no se guardan campos nuevos ni se altera histórico.
+L24| BLOQUE 4 — 4 — [ALT B] UPDATE CORRECTO Y RESPUESTA INCIERTA DEL COMMIT — Mensajes 18–23 — Mensajes 18–23
+L25| A07.18 || B4 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || actualizarDatosComplementariosSiRealizado(id_mantenimiento,id_taller,costo,observaciones) || [alt B, excluye A] UPDATE aplicado dentro de transacción; aún NO significa COMMIT confirmado.
+L26| A07.19 || B4 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarUpdateExitosoFilasAfectadas(1) || El mantenimiento sigue siendo REALIZADO y corresponde al usuario; no cambian repuestos, km ni alertas.
+L27| A07.20 || B4 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || intentarConfirmarTransaccion(id_operacion) || [alt B] Se emite COMMIT, pero se pierde o vuelve ambigua su respuesta. No asumir rollback o éxito.
+L28| A07.21 || B4 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || bloquearReintentoCiegoYMarcarResultadoIncierto() || [alt B] Deshabilita reintentos automáticos hasta conocer la persistencia, conservando id_operacion.
+L29| A07.22 || B4 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || consultarEstadoPersistidoTrasCommitIncierto(id_mantenimiento,id_operacion) || [alt B] Reconciliar con lectura persistida fiable, versión o id_operacion.
+L30| A07.23 || B4 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarEstadoPersistencia(confirmado_o_no_confirmado_o_desconocido) || Si no se puede verificar, el estado permanece INCIERTO; no mostrar éxito.
+L31| BLOQUE 5 — 5 — SALIDA COMPARTIDA — INFORMACIÓN SEGURA — Mensajes 24–26 — Mensajes 24–26
+L32| A07.24 || B5 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || resolverResultadoEdicion(error_confirmado,exito_verificado,incierto) || [join A|B] A: fallo conocido y rollback; B: éxito SOLO si reconciliación confirma, error si confirma no guardado, incierto si no se puede verificar.
+L33| A07.25 || B5 || C_ControlMantenimiento || ────► (llamada) || I_EditarMantenimiento || mostrarResultadoGuardadoSeguro(estado) || Muestra error confirmado, éxito verificado o pendiente de verificación, nunca éxito prematuro.
+L34| A07.26 || B5 || I_EditarMantenimiento || ────► (llamada) || AS_Usuario || visualizarEstadoActualizacion() || No se permiten duplicaciones por reintento ciego ni cambios fuera de los tres campos editables.
+L35| RESULTADO / PUNTO DE RETORNO
+L36| Ramas [alt A/B] EXCLUYENTES. A: UPDATE falla y rollback conocido. B: UPDATE responde éxito, COMMIT incierto exige reconciliar estado antes de mostrar éxito/reintentar.
+L37| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: actualización y COMMIT

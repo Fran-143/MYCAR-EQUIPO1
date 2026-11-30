@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA12 — Tipo de mantenimiento desactivado o no permitido | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 20–23, 68–71. Tipo desaparece, se desactiva o ya no está admitido antes de guardar.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — VALIDAR TIPO DEL CATÁLOGO ACTIVO — Mensajes 1–4
+L5| A12.01 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlTipoMantenimiento || revalidarTipoMantenimientoActivoPermitido(id_tipo) || Se origina en EF 20–23 o 68–71, no confía en catálogo inicial.
+L6| A12.02 || B1 || C_ControlTipoMantenimiento || ────► (llamada) || E_TipoMantenimiento || consultarTipoMantenimientoActivo(id_tipo) || RF62 puede desactivar tipos; CITV fuera de este catálogo no se admite.
+L7| A12.03 || B1 || E_TipoMantenimiento || ◄ - - - - - (return) || C_ControlTipoMantenimiento || retornarTipoInactivoONoPermitido() || La entidad devuelve el resultado al controlador solicitante.
+L8| A12.04 || B1 || C_ControlTipoMantenimiento || ◄ - - - - - (return) || C_ControlAlerta || retornarTipoRechazado() || Invalida programación pendiente antes de persistir.
+L9| BLOQUE 2 — RESELECCIÓN SIN ESCRITURA — Mensajes 5–6
+L10| A12.05 || B2 || C_ControlAlerta || ────► (llamada) || I_ProgramarAlerta || mostrarTipoNoDisponibleYCatalogoActual() || Preserva el resto del borrador compatible; nunca crea una alerta de tipo inactivo.
+L11| A12.06 || B2 || I_ProgramarAlerta || ────► (llamada) || AS_Usuario || visualizarTiposVigentes() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| No permite programar; solicita elegir otro tipo ACTIVO.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF22 congelado   |   Punto EF: 20–23, 68–71

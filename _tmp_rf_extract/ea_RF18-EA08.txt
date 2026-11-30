@@ -1,0 +1,11 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18-EA08 — Criterios de filtrado inválidos | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Boundary → Control → Entity. Originado en antiguo RF26-EA03; adaptado a RF18, pasos 7–13. Los filtros se aplican a Mantenimientos sin alterar las pestañas funcionales Kilometraje ni Talleres.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — CRITERIOS DE FILTRADO INVÁLIDOS — Mensajes 1–5
+L5| A08.01 || B1 || AS_Usuario || ────► (llamada) || I_HistorialMantenimiento || seleccionarCriterioInvalido() || Filtro tipo u orden no permitido, inválido u obsoleto en consulta.
+L6| A08.02 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || validarCriteriosFiltro(tipo,orden) || Solicita validar criterios de RF18.
+L7| A08.03 || B1 || C_HistorialMantenimiento || ↺ (automensaje) || C_HistorialMantenimiento || rechazarCriteriosInvalidos() || No consulta ni altera mantenimientos.
+L8| A08.04 || B1 || C_HistorialMantenimiento || ◄ - - - - - (return) || I_HistorialMantenimiento || retornarErrorCriterios() || Devuelve mensaje de validación.
+L9| A08.05 || B1 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || mostrarFiltroInvalido() || Permite corregir el tipo u orden; histórico desactivado con registros sigue disponible.
+L10| RESULTADO / RETORNO
+L11| Retorna al selector RF18-EF paso 8; no se ejecuta filtrado inválido.

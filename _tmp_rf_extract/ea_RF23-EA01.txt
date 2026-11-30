@@ -1,0 +1,12 @@
+L1| DIAGRAMA DE SECUENCIAS — RF23 — EA01 — No hay vehículo activo disponible para consulta vehicular | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  4 mensajes  |  2 bloques  |  Origen EF pasos 5–12. El usuario tiene vehículos inactivos o carece de vehículo activo para pestaña VEHÍCULOS.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — DETERMINAR VEHÍCULO DE CONSULTA — Mensajes 1–2
+L5| A01.01 || B1 || I_Alertas || ────► (llamada) || C_ControlAlerta || solicitarAlertasVehiculoUsuario(id_usuario) || Proviene de abrir la pestaña VEHÍCULOS del EF 5–12.
+L6| A01.02 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || validarVehiculoActivoParaConsulta(datosVehiculo) || El vehículo inactivo no permite consulta de alertas vehiculares bajo RF23; no confundir con Historial RF25.
+L7| BLOQUE 2 — ESTADO INFORMATIVO SIN BLOQUEO DE LICENCIA — Mensajes 3–4
+L8| A01.03 || B2 || C_ControlAlerta || ────► (llamada) || I_Alertas || mostrarVehiculosSinActivosParaAlertas() || No consulta alertas para vehículo inactivo y no bloquea la pestaña LICENCIA.
+L9| A01.04 || B2 || I_Alertas || ────► (llamada) || AS_Usuario || visualizarPestanaVehiculosVacia() || El usuario recibe el resultado; no se modifica información no autorizada.
+L10| RESULTADO / PUNTO DE RETORNO
+L11| Muestra estado vacío vehicular; LICENCIA sigue disponible independientemente.
+L12| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF23 congelado   |   Punto EF: 5–12

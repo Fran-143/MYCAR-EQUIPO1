@@ -1,0 +1,17 @@
+L1| DIAGRAMA DE SECUENCIAS — RF24 — EA01 — Actualizar o verificar kilometraje desde RF14 | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  9 mensajes  |  2 bloques  |  Origen EF pasos 34–45, 70–74. El usuario necesita actualizar kilometraje o aportar referencia histórica antes del registro.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — ACCIÓN VOLUNTARIA DE KILOMETRAJE — Mensajes 1–7
+L5| A01.01 || B1 || AS_Usuario || ────► (llamada) || I_RegistroMantenimiento || seleccionarActualizarKm() || Solo cuando el usuario activa opción externa al EF; no modifica alerta ni mantenimiento todavía.
+L6| A01.02 || B1 || I_RegistroMantenimiento || ────► (llamada) || C_ControlMantenimiento || solicitarGestionKilometrajeRF14(id_vehiculo,fecha_servicio) || La interfaz remite la acción al controlador para su validación; no realiza escrituras por sí sola.
+L7| A01.03 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlKilometraje || solicitarContextoKmParaFechaServicio(id_vehiculo,fecha_servicio) || Debe usar validación temporal de RF17-EA01; RF14 no permite lectura retroactiva.
+L8| A01.04 || B1 || C_ControlKilometraje || ────► (llamada) || E_Kilometraje || consultarLecturasValidasYContextoHistorico(id_vehiculo,fecha_servicio) || Si servicio histórico, no reutilizar km actual posterior como km del servicio.
+L9| A01.05 || B1 || E_Kilometraje || ◄ - - - - - (return) || C_ControlKilometraje || retornarContextoLecturasServicio(lecturas,lectura_vigente) || La entidad devuelve el resultado al controlador solicitante.
+L10| A01.06 || B1 || C_ControlKilometraje || ◄ - - - - - (return) || C_ControlMantenimiento || retornarContextoKmServicio(lecturas,lectura_vigente) || Un nuevo km actual solo es persistido mediante RF14 y su confirmación independiente. Al regresar a RF24 se conserva el borrador de mantenimiento DESDE_ALERTA, incluida la lista de repuestos, y se actualiza exclusivamente el contexto kilométrico validado.
+L11| A01.07 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || verificarKilometrajeServicioSnapshot() || Se fija dato del servicio válido antes de guardar RF24, sin cambiar vehículo/tipo de alerta.
+L12| BLOQUE 2 — RETORNO AL FORMULARIO — Mensajes 8–9
+L13| A01.08 || B2 || C_ControlMantenimiento || ────► (llamada) || I_RegistroMantenimiento || mostrarKilometrajeServicioVerificado() || No marca alerta REALIZADA aún; continúa RF24-EF en pasos 46–49 tras revisión.
+L14| A01.09 || B2 || I_RegistroMantenimiento || ────► (llamada) || AS_Usuario || visualizarKmServicioActualizado() || El usuario recibe el resultado; no se modifica información no autorizada.
+L15| RESULTADO / PUNTO DE RETORNO
+L16| RF14 conserva su propio flujo; RF24 no guarda km equivocado y vuelve con referencia verificada.
+L17| REVISIÓN DOCUMENTAL ACTUALIZADA 23/10/2026: RF24-EA01. Ajustes documentales de EF y BD; pruebas de servicio y transacciones pendientes.

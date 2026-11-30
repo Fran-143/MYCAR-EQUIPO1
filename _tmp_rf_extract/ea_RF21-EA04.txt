@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF21-EA04 — Bloqueo por alerta activa creada concurrentemente | RECORRIDO ALTERNATIVO
+L2| Patrón BCE · 7 mensajes · Origen RF21-EF pasos 18–21 · Se detecta una alerta activa vinculada después del primer chequeo, antes de confirmar la anulación. ROLLBACK, nunca anulación parcial.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — BLOQUEO POR DEPENDENCIA ACTIVA
+L5| A04.01 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlAlerta || verificarAusenciaVinculosActivos(id_mantenimiento) || Consulta transaccional antes de cambiar el mantenimiento.
+L6| A04.02 || B1 || C_ControlAlerta || ────► (llamada) || E_Alerta || consultarAlertasActivasConReferencia(id_mantenimiento) || Consulta las alertas activas referidas al mantenimiento.
+L7| A04.03 || B1 || E_Alerta || ◄ - - - - - (return) || C_ControlAlerta || retornarReferenciasActivas(lista) || Devuelve referencias activas sin modificar estados.
+L8| A04.04 || B1 || C_ControlAlerta || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVinculosActivos(lista) || Informa al control que hay dependencias.
+L9| A04.05 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || cancelarTransaccionSinCambios() || ROLLBACK: no cambiar mantenimiento, alertas ni historial.
+L10| A04.06 || B1 || C_ControlMantenimiento || ────► (llamada) || I_AnulacionMantenimiento || mostrarAnulacionBloqueada(lista) || Avisar que debe resolver primero las alertas desde una operación autorizada.
+L11| A04.07 || B1 || I_AnulacionMantenimiento || ────► (llamada) || AS_Usuario || visualizarAlertasVinculadas() || Conductor ve bloqueo e identificadores de alertas dependientes.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| Una referencia activa creada concurrentemente impide el COMMIT; se revierte la modificación del mantenimiento y no se alteran alertas.
+L14| Retorno: mensaje de dependencia activa y consulta de alertas vinculadas; el RF responsable de anular una alerta manualmente queda por identificar.

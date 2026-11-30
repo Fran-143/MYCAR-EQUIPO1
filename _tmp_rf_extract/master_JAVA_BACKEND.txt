@@ -1,0 +1,68 @@
+L1| N.º línea || Código Java (copiar todas las líneas en orden)
+L2| 1 || import java.util.ArrayList;
+L3| 2 || import java.util.List;
+L4| 3 || import java.util.regex.Pattern;
+L5| 4 ||  
+L6| 5 || /** Validaciones locales de formato. NO consultan SUNARP ni autentican una TIVE. */
+L7| 6 || public final class ValidadorVehicularMyCar {
+L8| 7 ||     private ValidadorVehicularMyCar() { }
+L9| 8 ||  
+L10| 9 ||     private static final Pattern VIN = Pattern.compile("^[A-HJ-NPR-Z0-9]{17}$");
+L11| 10 ||     private static final Pattern MOTOR = Pattern.compile("^[A-Z0-9 -]{5,15}$");
+L12| 11 ||     private static final Pattern SERIE_ALFANUMERICA = Pattern.compile("^[A-Z0-9]+$");
+L13| 12 ||     private static final Pattern PLACA = Pattern.compile(
+L14| 13 ||         "^(?:[A-Z][0-9][A-Z][0-9]{3}|[A-Z]{3}[0-9]{3})$");
+L15| 14 ||     public static final int MIN_SERIE_PREDETERMINADO = 6;
+L16| 15 ||  
+L17| 16 ||     public static boolean vinValido(String vin) {
+L18| 17 ||         return vin != null && VIN.matcher(vin).matches();
+L19| 18 ||     }
+L20| 19 ||     public static boolean motorValido(String codigoMotor) {
+L21| 20 ||         return codigoMotor != null && MOTOR.matcher(codigoMotor).matches();
+L22| 21 ||     }
+L23| 22 ||     public static boolean serieValida(String serie, int minimoSerie) {
+L24| 23 ||         if (minimoSerie < 1) throw new IllegalArgumentException("minimoSerie debe ser >= 1");
+L25| 24 ||         return serie != null && serie.length() >= minimoSerie
+L26| 25 ||                && SERIE_ALFANUMERICA.matcher(serie).matches();
+L27| 26 ||     }
+L28| 27 ||     public static boolean placaValida(String placa) {
+L29| 28 ||         return placa != null && PLACA.matcher(placa).matches();
+L30| 29 ||     }
+L31| 30 ||     private static boolean informado(String valor) {
+L32| 31 ||         return valor != null && !valor.isEmpty();
+L33| 32 ||     }
+L34| 33 ||  
+L35| 34 ||     /**
+L36| 35 ||      * Se ejecuta en el backend antes de cualquier INSERT/UPDATE.
+L37| 36 ||      * Si se adjunta TIVE, VIN, motor y serie son obligatorios.
+L38| 37 ||      * Si no se adjunta TIVE, esos tres campos pueden omitirse, pero si se informan
+L39| 38 ||      * deben pasar el mismo validador. La placa siempre es obligatoria.
+L40| 39 ||      * No se normaliza a mayusculas: el dato mal escrito se rechaza.
+L41| 40 ||      */
+L42| 41 ||     public static List<String> validarAltaOEdicion(
+L43| 42 ||             String vin, String codigoMotor, String numeroSerie, String placa,
+L44| 43 ||             boolean conTive, int minimoSerie) {
+L45| 44 ||         List<String> errores = new ArrayList<>();
+L46| 45 ||         if (!placaValida(placa))
+L47| 46 ||             errores.add("PLACA_INVALIDA: usar A1B234 o ABC123, exactamente 6 caracteres");
+L48| 47 ||         if ((conTive || informado(vin)) && !vinValido(vin))
+L49| 48 ||             errores.add("VIN_INVALIDO: 17 caracteres A-Z/0-9, sin I, O ni Q");
+L50| 49 ||         if ((conTive || informado(codigoMotor)) && !motorValido(codigoMotor))
+L51| 50 ||             errores.add("MOTOR_INVALIDO: 5-15 caracteres A-Z/0-9, guiones y espacios");
+L52| 51 ||         if ((conTive || informado(numeroSerie)) && !serieValida(numeroSerie, minimoSerie))
+L53| 52 ||             errores.add("SERIE_INVALIDA: alfanumerica mayuscula, minimo configurable");
+L54| 53 ||         return errores;
+L55| 54 ||     }
+L56| 55 ||  
+L57| 56 ||     /** Comparación de valores declarados en la TIVE; no prueba autenticidad. */
+L58| 57 ||     public static List<String> validarCoincidenciaTive(
+L59| 58 ||             String vinVehiculo, String placaVehiculo, String vinTive, String placaTive) {
+L60| 59 ||         List<String> errores = new ArrayList<>();
+L61| 60 ||         if (!vinValido(vinTive) || !vinTive.equals(vinVehiculo))
+L62| 61 ||             errores.add("TIVE_VIN_NO_COINCIDE");
+L63| 62 ||         if (informado(placaTive) && (!placaValida(placaTive)
+L64| 63 ||                                   || !placaTive.equals(placaVehiculo)))
+L65| 64 ||             errores.add("TIVE_PLACA_NO_COINCIDE");
+L66| 65 ||         return errores;
+L67| 66 ||     }
+L68| 67 || }

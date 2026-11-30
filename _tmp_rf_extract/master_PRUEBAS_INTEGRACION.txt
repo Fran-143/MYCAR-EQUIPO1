@@ -1,0 +1,25 @@
+L1| ID || RF conectados || Escenario (Dado) || Acción (Cuando) || Resultado exacto (Entonces) || Tipo || Estado de ejecución
+L2| INT01 || RF01→RF08 || Cuenta nueva creada con FREE || Registrar primer vehículo || 1 vehículo, 1 lectura INICIAL, 1 configuración KM; 1 principal ACTIVO || MVP || Pendiente de ejecutar
+L3| INT02 || RF08→RF54 || Vehículo propio con VIN válido sin TIVE || Adjuntar TIVE coincidente || Se guarda una sola TIVE por idVehiculo, sin alterar VIN || MVP / según fase || Pendiente de ejecutar
+L4| INT03 || RF08 || Vehículo nuevo con placa ABC123 || Guardar registro || Acepta la placa de 6 caracteres LLLNNN || MVP || Pendiente de ejecutar
+L5| INT04 || RF08 || Vehículo con placa A1B234 || Guardar registro || Acepta la placa de 6 caracteres LNLNNN || MVP || Pendiente de ejecutar
+L6| INT05 || RF08 / RF54 || VIN contiene O, I o Q || Registrar vehículo con TIVE || Devuelve error VIN y no crea TIVE ni vehículo parcial || MVP / según fase || Pendiente de ejecutar
+L7| INT06 || RF08 / RF54 || Motor MTR_123 o serie de 5 caracteres || Registrar TIVE || Rechaza ambos y no inserta TIVE || MVP / según fase || Pendiente de ejecutar
+L8| INT07 || RF11 / RF56 || Vehículo con TIVE || Intentar cambiar VIN o motor desde RF11/API || Rechaza; RF56 admite motor/serie válidos sin divergencia || MVP / según fase || Pendiente de ejecutar
+L9| INT08 || RF12 / RF13 || 2 vehículos activos, A principal || Desactivar A sin cambiar principal || Rechaza con indicación de usar RF13; A sigue ACTIVO || MVP / según fase || Pendiente de ejecutar
+L10| INT09 || RF12 / RF13 || Un único vehículo activo principal || Desactivarlo || Vehículo INACTIVO, cero principales activos; historial intacto || MVP / según fase || Pendiente de ejecutar
+L11| INT10 || RF08 / RF12 || Plan FREE, 1 vehículo inactivo || Intentar registrar segundo vehículo || Rechaza LIMIT_FREE (cuentan activos+inactivos) || MVP || Pendiente de ejecutar
+L12| INT11 || RF14 / RF16 || Última lectura de km vigente || Registrar inferior o corrección no autorizada || RF14 rechaza valores inferiores/iguales sin alterar historial. RF16 permite rectificar solo la última lectura con motivo de 5–200 caracteres y kmPenultimo < kmCorregido < kmUltimo; auditoría y sin nueva lectura RF14. || MVP / según fase || Pendiente de ejecutar
+L13| INT12 || RF17 / RF22 || Mantenimiento con recomendación futura || Guardar sin confirmar alerta adicional || Guarda servicio, sin alerta inventada || MVP / según fase || Pendiente de ejecutar
+L14| INT13 || RF22 / RF23 || Alerta confirmada por AMBOS || Alcanza primero criterio temporal || Evaluador cambia estado una vez; consulta RF23 no escribe || MVP / según fase || Pendiente de ejecutar
+L15| INT14 || RF24 / RF47 || Notificación pendiente de mantenimiento || Marcar LEÍDA || Solo leído=true, alerta NO realizada || MVP / según fase || Pendiente de ejecutar
+L16| INT15 || RF24 / RF17 || Alerta apta con mantenimiento registrado desde ella || Guardar atención || Mantenimiento REALIZADO y alerta REALIZADA en un solo COMMIT || MVP / según fase || Pendiente de ejecutar
+L17| INT16 || RF29 / RF30 || MVP con FREE || Abrir Planes/Suscripciones || Premium dice Próximamente; no inicia cobro ni muestra pagos ficticios || MVP || Pendiente de ejecutar
+L18| INT17 || RF51 / RF52 || Plan FREE sin licencia || Entrar a Licencia || No inicia proveedor, no crea licencia; consulta muestra vacío || MVP || Pendiente de ejecutar
+L19| INT18 || RF61 / RF66 || TIVE propia y VIN erróneo; evidencia válida || Enviar y aprobar corrección || Una incidencia; VIN corregido y auditado, sin discrepancia en TIVE || Según fase || Pendiente de ejecutar
+L20| INT19 || RF61 / RF66 || Caso en revisión del vehículo X || Crear otra solicitud para X con VIN distinto || Rechaza caso concurrente; permanece el primero || Según fase || Pendiente de ejecutar
+L21| INT20 || RF61 || Aprobación VIN válida || Simular fallo escritura de auditoría || Rollback VIN/copia TIVE/estado caso || Según fase || Pendiente de ejecutar
+L22| INT21 || RF59 / RF02 || Usuario suspendido con sesión previa || Consultar API con token anterior || Acceso denegado hasta reactivación por admin y nuevo login || Según fase || Pendiente de ejecutar
+L23| INT22 || RF62 / RF17 || Tipo de mantenimiento ya usado en historial || Desactivar tipo || Tipo no seleccionable para nuevos, historial visible || Según fase || Pendiente de ejecutar
+L24| INT23 || RF41 || Vehículo con VIN/TIVE/SOAT || Generar ficha pública compartible || PDF no revela VIN, TIVE, motor, serie ni documentos || Según fase || Pendiente de ejecutar
+L25| INT24 || RF63 / RF64 || Usuario A crea incidente GENERAL || Usuario B consulta idCaso A || API devuelve denegación sin mostrar datos A || Según fase || Pendiente de ejecutar

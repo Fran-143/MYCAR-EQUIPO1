@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA10 — Fallo al guardar o confirmar alerta manual | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 63 y 84–93. Error en alerta, historial, notificación interna obligatoria o COMMIT.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — TRANSACCIÓN Y ESCRITURA FALLIDA — Mensajes 1–4
+L5| A10.01 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || continuarRegistroAtomicoEnTransaccionEF63() || La transacción ÚNICA comenzó al confirmar en RF22 EF paso 63. Este EA continúa ese contexto, sin iniciar un segundo BEGIN. Inserción, historial y aviso interno obligatorio se confirman juntos en paso 93.
+L6| A10.02 || B1 || C_ControlAlerta || ────► (llamada) || E_Alerta || guardarAlertaManual(datos_validados) || [alt A] Simula error de escritura al guardar la alerta; no obtiene id persistido confirmado.
+L7| A10.03 || B1 || E_Alerta || ◄ - - - - - (return) || C_ControlAlerta || retornarErrorPersistenciaAlerta() || [alt A] Una escritura falló; las ramas B de historial/COMMIT se tratan como puntos alternativos, nunca consecutivos.
+L8| A10.04 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || revertirRegistroAlertaAtomico() || Si una escritura obligatoria falla antes del COMMIT, hacer ROLLBACK. Si el resultado del COMMIT es incierto, consultar el estado persistido antes de reintentar para evitar duplicados.
+L9| BLOQUE 2 — RESULTADO SEGURO — Mensajes 5–6
+L10| A10.05 || B2 || C_ControlAlerta || ────► (llamada) || I_ProgramarAlerta || mostrarErrorGuardadoAlerta() || [alt B: fallo de COMMIT incierto] consultar resultado real antes de habilitar un reintento; evitar duplicados por idempotencia.
+L11| A10.06 || B2 || I_ProgramarAlerta || ────► (llamada) || AS_Usuario || visualizarFalloProgramacion() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| Reversión conjunta; nunca muestra alta confirmada sin certeza.
+L14| REVISIÓN DOCUMENTAL: CONCILIADO CON RF22 DEL MAESTRO AUDITADO 2026-11-04  |  EF 63 y 84–93.

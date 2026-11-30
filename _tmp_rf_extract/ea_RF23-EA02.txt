@@ -1,0 +1,19 @@
+L1| DIAGRAMA DE SECUENCIAS — RF23 — EA02 — Cambiar vehículo activo en la pestaña VEHÍCULOS | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  11 mensajes  |  2 bloques  |  Origen EF pasos 5–16. El usuario selecciona otro vehículo ACTIVO propio desde el selector.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — ELECCIÓN Y VALIDACIÓN DEL NUEVO VEHÍCULO — Mensajes 1–6
+L5| A02.01 || B1 || AS_Usuario || ────► (llamada) || I_Alertas || seleccionarVehiculoAlertas(id_vehiculo_nuevo) || Cambio voluntario en pestaña VEHÍCULOS; no modifica vehículo principal.
+L6| A02.02 || B1 || I_Alertas || ────► (llamada) || C_ControlAlerta || solicitarCambioVehiculoAlertas(id_usuario,id_vehiculo_nuevo) || La interfaz remite la acción al controlador para su validación; no realiza escrituras por sí sola.
+L7| A02.03 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlVehiculo || validarVehiculoActivoUsuario(id_usuario,id_vehiculo_nuevo) || Valida que pertenezca al usuario y siga ACTIVO.
+L8| A02.04 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo_nuevo) || Si falla, mismo rechazo de RF23-EA01; nunca mostrar datos ajenos.
+L9| A02.05 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoValidado(datos_vehiculo) || La entidad devuelve el resultado al controlador solicitante.
+L10| A02.06 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlAlerta || retornarVehiculoActivo(datos_vehiculo) || Solo continuar con vehículo autorizado.
+L11| BLOQUE 2 — CONSULTA DE ALERTAS DEL VEHÍCULO SELECCIONADO — Mensajes 7–11
+L12| A02.07 || B2 || C_ControlAlerta || ────► (llamada) || E_Alerta || consultarAlertasVisiblesVehiculoUsuario(id_usuario,id_vehiculo_nuevo) || Solo MANTENIMIENTO/SOAT; excluir ANULADA de vista Todas.
+L13| A02.08 || B2 || E_Alerta || ◄ - - - - - (return) || C_ControlAlerta || retornarAlertasVisiblesVehiculo(lista_alertas) || La entidad devuelve el resultado al controlador solicitante.
+L14| A02.09 || B2 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || prepararAlertasVisiblesYOrdenadas(lista_alertas) || Para estados vigentes reutilizar motor RF23-EF pasos 3–9 antes de mostrar resultados; no saltar reconciliación cuando corresponda.
+L15| A02.10 || B2 || C_ControlAlerta || ────► (llamada) || I_Alertas || mostrarPestanaVehiculos(datos_vehiculo,alertas_vigentes) || Se muestra el nuevo vehículo; las alertas LICENCIA no se mezclan.
+L16| A02.11 || B2 || I_Alertas || ────► (llamada) || AS_Usuario || visualizarAlertasNuevoVehiculo() || El usuario recibe el resultado; no se modifica información no autorizada.
+L17| RESULTADO / PUNTO DE RETORNO
+L18| Carga solo MANTENIMIENTO/SOAT del nuevo vehículo; conserva contexto separado de LICENCIA.
+L19| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF23 congelado   |   Punto EF: 5–16

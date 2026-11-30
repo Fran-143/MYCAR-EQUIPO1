@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA03 — Datos inválidos u objetivos ya alcanzados | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 52–55 y 80. [alt A] Configuración/OTRO inválidos; [alt B] objetivo de fecha o km no futuro frente a valores vigentes.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — VALIDAR ENTRADAS DE LA PROGRAMACIÓN — Mensajes 1–4
+L5| A03.01 || B1 || AS_Usuario || ────► (llamada) || I_ProgramarAlerta || ingresarConfiguracion(criterio,unidad,intervalo,servicio_otro) || [alt A/B] Recibe criterio, intervalos, origen de cálculo, referencia elegida si corresponde y servicio OTRO. Los datos inválidos deben señalarse sin sustituir la selección del usuario.
+L6| A03.02 || B1 || I_ProgramarAlerta || ────► (llamada) || C_ControlAlerta || solicitarRevisionProgramacion(datos_configuracion) || La interfaz remite la acción al controlador para su validación; no realiza escrituras por sí sola.
+L7| A03.03 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || validarConfiguracionYObjetivosNoAlcanzados(criterio,origen_calculo,datos_configuracion,fecha_objetivo,km_objetivo,fecha_actual,km_vigente) || [alt A] Valida SEMANAS/MESES, intervalos positivos, criterio y OTRO no vacío. [alt B, tras calcular desde el origen seleccionado] POR_TIEMPO exige fecha_objetivo > fecha actual del servidor; POR_KM exige km_objetivo > km vigente RF14; AMBOS exige ambos. No confundir km histórico BASE con km vigente para comparar.
+L8| A03.04 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || prepararErroresConfiguracion(campos_invalidos) || Si falla [alt A], no calcular objetivos; si falla [alt B], no continuar desde los objetivos calculados. En ambos casos, no consultar duplicidad ni guardar alerta.
+L9| BLOQUE 2 — MENSAJES CORREGIBLES — Mensajes 5–6
+L10| A03.05 || B2 || C_ControlAlerta || ────► (llamada) || I_ProgramarAlerta || marcarCamposInvalidos(campos_invalidos) || Señala intervalo, servicio, criterio u objetivo no futuro según corresponda; conserva los datos válidos para corregir manualmente.
+L11| A03.06 || B2 || I_ProgramarAlerta || ────► (llamada) || AS_Usuario || visualizarErroresYCorregir() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| Regresa al formulario para corregir configuración/origen/intervalos; no guarda la alerta. Objetivos ya alcanzados requieren nueva revisión.
+L14| REVISIÓN DOCUMENTAL: CONCILIADO CON RF22 DEL MAESTRO AUDITADO 2026-11-04  |  EF 52–55 y 80.

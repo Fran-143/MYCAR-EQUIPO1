@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA02 — Sin kilometraje válido para criterio POR KM/AMBOS | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 52, 77. Criterio requiere última lectura RF14 válida y no se dispone de ninguna.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — DETECCIÓN DE REFERENCIA OBLIGATORIA — Mensajes 1–4
+L5| A02.01 || B1 || I_ProgramarAlerta || ────► (llamada) || C_ControlAlerta || solicitarRevisionProgramacion(datos_configuracion) || Continuación del EF en mensajes 50–52; el usuario ha elegido POR KILOMETRAJE o AMBOS.
+L6| A02.02 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || validarConfiguracionManual(criterio,intervalos,km_vigente_o_NULL) || El control detecta km_vigente=NULL; POR TIEMPO no activaría esta rama.
+L7| A02.03 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlKilometraje || solicitarUltimaLecturaValidaRF14(id_vehiculo) || Confirma ausencia de una lectura RF14 efectiva.
+L8| A02.04 || B1 || C_ControlKilometraje || ◄ - - - - - (return) || C_ControlAlerta || retornarKilometrajeAusente() || Devuelve el resultado de la comprobación o consulta al controlador de origen.
+L9| BLOQUE 2 — VOLVER AL FORMULARIO SIN GUARDAR — Mensajes 5–6
+L10| A02.05 || B2 || C_ControlAlerta || ────► (llamada) || I_ProgramarAlerta || mostrarFaltaKilometrajeParaProgramar() || No habilita «Actualizar km» dentro de RF22.
+L11| A02.06 || B2 || I_ProgramarAlerta || ────► (llamada) || AS_Usuario || visualizarIndicacionActualizarDesdeRF14() || El usuario puede salir a RF14 y volver a programar; no se calcula objetivo ficticio.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| No guarda alerta; indica registrar kilometraje desde RF14 fuera de RF22.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF22 congelado   |   Punto EF: 52, 77

@@ -61,6 +61,20 @@ class RegistrationValidatorTest {
         for (date in listOf("29/02/2003", "31/04/1995", "1995-01-01", ""))
             assertNull(date, RegistrationValidator.birthDate(date))
     }
+    @Test fun birthDateInputAutoInsertsSlashes() {
+        assertEquals("11/12/2007", RegistrationValidator.formatBirthDateInput("11122007"))
+        assertEquals("11/12/2007", RegistrationValidator.formatBirthDateInput("11/12/2007"))
+        assertEquals("11/", RegistrationValidator.formatBirthDateInput("11"))
+        assertEquals("11/12/", RegistrationValidator.formatBirthDateInput("1112"))
+        assertEquals("01/02/2003", RegistrationValidator.formatBirthDateInput("01a02b2003xxx"))
+        assertEquals(10, RegistrationValidator.formatBirthDateInput("111220079999").length)
+        assertNotNull(RegistrationValidator.birthDate(RegistrationValidator.formatBirthDateInput("11122007")))
+    }
+    @Test fun inputLimitsCapCodePoints() {
+        assertEquals(100, RegistrationValidator.limitCodePoints("A".repeat(150), RegistrationValidator.MAX_NOMBRE).length)
+        assertEquals(254, RegistrationValidator.limitCodePoints("a".repeat(300), RegistrationValidator.MAX_CORREO).length)
+        assertEquals(64, RegistrationValidator.limitCodePoints("x".repeat(80), RegistrationValidator.MAX_CONTRASENA).length)
+    }
     @Test fun minimumAgeUsesLimaRatherThanDeviceDay() {
         assertFalse("fechaNacimiento" in errors(form.copy(fechaNacimiento = "26/10/2008")))
         assertTrue("fechaNacimiento" in errors(form.copy(fechaNacimiento = "27/10/2008")))

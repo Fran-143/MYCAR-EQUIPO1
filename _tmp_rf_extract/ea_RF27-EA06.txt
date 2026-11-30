@@ -1,0 +1,17 @@
+L1| DIAGRAMA DE SECUENCIAS — RF27 — EA06 — Canal de compartición no disponible o usuario no comparte | RECORRIDO ALTERNATIVO
+L2| Patrón BCE | 9 mensajes | 2 bloques excluyentes [alt A/B] | EF26 51–56 (compartir opcional 53–56). ServicioCompartirDispositivo es control externo del dispositivo. Solo WhatsApp; no se asegura envío automático.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — [ALT A] VOLVER SIN COMPARTIR — Mensajes 1–2
+L5| A06.01 || B1 || AS_Usuario || ────► (llamada) || I_ExportarHistorial || seleccionarVolverDesdeVistaPrevia() || [alt A] Decide terminar sin compartir después del EF 51–52.
+L6| A06.02 || B1 || I_ExportarHistorial || ────► (llamada) || AS_Usuario || visualizarVistaPreviaSinCompartir() || [alt A] No se llama al sistema de compartir.
+L7| BLOQUE 2 — [ALT B] FALLO AL ABRIR WHATSAPP — EXCLUYE A — Mensajes 3–9
+L8| A06.03 || B2 || AS_Usuario || ────► (llamada) || I_ExportarHistorial || seleccionarCompartirWhatsApp() || [alt B] Selecciona únicamente WhatsApp desde la vista previa existente (EF53). Se reutiliza el mismo PDF temporal ya generado; la vista previa ofrece solo WhatsApp.
+L9| A06.04 || B2 || I_ExportarHistorial || ────► (llamada) || C_ReporteHistorial || solicitarCompartirWhatsApp(archivo_pdf,nombre_archivo) || [alt B] Envía el mismo archivo temporal y su nombre automático al controlador, como EF54; no regenera el PDF.
+L10| A06.05 || B2 || C_ReporteHistorial || ↩ (auto-msg) || C_ReporteHistorial || verificarDisponibilidadWhatsAppParaCompartir() || [alt B] Comprobación de disponibilidad del único canal WhatsApp. Es una validación interna auxiliar del EA; EF55 realiza el intento efectivo de apertura. Si la comprobación no puede anticipar el fallo, el error se detecta al intentar abrir WhatsApp.
+L11| A06.06 || B2 || C_ReporteHistorial || ────► (llamada) || ServicioCompartirDispositivo || abrirWhatsAppConPDF(archivo_pdf,nombre_archivo) || [alt B] Intenta abrir WhatsApp con el PDF temporal, igual que EF55. MyCar no selecciona destinatario ni envía automáticamente.
+L12| A06.07 || B2 || ServicioCompartirDispositivo || ◄ - - - - - (return) || C_ReporteHistorial || retornarWhatsAppNoDisponible(ERROR_NO_DISPONIBLE) || [alt B] La aplicación WhatsApp no pudo abrirse o no está disponible. Este es el retorno alternativo del EF56; el PDF temporal sigue disponible en la vista previa.
+L13| A06.08 || B2 || C_ReporteHistorial || ────► (llamada) || I_ExportarHistorial || mostrarWhatsAppNoDisponibleMantenerPDF() || [alt B] Informa fallo de apertura de WhatsApp y conserva la vista previa con el mismo PDF; ofrece Volver o reintentar WhatsApp sin regenerarlo. No propone otro canal.
+L14| A06.09 || B2 || I_ExportarHistorial || ────► (llamada) || AS_Usuario || visualizarAvisoWhatsAppNoDisponible() || [alt B] El usuario visualiza el aviso. MyCar no confirma el envío ni altera mantenimientos ni el PDF.
+L15| RESULTADO / PUNTO DE RETORNO
+L16| [alt A/B excluyentes] Volver desde vista previa sin compartir, o intentar WhatsApp y manejar fallo de apertura conservando el PDF temporal para Volver o reintentar WhatsApp; no se regenera ni envía automáticamente.
+L17| REVISIÓN DOCUMENTAL: CORREGIDO Y AUTOAUDITADO | EF RF27 51–56; WhatsApp en 53–56 | ServicioCompartirDispositivo como control externo; 9 mensajes y 2 ramas conservados.

@@ -1,0 +1,17 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18 — EA04 — Vehículo inexistente o no autorizado | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  9 mensajes  |  2 bloques  |  Origen EF pasos 3–4. Patrón BCE: Actor → Interfaz → Control → Entidad  |  9 pasos  |  2 bloques  |  Se activa cuando RF18-EF valida un vehículo seleccionado (mensajes 9–12 o B4 27–30) y ya no existe/no pertenece al usuario.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — SOLICITUD Y COMPROBACIÓN DE PROPIEDAD — Mensajes 1–5 — Mensajes 1–5
+L5| A04.01 || B1 || AS_Usuario || ────► (llamada) || I_HistorialVehiculo || seleccionarVehiculo(id_vehiculo_solicitado) || Puede provenir del selector que estaba visible o de una selección inválida de contexto.
+L6| A04.02 || B1 || I_HistorialVehiculo || ────► (llamada) || C_ControlVehiculo || validarVehiculoSeleccionado(id_usuario,id_vehiculo_solicitado) || Comprueba propiedad; no basta con que la opción haya aparecido antes.
+L7| A04.03 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoUsuario(id_usuario,id_vehiculo_solicitado) || Consulta limitada a usuario autenticado y vehículo pedido.
+L8| A04.04 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoNoEncontradoOAjeno() || No se devuelven datos del vehículo ajeno.
+L9| A04.05 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || I_HistorialVehiculo || retornarVehiculoSeleccionado(valido=false) || La vista no asigna el identificador rechazado al estado seleccionado.
+L10| BLOQUE 2 — 2 — BLOQUEO DE CONSULTA Y PRESENTACIÓN — Mensajes 6–9 — Mensajes 6–9
+L11| A04.06 || B2 || I_HistorialVehiculo || ────► (llamada) || C_HistorialMantenimiento || rechazarRecargaHistorialNoAutorizada() || Evita usar tarjetas o consultas del vehículo no autorizado. Conserva la selección válida previa si existe.
+L12| A04.07 || B2 || C_HistorialMantenimiento || ↩ (auto-msg) || C_HistorialMantenimiento || conservarContextoAnteriorOSinSeleccion() || Si la selección inicial era inválida, no mostrar historial; si fue cambio, conservar el anterior.
+L13| A04.08 || B2 || C_HistorialMantenimiento || ────► (llamada) || I_HistorialVehiculo || mostrarAvisoVehiculoNoDisponible() || Avisa sin revelar datos y mantiene o limpia selección según contexto.
+L14| A04.09 || B2 || I_HistorialVehiculo || ────► (llamada) || AS_Usuario || visualizarAvisoSinAcceso() || Puede volver a elegir vehículo propio; no se ejecuta la carga RF18-EF 1–13 para el rechazado.
+L15| RESULTADO / PUNTO DE RETORNO
+L16| No consulta E_Mantenimiento para el vehículo rechazado; si venía de cambio de selector, conserva el historial anterior.
+L17| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: 9–12; 27–30

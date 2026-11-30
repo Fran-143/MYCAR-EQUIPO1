@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF27 — EA04 — Vehículo no autorizado o no disponible | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 7–10, 25–28. El vehículo no pertenece al usuario o dejó de existir; inactivo propio sí es exportable.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — COMPROBAR PROPIEDAD DEL VEHÍCULO — Mensajes 1–4
+L5| A04.01 || B1 || C_ReporteHistorial || ────► (llamada) || C_ControlVehiculo || validarVehiculoHistorialUsuario(id_usuario,id_vehiculo) || Revalidación al abrir o justo antes de consultar datos de exportación.
+L6| A04.02 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoUsuario(id_usuario,id_vehiculo) || ACTIVO/INACTIVO propios son válidos; vehículo ajeno o eliminado no.
+L7| A04.03 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoInexistenteOAjeno() || La entidad devuelve el resultado al controlador solicitante.
+L8| A04.04 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || C_ReporteHistorial || retornarVehiculoNoAutorizado() || Detener consultas; nunca usar un vehículo de otra cuenta.
+L9| BLOQUE 2 — SALIDA SIN PDF — Mensajes 5–6
+L10| A04.05 || B2 || C_ReporteHistorial || ────► (llamada) || I_ExportarHistorial || mostrarVehiculoNoDisponible() || No se genera PDF ni se intenta abrir WhatsApp; no hay archivo para compartir.
+L11| A04.06 || B2 || I_ExportarHistorial || ────► (llamada) || AS_Usuario || visualizarRechazoExportacion() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| No incluye información ajena en PDF.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF27 congelado   |   Punto EF: 7–10, 25–28

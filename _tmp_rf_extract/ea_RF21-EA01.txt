@@ -1,0 +1,25 @@
+L1| DIAGRAMA DE SECUENCIAS — RF21 — EA01 — CANCELAR LA ANULACIÓN DEL MANTENIMIENTO | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  16 mensajes  |  3 bloques  |  Origen EF pasos 10–12. Patrón BCE: Actor → Interfaz → Control → Entidad  |  16 mensajes  |  3 bloques  |  Se activa en la confirmación del EF RF21 (pasos 10–12): usuario elige «Cancelar»; ninguna escritura.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — SOLICITUD Y VALIDACIÓN INICIAL — Mensajes 1–9
+L5| A01.01 || B1 || AS_Usuario || ────► (llamada) || I_DetalleMantenimiento || seleccionarAnularMantenimiento(id_mantenimiento) || Desde detalle RF19, el usuario pulsa «Anular registro»; el botón solo está disponible para REALIZADO y vehículo ACTIVO.
+L6| A01.02 || B1 || I_DetalleMantenimiento || ────► (llamada) || C_ControlMantenimiento || solicitarAnulacionMantenimiento(id_usuario,id_mantenimiento) || Solicita validar y preparar la anulación; no modifica ningún registro.
+L7| A01.03 || B1 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || consultarMantenimientoAnulableUsuario(id_usuario,id_mantenimiento) || Consulta propiedad, estado REALIZADO y vínculos (alertas, origen_km, id_kilometraje opcional).
+L8| A01.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarDatosMantenimiento(datos_mantenimiento) || Devuelve el registro y su kilometraje_servicio histórico; conserva repuestos.
+L9| A01.05 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || validarEstadoAnulable(datos_mantenimiento.estado) || Verifica estado REALIZADO y habilitación antes de continuar.
+L10| A01.06 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || validarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Solicita validar vehículo propio y ACTIVO.
+L11| A01.07 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Consulta persistida del vehículo.
+L12| A01.08 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoValidado(datos_vehiculo) || Devuelve vehículo propio y ACTIVO.
+L13| A01.09 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVehiculoActivo(datos_vehiculo) || Permite abrir el modal de confirmación.
+L14| BLOQUE 2 — 2 — CONFIRMACIÓN DE ANULACIÓN — Mensajes 10–11
+L15| A01.10 || B2 || C_ControlMantenimiento || ────► (llamada) || I_AnulacionMantenimiento || mostrarConfirmacionAnulacion(datos_mantenimiento) || Advierte que el registro queda ANULADO, pero siguen consultables kilometraje del servicio y repuestos.
+L16| A01.11 || B2 || I_AnulacionMantenimiento || ────► (llamada) || AS_Usuario || visualizarConfirmacionAnulacion() || Muestra «Cancelar» y «Anular registro».
+L17| BLOQUE 3 — 3 — DECISIÓN DE CANCELAR — Mensajes 12–16
+L18| A01.12 || B3 || AS_Usuario || ────► (llamada) || I_AnulacionMantenimiento || seleccionarCancelarAnulacion() || El usuario descarta la confirmación; no envía confirmarAnulacionMantenimiento().
+L19| A01.13 || B3 || I_AnulacionMantenimiento || ────► (llamada) || C_ControlMantenimiento || cancelarSolicitudAnulacion(id_mantenimiento) || Informa cancelación del borrador de operación, no una anulación persistida.
+L20| A01.14 || B3 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || descartarSolicitudSinAbrirTransaccion() || No se inicia la transacción ni se tocan mantenimiento, alertas, repuestos o kilometraje.
+L21| A01.15 || B3 || C_ControlMantenimiento || ────► (llamada) || I_DetalleMantenimiento || mantenerDetalleMantenimiento(datos_mantenimiento) || Cierra el modal y conserva la consulta del detalle.
+L22| A01.16 || B3 || I_DetalleMantenimiento || ────► (llamada) || AS_Usuario || visualizarDetalleSinCambios() || Registro sigue REALIZADO; puede consultarse o editarse según reglas RF19/RF20.
+L23| RESULTADO / PUNTO DE RETORNO
+L24| El usuario cancela la anulación: el mantenimiento sigue REALIZADO; no se ejecutan cambios en BD.
+L25| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF21_EA01_EA05_Escenarios_Alternativos(2).xlsx   |   Punto EF: 10–12

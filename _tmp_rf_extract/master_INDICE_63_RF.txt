@@ -1,0 +1,66 @@
+L1| MYCAR · 63 RF CORREGIDOS + DIAGRAMAS DE FLUJO
+L2| 63 requerimientos vigentes con flujos BCE tabulares por hoja. Códigos RF01–RF66 (RF26, RF49 y RF57 absorbidos). Diseño revisado; cumplimiento del código no verificado.
+L4| # || Código || Módulo || Nombre corregido || Tipo de cambio || Actor || Hoja detallada || Flujo detallado || Código de origen
+L5| 1 || RF01 || Cuenta y acceso || Registrar usuario en la aplicación || REDACCIÓN NORMALIZADA || Visitante || RF01 || Ver hoja RF01 || RF01
+L6| 2 || RF02 || Cuenta y acceso || Iniciar sesión según rol || AJUSTE FUNCIONAL || Usuario o administrador || RF02 || Ver hoja RF02 || RF02
+L7| 3 || RF03 || Cuenta y acceso || Recuperar acceso a la cuenta || REDACCIÓN NORMALIZADA || Usuario sin sesión || RF03 || Ver hoja RF03 || RF03
+L8| 4 || RF04 || Cuenta y acceso || Actualizar datos personales || AJUSTE FUNCIONAL || Usuario || RF04 || Ver hoja RF04 || RF04
+L9| 5 || RF05 || Cuenta y acceso || Cambiar contraseña || REDACCIÓN NORMALIZADA || Usuario autenticado || RF05 || Ver hoja RF05 || RF05
+L10| 6 || RF06 || Cuenta y acceso || Cerrar sesión || REDACCIÓN NORMALIZADA || Usuario autenticado || RF06 || Ver hoja RF06 || RF06
+L11| 7 || RF07 || Cuenta y acceso || Solicitar eliminación de cuenta (30 días) || REDACCIÓN NORMALIZADA || Usuario autenticado || RF07 || Ver hoja RF07 || RF07
+L12| 8 || RF08 || Vehículos || Registrar vehículo || AJUSTE FUNCIONAL: validar TIVE opcional || Usuario titular || RF08 || Ver hoja RF08 || RF08
+L13| 9 || RF09 || Vehículos || Consultar vehículos registrados || REDACCIÓN NORMALIZADA || Usuario autenticado || RF09 || Ver hoja RF09 || RF09
+L14| 10 || RF10 || Vehículos || Consultar detalle del vehículo || REDACCIÓN NORMALIZADA || Usuario titular || RF10 || Ver hoja RF10 || RF10
+L15| 11 || RF11 || Vehículos || Actualizar datos generales del vehículo || AJUSTE FUNCIONAL || Usuario titular || RF11 || Ver hoja RF11 || RF11
+L16| 12 || RF12 || Vehículos || Cambiar estado operativo de un vehículo || AJUSTE FUNCIONAL || Usuario titular || RF12 || Ver hoja RF12 || RF12
+L17| 13 || RF13 || Vehículos || Establecer vehículo principal || REDACCIÓN NORMALIZADA || Usuario titular || RF13 || Ver hoja RF13 || RF13
+L18| 14 || RF14 || Kilometraje || Actualizar kilometraje || REDACCIÓN NORMALIZADA || Usuario titular || RF14 || Ver hoja RF14 || RF14
+L19| 15 || RF15 || Kilometraje || Consultar historial de kilometraje || AJUSTE FUNCIONAL || Usuario titular || RF15 || Ver hoja RF15 || RF15
+L20| 16 || RF16 || Kilometraje || Rectificar la última lectura de kilometraje (intervalo estricto, motivo y auditoría) || CAMBIO FUNCIONAL APROBADO · 2026-11-06 · Ver RF16_VALIDACIONES || Usuario titular || RF16 || Ver hoja RF16 || RF16
+L21| 17 || RF17 || Mantenimiento e historial || Registrar mantenimiento realizado || REDACCIÓN NORMALIZADA || Usuario titular || RF17 || Ver hoja RF17 || RF17
+L22| 18 || RF18 || Mantenimiento e historial || Consultar historial de mantenimiento || AJUSTE FUNCIONAL || Usuario titular || RF18 || Ver hoja RF18 || RF18
+L23| 19 || RF19 || Mantenimiento e historial || Consultar detalle de mantenimiento || REDACCIÓN NORMALIZADA || Usuario titular || RF19 || Ver hoja RF19 || RF19
+L24| 20 || RF20 || Mantenimiento e historial || Modificar mantenimiento registrado || REDACCIÓN NORMALIZADA || Usuario titular || RF20 || Ver hoja RF20 || RF20
+L25| 21 || RF21 || Mantenimiento e historial || Anular mantenimiento registrado || REDACCIÓN NORMALIZADA || Usuario titular || RF21 || Ver hoja RF21 || RF21
+L26| 22 || RF22 || Alertas preventivas || Programar alerta preventiva manual || REDACCIÓN NORMALIZADA || Usuario titular || RF22 || Ver hoja RF22 || RF22
+L27| 23 || RF23 || Alertas preventivas || Consultar alertas y evaluación automática diaria || AJUSTE FUNCIONAL || Usuario || RF23 || Ver hoja RF23 || RF23
+L28| 24 || RF24 || Alertas preventivas || Atender alerta de mantenimiento || REDACCIÓN NORMALIZADA || Usuario titular || RF24 || Ver hoja RF24 || RF24
+L29| 25 || RF25 || Mantenimiento e historial || Consultar historial integral del vehículo || AJUSTE FUNCIONAL || Usuario titular || RF25 || Ver hoja RF25 || RF25
+L30| 26 || RF27 || Mantenimiento e historial || Exportar historial de mantenimientos || REDACCIÓN NORMALIZADA || Usuario titular || RF27 || Ver hoja RF27 || RF27
+L31| 27 || RF28 || Planes y suscripción || Consultar planes disponibles || REDACCIÓN NORMALIZADA || Usuario autenticado || RF28 || Ver hoja RF28 || RF28
+L32| 28 || RF29 || Planes y suscripción || Contratar plan premium || REDACCIÓN NORMALIZADA || Usuario autenticado || RF29 || Ver hoja RF29 || RF29
+L33| 29 || RF30 || Planes y suscripción || Consultar estado de suscripción || REDACCIÓN NORMALIZADA || Usuario autenticado || RF30 || Ver hoja RF30 || RF30
+L34| 30 || RF31 || SOAT || Registrar información del soat del vehículo || REDACCIÓN NORMALIZADA || Usuario titular || RF31 || Ver hoja RF31 || RF31
+L35| 31 || RF32 || SOAT || Actualizar información del soat || REDACCIÓN NORMALIZADA || Usuario titular || RF32 || Ver hoja RF32 || RF32
+L36| 32 || RF33 || SOAT || Configurar recordatorio de vencimiento del soat || REDACCIÓN NORMALIZADA || Usuario titular || RF33 || Ver hoja RF33 || RF33
+L37| 33 || RF34 || Talleres || Registrar taller asociado || REDACCIÓN NORMALIZADA || Usuario autenticado || RF34 || Ver hoja RF34 || RF34
+L38| 34 || RF35 || Talleres || Modificar taller registrado || REDACCIÓN NORMALIZADA || Usuario titular || RF35 || Ver hoja RF35 || RF35
+L39| 35 || RF36 || Talleres || Retirar taller del catálogo || REDACCIÓN NORMALIZADA || Usuario titular || RF36 || Ver hoja RF36 || RF36
+L40| 36 || RF37 || Talleres || Marcar taller como favorito || REDACCIÓN NORMALIZADA || Usuario titular || RF37 || Ver hoja RF37 || RF37
+L41| 37 || RF38 || Perfil e imágenes || Registrar foto de perfil || REDACCIÓN NORMALIZADA || Usuario autenticado || RF38 || Ver hoja RF38 || RF38
+L42| 38 || RF39 || Perfil e imágenes || Actualizar foto de perfil || REDACCIÓN NORMALIZADA || Usuario autenticado || RF39 || Ver hoja RF39 || RF39
+L43| 39 || RF40 || Perfil e imágenes || Eliminar foto de perfil || REDACCIÓN NORMALIZADA || Usuario autenticado || RF40 || Ver hoja RF40 || RF40
+L44| 40 || RF41 || Vehículos || Compartir información pública del vehículo || REDACCIÓN NORMALIZADA || Usuario titular || RF41 || Ver hoja RF41 || RF41
+L45| 41 || RF42 || Vehículos || Registrar imagen del vehículo || REDACCIÓN NORMALIZADA || Usuario titular || RF42 || Ver hoja RF42 || RF42
+L46| 42 || RF43 || Vehículos || Actualizar imagen del vehículo || REDACCIÓN NORMALIZADA || Usuario titular || RF43 || Ver hoja RF43 || RF43
+L47| 43 || RF44 || Kilometraje || Configurar recordatorios de kilometraje || AJUSTE FUNCIONAL || Usuario || RF44 || Ver hoja RF44 || RF44
+L48| 44 || RF45 || Vehículos || Eliminar imagen del vehículo || REDACCIÓN NORMALIZADA || Usuario titular || RF45 || Ver hoja RF45 || RF45
+L49| 45 || RF46 || Notificaciones || Consultar y filtrar notificaciones || AJUSTE FUNCIONAL || Usuario || RF46 || Ver hoja RF46 || RF46
+L50| 46 || RF47 || Notificaciones || Marcar notificación como leída || AJUSTE FUNCIONAL || Usuario || RF47 || Ver hoja RF47 || RF47
+L51| 47 || RF48 || Notificaciones || Configurar preferencias de notificaciones externas || REDACCIÓN NORMALIZADA || Usuario autenticado || RF48 || Ver hoja RF48 || RF48
+L52| 48 || RF50 || Inicio || Consultar resumen de Inicio || AJUSTE FUNCIONAL || Usuario || RF50 || Ver hoja RF50 || RF50
+L53| 49 || RF51 || Licencia || Registrar licencia || REDACCIÓN NORMALIZADA || Usuario autenticado || RF51 || Ver hoja RF51 || RF51
+L54| 50 || RF52 || Licencia || Consultar licencia || REDACCIÓN NORMALIZADA || Usuario autenticado || RF52 || Ver hoja RF52 || RF52
+L55| 51 || RF53 || Cuenta y acceso || Reactivar cuenta dentro de los 30 días calendario || REDACCIÓN NORMALIZADA || Usuario en período de recuperación || RF53 || Ver hoja RF53 || RF53
+L56| 52 || RF54 || TIVE y soporte || Registrar TIVE del vehículo || AJUSTE FUNCIONAL || Usuario titular || RF54 || Ver hoja RF54 || RF54
+L57| 53 || RF55 || TIVE y soporte || Consultar TIVE del vehículo || AJUSTE FUNCIONAL || Usuario titular || RF55 || Ver hoja RF55 || RF55
+L58| 54 || RF56 || TIVE y soporte || Actualizar datos documentales permitidos de la TIVE || AJUSTE FUNCIONAL || Usuario titular || RF56 || Ver hoja RF56 || RF56
+L59| 55 || RF58 || Administración || Consultar usuarios registrados || REDACCIÓN NORMALIZADA || Administrador autorizado || RF58 || Ver hoja RF58 || RF58
+L60| 56 || RF59 || Administración || Gestionar suspensión administrativa de cuenta || AJUSTE FUNCIONAL || Administrador autorizado || RF59 || Ver hoja RF59 || RF59
+L61| 57 || RF60 || Administración || Supervisar suscripciones y verificar estado || REDACCIÓN NORMALIZADA || Administrador autorizado || RF60 || Ver hoja RF60 || RF60
+L62| 58 || RF61 || Administración || Atender incidencias y solicitudes autorizadas de soporte || AJUSTE FUNCIONAL || Administrador o agente de soporte autorizado || RF61 || Ver hoja RF61 || RF61
+L63| 59 || RF62 || Administración || Administrar catálogo de tipos de mantenimiento || AJUSTE FUNCIONAL || Administrador autorizado || RF62 || Ver hoja RF62 || RF62
+L64| 60 || RF63 || Soporte e incidencias || Reportar incidencia general desde el perfil || AJUSTE FUNCIONAL || Usuario autenticado || RF63 || Ver hoja RF63 || RF63
+L65| 61 || RF64 || Soporte e incidencias || Consultar incidencias y solicitudes de soporte || AJUSTE FUNCIONAL || Usuario autenticado || RF64 || Ver hoja RF64 || RF64
+L66| 62 || RF65 || Vehículos || Eliminar vehículo (post-MVP, pendiente) || REDACCIÓN NORMALIZADA || Usuario titular || RF65 || Ver hoja RF65 || RF65
+L67| 63 || RF66 || TIVE y soporte || Solicitar corrección de VIN asociado a TIVE mediante soporte || NUEVO || Usuario titular || RF66 || Ver hoja RF66 || RF66

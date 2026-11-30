@@ -1,6 +1,7 @@
 package backend.talleres.dao;
 
 import backend.talleres.model.DatosTaller.Taller;
+import backend.talleres.model.DatosTaller.TallerGlobal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -11,29 +12,38 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class TallerJdbcDao implements TallerDao {
+    private static final String COLS = """
+            id_taller, nombre, telefono, correo, direccion, notas,
+            estado, favorito, version_fila, creado_utc, origen, tiene_whatsapp, id_taller_global
+            """;
+
     private final JdbcTemplate jdbc;
 
     public TallerJdbcDao(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @Override
-    public List<Taller> listarActivos(long idUsuario) {
+    public List<Taller> listarActivos(long idUsuario, String filtroOrigen) {
+        String origen = filtroOrigen == null ? "TODOS" : filtroOrigen.trim().toUpperCase();
+        if ("MANUAL".equals(origen) || "ASOCIADO".equals(origen)) {
+            return jdbc.query("""
+                    SELECT %s FROM mycar.taller
+                    WHERE id_usuario = ? AND estado = 'ACTIVO' AND origen = ?
+                    ORDER BY favorito DESC, lower(nombre), id_taller
+                    """.formatted(COLS), this::map, idUsuario, origen);
+        }
         return jdbc.query("""
-                SELECT id_taller, nombre, telefono, correo, direccion, notas,
-                       estado, favorito, version_fila, creado_utc
-                FROM mycar.taller
+                SELECT %s FROM mycar.taller
                 WHERE id_usuario = ? AND estado = 'ACTIVO'
                 ORDER BY favorito DESC, lower(nombre), id_taller
-                """, this::map, idUsuario);
+                """.formatted(COLS), this::map, idUsuario);
     }
 
     @Override
     public Optional<Taller> propio(long idUsuario, long idTaller) {
         return jdbc.query("""
-                SELECT id_taller, nombre, telefono, correo, direccion, notas,
-                       estado, favorito, version_fila, creado_utc
-                FROM mycar.taller
+                SELECT %s FROM mycar.taller
                 WHERE id_usuario = ? AND id_taller = ?
-                """, this::map, idUsuario, idTaller).stream().findFirst();
+                """.formatted(COLS), this::map, idUsuario, idTaller).stream().findFirst();
     }
 
     @Override
@@ -52,29 +62,92 @@ public class TallerJdbcDao implements TallerDao {
     }
 
     @Override
-    public Taller insertar(long idUsuario, String nombre, String telefono, String correo,
-                           String direccion, String notas) {
-        return jdbc.queryForObject("""
-                INSERT INTO mycar.taller (
-                    id_usuario, nombre, telefono, correo, direccion, notas,
-                    estado, favorito, version_fila)
-                VALUES (?, ?, ?, ?, ?, ?, 'ACTIVO', false, 0)
-                RETURNING id_taller, nombre, telefono, correo, direccion, notas,
-                          estado, favorito, version_fila, creado_utc
-                """, this::map, idUsuario, nombre, telefono, correo, direccion, notas);
+    public boolean existeTelefonoManualActivo(long idUsuario, String telefono, long idExcluir) {
+        if (telefono == null || telefono.isBlank()) return false;
+        Integer n = jdbc.queryForObject("""
+                SELECT count(*)::int FROM mycar.taller
+                WHERE id_usuario = ? AND estado = 'ACTIVO' AND origen = 'MANUAL'
+                  AND telefono = ? AND (? <= 0 OR id_taller <> ?)
+                """, Integer.class, idUsuario, telefono, idExcluir, idExcluir);
+        return n != null && n > 0;
     }
 
     @Override
-    public boolean actualizar(long idUsuario, long idTaller, int versionFila,
-                              String nombre, String telefono, String correo,
-                              String direccion, String notas) {
+    public Taller insertarManual(long idUsuario, String nombre, String telefono, String correo,
+                                 String direccion, String notas, boolean tieneWhatsapp) {
+        return jdbc.queryForObject("""
+                INSERT INTO mycar.taller (
+                    id_usuario, nombre, telefono, correo, direccion, notas,
+                    estado, favorito, version_fila, origen, tiene_whatsapp, id_taller_global)
+                VALUES (?, ?, ?, ?, ?, ?, 'ACTIVO', false, 0, 'MANUAL', ?, NULL)
+                RETURNING %s
+                """.formatted(COLS), this::map,
+                idUsuario, nombre, telefono, correo, direccion, notas, tieneWhatsapp);
+    }
+
+    @Override
+    public Optional<TallerGlobal> globalActivo(long idTallerGlobal) {
+        return jdbc.query("""
+                SELECT id_taller_global, nombre, telefono, correo, direccion, tiene_whatsapp, estado
+                FROM mycar.taller_global
+                WHERE id_taller_global = ? AND estado = 'ACTIVO'
+                """, this::mapGlobal, idTallerGlobal).stream().findFirst();
+    }
+
+    @Override
+    public List<TallerGlobal> listarGlobalesActivos(String busqueda) {
+        String q = busqueda == null ? "" : busqueda.trim();
+        if (q.isEmpty()) {
+            return jdbc.query("""
+                    SELECT id_taller_global, nombre, telefono, correo, direccion, tiene_whatsapp, estado
+                    FROM mycar.taller_global
+                    WHERE estado = 'ACTIVO'
+                    ORDER BY lower(nombre), id_taller_global
+                    """, this::mapGlobal);
+        }
+        String like = "%" + q.toUpperCase() + "%";
+        return jdbc.query("""
+                SELECT id_taller_global, nombre, telefono, correo, direccion, tiene_whatsapp, estado
+                FROM mycar.taller_global
+                WHERE estado = 'ACTIVO' AND upper(nombre) LIKE ?
+                ORDER BY lower(nombre), id_taller_global
+                """, this::mapGlobal, like);
+    }
+
+    @Override
+    public boolean existeVinculoAsociadoActivo(long idUsuario, long idTallerGlobal) {
+        Integer n = jdbc.queryForObject("""
+                SELECT count(*)::int FROM mycar.taller
+                WHERE id_usuario = ? AND id_taller_global = ?
+                  AND origen = 'ASOCIADO' AND estado = 'ACTIVO'
+                """, Integer.class, idUsuario, idTallerGlobal);
+        return n != null && n > 0;
+    }
+
+    @Override
+    public Taller insertarAsociado(long idUsuario, long idTallerGlobal, String nombre, String telefono,
+                                   String correo, String direccion, boolean tieneWhatsapp) {
+        return jdbc.queryForObject("""
+                INSERT INTO mycar.taller (
+                    id_usuario, nombre, telefono, correo, direccion, notas,
+                    estado, favorito, version_fila, origen, tiene_whatsapp, id_taller_global)
+                VALUES (?, ?, ?, ?, ?, NULL, 'ACTIVO', false, 0, 'ASOCIADO', ?, ?)
+                RETURNING %s
+                """.formatted(COLS), this::map,
+                idUsuario, nombre, telefono, correo, direccion, tieneWhatsapp, idTallerGlobal);
+    }
+
+    @Override
+    public boolean actualizarManual(long idUsuario, long idTaller, int versionFila,
+                                    String nombre, String telefono, String correo,
+                                    String direccion, String notas, boolean tieneWhatsapp) {
         return jdbc.update("""
                 UPDATE mycar.taller
                 SET nombre = ?, telefono = ?, correo = ?, direccion = ?, notas = ?,
-                    version_fila = version_fila + 1
+                    tiene_whatsapp = ?, version_fila = version_fila + 1
                 WHERE id_taller = ? AND id_usuario = ? AND estado = 'ACTIVO'
-                  AND version_fila = ?
-                """, nombre, telefono, correo, direccion, notas,
+                  AND origen = 'MANUAL' AND version_fila = ?
+                """, nombre, telefono, correo, direccion, notas, tieneWhatsapp,
                 idTaller, idUsuario, versionFila) == 1;
     }
 
@@ -116,8 +189,21 @@ public class TallerJdbcDao implements TallerDao {
                 """, idTaller, idUsuario) == 1;
     }
 
+    @Override
+    public Optional<Taller> favoritoActivo(long idUsuario) {
+        return jdbc.query("""
+                SELECT %s FROM mycar.taller
+                WHERE id_usuario = ? AND estado = 'ACTIVO' AND favorito = true
+                ORDER BY id_taller LIMIT 1
+                """.formatted(COLS), this::map, idUsuario).stream().findFirst();
+    }
+
     private Taller map(ResultSet r, int n) throws SQLException {
         Timestamp ts = r.getTimestamp("creado_utc");
+        String origen = r.getString("origen");
+        if (origen == null || origen.isBlank()) origen = "MANUAL";
+        boolean editable = "MANUAL".equals(origen);
+        Long idGlobal = r.getObject("id_taller_global") == null ? null : r.getLong("id_taller_global");
         return new Taller(
                 r.getLong("id_taller"),
                 r.getString("nombre"),
@@ -128,6 +214,21 @@ public class TallerJdbcDao implements TallerDao {
                 r.getString("estado"),
                 r.getBoolean("favorito"),
                 r.getInt("version_fila"),
-                ts == null ? null : ts.toInstant());
+                ts == null ? null : ts.toInstant(),
+                origen,
+                r.getBoolean("tiene_whatsapp"),
+                idGlobal,
+                editable);
+    }
+
+    private TallerGlobal mapGlobal(ResultSet r, int n) throws SQLException {
+        return new TallerGlobal(
+                r.getLong("id_taller_global"),
+                r.getString("nombre"),
+                r.getString("telefono"),
+                r.getString("correo"),
+                r.getString("direccion"),
+                r.getBoolean("tiene_whatsapp"),
+                r.getString("estado"));
     }
 }

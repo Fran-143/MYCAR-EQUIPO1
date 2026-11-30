@@ -20,7 +20,7 @@ fun ListadoVehiculosDemo(onVolver: () -> Unit, onAgregar: () -> Unit) {
     var aplicado by rememberSaveable { mutableStateOf("") }
     var mostrarLimite by remember { mutableStateOf(false) }
     val todos = if (ejemplo) listOf(VehiculoResumenDto(1, "A1B234", "Toyota", "Corolla", 2020,
-        "Particular", "Gris", "Combustión", "Gasolina", if (inactivo) "INACTIVO" else "ACTIVO", true, 58240)) else emptyList()
+        "Particular", "Gris", "Combustión", "Gasolina", if (inactivo) "INACTIVO" else "ACTIVO", true, 58240.0)) else emptyList()
     val buscar = aplicado.trim().uppercase(Locale.ROOT)
     val lista = todos.filter { (filtro == "TODOS" || it.estadoVehiculo == filtro) &&
         (buscar.isEmpty() || it.placa.contains(buscar) || "${it.marca} ${it.modelo}".uppercase(Locale.ROOT).contains(buscar)) }

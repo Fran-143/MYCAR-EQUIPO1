@@ -15,8 +15,8 @@ import java.time.LocalDate
 @Composable
 private fun InicioPreview() {
     val estado=EstadoResumenInicio(FaseInicio.LISTO,listOf(VehiculoResumenDto(1,"A1B234","Toyota","Corolla",2020,
-        "Particular","Gris","Combustión","Gasolina","ACTIVO",true,58240)),1,
-        BloquesInicio(58240,Instant.parse("2026-09-22T17:00:00Z"),MantenimientoHistorial(1,"FRENOS","Cambio de pastillas de freno",null,
+        "Particular","Gris","Combustión","Gasolina","ACTIVO",true,58240.0)),1,
+        BloquesInicio(58240.0,Instant.parse("2026-09-22T17:00:00Z"),MantenimientoHistorial(1,"FRENOS","Cambio de pastillas de freno",null,
             LocalDate.of(2026,9,10),57800,"REALIZADO",null),DisponibilidadInicio.DISPONIBLE,DisponibilidadInicio.DISPONIBLE),nombreUsuario="Carlos")
     MyCarTheme(dynamicColor=false) { HomeScreen(estado,{}, {},{}, {},{}, {},{}, {},{}) }
 }

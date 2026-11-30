@@ -1,0 +1,20 @@
+L1| DIAGRAMA DE SECUENCIAS — RF27 — EA05 — Fallo al consultar datos O al generar PDF | RECORRIDOS EXCLUYENTES
+L2| Patrón BCE · 12 mensajes · 2 bloques excluyentes [alt A/B] · EF 24–49. API_ReportePDF = «control externo» ya presente en RF27; no se ejecutan las dos ramas juntas.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — [ALT A] ERROR DE CONSULTA DE DATOS (EF 24–46) — Mensajes A05.01–A05.06
+L5| A05.01 || B1 || C_ControlHistorial || ────► (llamada) || E_Mantenimiento || buscarMantenimientosParaExportacion(...) || [alt A] Tras la solicitud de RF27 EF24, falla la lectura de mantenimientos (EF33); ejemplo representativo de fallo en una de las consultas del bloque 24–46.
+L6| A05.02 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlHistorial || retornarErrorConsultaMantenimientos(error) || [alt A] La entidad devuelve error, sin información confiable para preparar el reporte. No modifica mantenimiento.
+L7| A05.03 || B1 || C_ControlHistorial || ◄ - - - - - (return) || C_ReporteHistorial || retornarErrorDatosExportacion(error) || [alt A] Responde a solicitarDatosExportacion() del EF24 con error; se aborta la generación antes de llamar a API_ReportePDF.
+L8| A05.04 || B1 || C_ReporteHistorial || ↩ (auto-msg) || C_ReporteHistorial || descartarDatosReporteParciales() || [alt A] Descarta datos temporales incompletos; no hay PDF que mostrar ni cambios en la base de datos.
+L9| A05.05 || B1 || C_ReporteHistorial || ────► (llamada) || I_ExportarHistorial || mostrarErrorConsultaDatosReporte() || [alt A] Informa fallo de consulta y permite reintento con criterios existentes, previa autorización válida.
+L10| A05.06 || B1 || I_ExportarHistorial || ────► (llamada) || AS_Usuario || visualizarErrorConsultaDatos() || [alt A] Se informa el fallo; no se presenta información parcial como reporte completo.
+L11| BLOQUE 2 — [ALT B] ERROR DE GENERACIÓN PDF (EF 47–49) — Mensajes A05.07–A05.12
+L12| A05.07 || B2 || C_ReporteHistorial || ────► (llamada) || API_ReportePDF || solicitarGeneracionPDF(datos_reporte_consolidados) || [alt B] RF27 EF24–46 terminó correctamente. API_ReportePDF es «control externo» existente en el EF; la comunicación Control→Control es permitida.
+L13| A05.08 || B2 || API_ReportePDF || ↩ (auto-msg) || API_ReportePDF || generarDocumentoPDF(datos_reporte_consolidados) || [alt B] Procesamiento interno del servicio «control externo» (como EF48); aquí falla. El auto-msg pertenece al mismo objeto de tipo Control.
+L14| A05.09 || B2 || API_ReportePDF || ◄ - - - - - (return) || C_ReporteHistorial || retornarErrorGeneracionPDF() || [alt B] Retorna error de la llamada A05.07. No existe un PDF válido ni se confirma la generación.
+L15| A05.10 || B2 || C_ReporteHistorial || ↩ (auto-msg) || C_ReporteHistorial || descartarDocumentoTemporalIncompleto() || [alt B] Descarta artefactos parciales en memoria; no altera registros históricos.
+L16| A05.11 || B2 || C_ReporteHistorial || ────► (llamada) || I_ExportarHistorial || mostrarErrorGeneracionPDF() || [alt B] Muestra error; evita vista previa de un archivo inexistente y permite reintento seguro.
+L17| A05.12 || B2 || I_ExportarHistorial || ────► (llamada) || AS_Usuario || visualizarErrorPDF() || [alt B] El usuario recibe el aviso. No se generó un PDF que pueda compartirse.
+L18| RESULTADO / PUNTO DE RETORNO
+L19| [alt A/B excluyentes] Se muestra el error y se conserva la configuración para reintento autorizado. No se muestra un PDF inexistente ni se altera el historial.
+L20| REVISIÓN DOCUMENTAL: CORRECTO CON ROL EXTERNO EXPLÍCITO  |  Fuente RF27 EF 24–49  |  API_ReportePDF = «control externo», no nueva interfaz MyCar.

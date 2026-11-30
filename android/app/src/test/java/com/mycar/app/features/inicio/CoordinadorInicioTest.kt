@@ -9,10 +9,10 @@ class CoordinadorInicioTest {
     @Test fun cargaPrincipalYElKilometrajeNoSeTomaDelServicioHistorico()=runBlocking {
         val r=object:ResumenInicioRepository {
             override suspend fun vehiculosActivos()=listOf(autoInicio())
-            override suspend fun bloques(vehiculo:com.mycar.app.features.vehiculos.data.VehiculoResumenDto)=BloquesInicio(58240)
+            override suspend fun bloques(vehiculo:com.mycar.app.features.vehiculos.data.VehiculoResumenDto)=BloquesInicio(58240.0)
         }
         val c=CoordinadorInicio(r,this); c.cargar().join()
-        assertEquals(FaseInicio.LISTO,c.estado.value.fase);assertEquals(58240,c.estado.value.bloques?.kilometraje)
+        assertEquals(FaseInicio.LISTO,c.estado.value.fase);assertEquals(58240.0,c.estado.value.bloques?.kilometraje)
     }
     @Test fun inconsistenciaNoEligeUnAutoArbitrario()=runBlocking {
         val r=object:ResumenInicioRepository {
@@ -28,12 +28,12 @@ class CoordinadorInicioTest {
             override suspend fun vehiculosActivos()=listOf(autoInicio(1),autoInicio(2,false))
             override suspend fun bloques(vehiculo:com.mycar.app.features.vehiculos.data.VehiculoResumenDto):BloquesInicio {
                 if(vehiculo.idVehiculo==1L) withContext(NonCancellable) { entrada.complete(Unit);liberar.await() }
-                return BloquesInicio(if(vehiculo.idVehiculo==1L) 111 else 222)
+                return BloquesInicio(if(vehiculo.idVehiculo==1L) 111.0 else 222.0)
             }
         }
         val c=CoordinadorInicio(r,this);val primera=c.cargar();entrada.await()
         c.seleccionar(2)!!.join();liberar.complete(Unit);primera.join()
-        assertEquals(2L,c.estado.value.seleccionado);assertEquals(222,c.estado.value.bloques?.kilometraje)
+        assertEquals(2L,c.estado.value.seleccionado);assertEquals(222.0,c.estado.value.bloques?.kilometraje)
     }
     @Test fun falloDeConsultaNoSeConfundeConCuentaSinVehiculos()=runBlocking {
         val r=object:ResumenInicioRepository {

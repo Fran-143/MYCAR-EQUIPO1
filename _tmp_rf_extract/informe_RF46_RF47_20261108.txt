@@ -1,0 +1,48 @@
+INFORME RF46 / RF47 — 2026-11-08
+================================
+
+A) Alcance
+- RF46: bandeja Pendientes/Historial + filtro TODAS/MANTENIMIENTO/SOAT/KILOMETRAJE/LICENCIA; contador global estable.
+- RF47: marcar LEÍDA al abrir; LEÍDA ≠ ATENDIDA; destino DETALLE_ALERTA.
+- Fuera: push/RF48, SOAT/licencia emitters reales (categorías reservadas en esquema).
+
+B) Backend
+- V23 mycar.notificacion (+ índices uq parcial, bandeja, pendientes).
+- Package backend.notificaciones: DAO, Service, Controller GET/POST leer, Security Order 46, Errores.
+- Flag mycar.rf46.api-habilitada=true.
+- Ganchos ObjectProvider en Programar / Sincronizar / Job diario / Atender-Anular (misma TX; null-safe).
+
+C) Android
+- Feature notificaciones: Api + RemoteRepo + ViewModel + NotificacionesScreen.
+- Stub SecundariaMyCar.NOTIFICACIONES reemplazado; abrir ítem → leer API → navega ALERTAS con detalleInicial.
+- CuentaVehiculos.notificaciones cableado al Retrofit autenticado.
+
+D) Pruebas ejecutadas
+| Suite | Resultado |
+| Maven unit: NotificacionInternaServiceTest, NotificacionesControllerTest, alertas* (Programar/Atender/Sincronizar/Job) | PASS (exit 0) |
+| Flyway V23 aislado mycar_mvp_test_rf46_v23 | PASS |
+| Flyway V23 en mycar_mvp (dev) | PASS (tras dropear tabla aplicada a mano) |
+| HTTP smoke :8081 probe user: bandeja, filtro SOAT, contador global, HISTORIAL conserva filtro, leer→PENDIENTE, categoria FOO→400 | PASS |
+| PG upsert AVB456 alerta 20 + LEIDA sin forzar ATENDIDA por lectura | PASS (SQL path alineado a DAO) |
+| Android unit NotificacionesViewModelTest | PASS |
+| assembleDebug APK | PASS (app-debug.apk ~15 MB) |
+| Smoke UI emulador PHONEBETA | NO EJECUTADO (emulador apagado; sin sesión Francesca en API esta pasada) |
+
+E) Criterios de aceptación vs evidencia
+- RF46 DCET filtro SOAT + contador: OK vía HTTP smoke.
+- RF47 DCET LEÍDA y sigue PENDIENTE: OK unit + HTTP smoke.
+- Contador no baja solo por filtro: OK.
+- Destino inválido UI: mensaje en cliente (sin idAlerta/idVehiculo); API deja leer igual.
+
+F) Riesgos / deudas
+- Emisores SOAT/KILOMETRAJE/LICENCIA aún no generan filas (solo MANTENIMIENTO vía hooks RF22–24).
+- Smoke Android en dispositivo pendiente.
+- Preferencia mantenimiento_on: si OFF, no crea avisos activos.
+
+G) Recursos
+- Postgres docker: dejado UP (dato persistente del proyecto).
+- Backend :8081: se apaga al cerrar este informe.
+- Emulador: no se encendió.
+
+H) Veredicto
+RF46/RF47 implementados en backend+Android con pruebas unitarias, migración V23 y smoke HTTP. Listos para smoke UI en PHONEBETA cuando se encienda emulador con sesión Francesca (AVB456 / usuario 12).

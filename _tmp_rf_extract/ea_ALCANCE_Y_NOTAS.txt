@@ -1,0 +1,10 @@
+L1| Concepto || Resultado / Límite
+L2| Alcance || 68 escenarios alternativos de 10 RF: RF17–RF25 y RF27 (Exportar historial). RF26 fue absorbido; RF28 (Consultar planes) fuera del alcance.
+L3| Fuente || Conciliado con MyCar_63_RF_AUDITADOS_PARA_CURSOR_2026-11-04.xlsx; EA de partida: MYCAR_RF17_RF26_ESCENARIOS_ALTERNATIVOS_REVISADOS (1)(2).xlsx.
+L4| RF21 || Sin referencias ACTIVAS se permite anulación lógica. RF21-EA02 trata alertas históricas cerradas; RF21-EA03 dependencia detectada; EA04 dependencia concurrente.
+L5| RF24 || RF24-EA08: anulación manual de alerta, sin crear mantenimiento; necesita validación técnica de permisos, transiciones, auditoría y notificaciones.
+L6| RF22 || EA01 no se localizó en las fuentes disponibles: ausencia documentada; no se creó un escenario ficticio.
+L7| RF25 || Las pestañas Mantenimientos, Kilometraje y Talleres están habilitadas documentalmente, sujeto a implementación.
+L8| Límite || Conciliación documental con maestro auditado a 04/11/2026. No constituye prueba del código Android/Spring Boot ni de PostgreSQL.
+L9| Numeración consolidada || RF26 quedó absorbido; Exportar historial se identifica como RF27 y Consultar planes como RF28. Las citas «antiguo RF26» en RF18-EA06–EA10 se conservan solo como procedencia documental.
+L10| Cambios de conciliación || Se ajustaron 15 EA: validaciones RF22, atención VENCIDA RF24, catálogo RF62 y exportación RF27. Se conservaron las secuencias de mensajes BCE y el total de 68 escenarios.

@@ -1,0 +1,22 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18 — EA05 — Error al consultar el historial | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  14 mensajes  |  2 bloques  |  Origen EF pasos 5 y 10. Patrón BCE: Actor → Interfaz → Control → Entidad  |  14 pasos  |  2 bloques  |  Se activa al fallar la lectura E_Mantenimiento (RF18-EF 16 o 33) para un vehículo propio ya validado.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — CONSULTA FALLIDA — Mensajes 1–7 — Mensajes 1–7
+L5| A05.01 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || solicitarHistorialMantenimiento(id_usuario,id_vehiculo) || Vehículo válido; se solicita o recarga el historial.
+L6| A05.02 || B1 || C_HistorialMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarCargaHistorial(id_vehiculo) || Oculta contador/tarjetas desactualizados mientras se consulta.
+L7| A05.03 || B1 || C_HistorialMantenimiento || ────► (llamada) || E_Mantenimiento || buscarMantenimientosPorVehiculoConKmServicio(id_usuario,id_vehiculo) || La consulta falla por indisponibilidad técnica, no por lista vacía.
+L8| A05.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarErrorLecturaHistorial(codigo_error) || No se confirma una lista vacía como resultado válido.
+L9| A05.05 || B1 || C_HistorialMantenimiento || ↩ (auto-msg) || C_HistorialMantenimiento || invalidarResultadoParcialDeConsulta() || No atribuir datos de otro vehículo ni resultados incompletos a la selección.
+L10| A05.06 || B1 || C_HistorialMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarErrorConsultaConReintentar() || Muestra error recuperable sin información de otro vehículo.
+L11| A05.07 || B1 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || visualizarErrorHistorial() || El usuario puede volver a solicitar la consulta; no se escribe en BD.
+L12| BLOQUE 2 — 2 — [OPT] REINTENTO POR DECISIÓN DEL USUARIO — Mensajes 8–14 — Mensajes 8–14
+L13| A05.08 || B2 || AS_Usuario || ────► (llamada) || I_HistorialMantenimiento || seleccionarReintentarConsulta() || [opt] La persona decide reintentar; no hay reintento infinito automático.
+L14| A05.09 || B2 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || reintentarHistorial(id_usuario,id_vehiculo) || Vuelve a comprobar contexto de sesión y autorización.
+L15| A05.10 || B2 || C_HistorialMantenimiento || ────► (llamada) || E_Mantenimiento || buscarMantenimientosPorVehiculoConKmServicio(id_usuario,id_vehiculo) || [alt] Éxito retorna lista; nueva falla mantiene el error.
+L16| A05.11 || B2 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarHistorialOError(resultado) || Solo cuando llega respuesta válida se muestra el historial.
+L17| A05.12 || B2 || C_HistorialMantenimiento || ↩ (auto-msg) || C_HistorialMantenimiento || prepararResultadoSiConsultaExitosa() || Aplica reglas EF 18–23, incluidos talleres opcionales y km histórico; en error no publica datos.
+L18| A05.13 || B2 || C_HistorialMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarHistorialOError(resultado) || [alt] En éxito muestra tarjetas o estado vacío; si falla muestra aviso de nuevo.
+L19| A05.14 || B2 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || visualizarResultadoReintento() || No duplica ni modifica registros históricos.
+L20| RESULTADO / PUNTO DE RETORNO
+L21| No presenta tarjetas antiguas como actuales; ofrece reintentar lectura sin registrar ni modificar información.
+L22| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: 5 y 10

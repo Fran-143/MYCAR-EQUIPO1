@@ -86,12 +86,17 @@ class ProgramarAlertaViewModel(
                 paso = PasoProgramar.FORMULARIO, resumen = null, preview = null, basesCambiaron = false
             )
             try {
-                val ctx = repository.contexto(id)
                 val b = mutable.value.borrador
+                val ctx = repository.contexto(id, filtroTipo(b), filtroServicioOtro(b))
+                val refs = referenciasElegibles(b, ctx)
+                val borrador = b.copy(
+                    idReferencia = b.idReferencia?.takeIf { idRef -> refs.any { it.id == idRef } }
+                )
                 mutable.value = mutable.value.copy(
                     contexto = ctx,
+                    borrador = borrador,
                     cargando = false,
-                    preview = calcularPreview(b, ctx)
+                    preview = calcularPreview(borrador, ctx)
                 )
             } catch (e: Exception) {
                 mutable.value = mutable.value.copy(
@@ -105,19 +110,66 @@ class ProgramarAlertaViewModel(
     fun actualizar(cambio: (BorradorAlerta) -> BorradorAlerta) {
         if (mutable.value.enviando || mutable.value.exito != null) return
         if (mutable.value.paso == PasoProgramar.EXITO) return
-        val b = cambio(mutable.value.borrador)
+        val prev = mutable.value.borrador
+        val b = cambio(prev)
+        val filtroCambio = filtroTipo(prev) != filtroTipo(b) || filtroServicioOtro(prev) != filtroServicioOtro(b)
+        val borrador = if (filtroCambio) b.copy(idReferencia = null) else b
         val ctx = mutable.value.contexto
         mutable.value = mutable.value.copy(
-            borrador = b,
+            borrador = borrador,
             errores = emptyMap(),
             mensaje = null,
             idOperacion = null,
             paso = PasoProgramar.FORMULARIO,
             resumen = null,
-            preview = if (ctx != null) calcularPreview(b, ctx) else null,
+            preview = if (ctx != null && !filtroCambio) calcularPreview(borrador, ctx) else null,
             basesCambiaron = false
         )
+        if (filtroCambio) recargarReferencias()
     }
+
+    /** RF22: solo referencias del tipo ya filtradas en contexto (sin inventar otros tipos). */
+    fun seleccionarReferencia(idMantenimiento: Long) {
+        val ctx = mutable.value.contexto ?: return
+        val ref = referenciasElegibles(mutable.value.borrador, ctx).firstOrNull { it.id == idMantenimiento }
+            ?: return
+        actualizar {
+            it.copy(
+                idReferencia = ref.id,
+                codigoTipo = ref.codigoTipo,
+                servicioOtro = ref.servicioOtro.orEmpty(),
+                origenCalculo = "DESDE_MANTENIMIENTO"
+            )
+        }
+    }
+
+    private fun recargarReferencias() {
+        viewModelScope.launch {
+            val id = mutable.value.idVehiculo
+            val b = mutable.value.borrador
+            try {
+                val ctx = repository.contexto(id, filtroTipo(b), filtroServicioOtro(b))
+                val refs = referenciasElegibles(b, ctx)
+                val borrador = b.copy(
+                    idReferencia = b.idReferencia?.takeIf { idRef -> refs.any { it.id == idRef } }
+                )
+                mutable.value = mutable.value.copy(
+                    contexto = ctx,
+                    borrador = borrador,
+                    preview = calcularPreview(borrador, ctx)
+                )
+            } catch (e: Exception) {
+                mutable.value = mutable.value.copy(
+                    mensaje = e.message ?: "No se pudo actualizar las referencias"
+                )
+            }
+        }
+    }
+
+    private fun filtroTipo(b: BorradorAlerta): String? = b.codigoTipo.takeIf { it.isNotBlank() }
+
+    private fun filtroServicioOtro(b: BorradorAlerta): String? =
+        b.servicioOtro.takeIf { b.codigoTipo == "OTRO" && it.isNotBlank() }
 
     fun volverFormulario() {
         if (mutable.value.enviando) return
@@ -182,8 +234,8 @@ class ProgramarAlertaViewModel(
         mutable.value = s.copy(enviando = true, mensaje = null, idOperacion = idOperacion)
         viewModelScope.launch {
             try {
-                val ctx = repository.contexto(idVehiculo)
                 val b = mutable.value.borrador
+                val ctx = repository.contexto(idVehiculo, filtroTipo(b), filtroServicioOtro(b))
                 val esperado = calcularPreview(b, ctx)
                 if (esperado == null || esperado.fechaBase != resumen.fechaBase
                     || esperado.kmBase != resumen.kmBase
@@ -226,8 +278,8 @@ class ProgramarAlertaViewModel(
                 val msg = e.message.orEmpty()
                 if (msg.contains("BASES_CAMBIARON") || msg.contains("cambió") || msg.contains("cambio")) {
                     try {
-                        val ctx = repository.contexto(idVehiculo)
                         val b = mutable.value.borrador
+                        val ctx = repository.contexto(idVehiculo, filtroTipo(b), filtroServicioOtro(b))
                         mutable.value = mutable.value.copy(
                             enviando = false, contexto = ctx, basesCambiaron = true,
                             paso = PasoProgramar.REVISION,
@@ -285,14 +337,24 @@ class ProgramarAlertaViewModel(
     }
 
     companion object {
+        /**
+         * RF22 DESDE_MANTENIMIENTO: solo REALIZADO del mismo tipo (y OTRO exacto).
+         * Sin tipo o sin coincidencias → lista vacía (EA13). Sin fallback a otros tipos.
+         */
         fun referenciasElegibles(
             b: BorradorAlerta,
             ctx: com.mycar.app.features.alertas.domain.ContextoProgramarAlerta
-        ): List<ReferenciaMantenimientoAlerta> =
-            ctx.referencias.filter {
-                it.codigoTipo == b.codigoTipo &&
-                    (b.codigoTipo != "OTRO" || it.servicioOtro == b.servicioOtro)
-            }
+        ): List<ReferenciaMantenimientoAlerta> {
+            if (b.codigoTipo.isBlank()) return emptyList()
+            if (b.codigoTipo == "OTRO" && b.servicioOtro.isBlank()) return emptyList()
+            return ctx.referencias.filter {
+                it.id > 0 &&
+                    it.codigoTipo == b.codigoTipo &&
+                    (b.codigoTipo != "OTRO" || normalizarOtro(it.servicioOtro) == normalizarOtro(b.servicioOtro))
+            }.take(3)
+        }
+
+        private fun normalizarOtro(v: String?): String = v?.trim().orEmpty()
 
         fun calcularPreview(
             b: BorradorAlerta,
@@ -350,10 +412,17 @@ class ProgramarAlertaViewModel(
                 put("origenCalculo", "Elige desde cuándo calcular")
             }
             if (b.origenCalculo == "DESDE_MANTENIMIENTO") {
-                if (refs.isEmpty()) {
-                    put("idReferencia", "No hay mantenimientos registrados para este vehículo y servicio")
+                if (b.codigoTipo.isBlank()) {
+                    put("codigoTipo", "Selecciona un tipo de servicio")
+                } else if (b.codigoTipo == "OTRO" && b.servicioOtro.isBlank()) {
+                    put("servicioOtro", "Describe el servicio OTRO")
+                } else if (refs.isEmpty()) {
+                    put(
+                        "idReferencia",
+                        "No hay mantenimientos realizados elegibles para este servicio. Elige Desde hoy o registra uno en el historial."
+                    )
                 } else if (b.idReferencia == null || refs.none { it.id == b.idReferencia }) {
-                    put("idReferencia", "Selecciona el mantenimiento registrado")
+                    put("idReferencia", "Selecciona un mantenimiento realizado de este servicio")
                 }
             }
             if (CriterioAlerta.usaTiempo(b.criterio) && b.cantidadTiempo.toIntOrNull()?.let { it > 0 } != true)

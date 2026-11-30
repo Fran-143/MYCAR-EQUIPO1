@@ -2,13 +2,8 @@
  * mycar-alertas-cron — RF23 eval (00:10 Lima) + despacho push (05:00 Lima).
  * Worker existente (mycargrupo1); no crear otro.
  *
- * Primera publicación / seguridad: EVAL_MODO=SIMULAR; crons=[];
- * POST /run fuerza SIMULAR en eval. POST /run-push solo encola/despacha si el backend lo permite.
- *
- * Activación futura (solo con aprobación):
- *  - EVAL_MODO = "COMPLETO"
- *  - crons = ["10 5 * * *", "0 10 * * *"]  # 00:10 y 05:00 America/Lima
- *  - npx wrangler deploy
+ * ACTIVADO: EVAL_MODO=COMPLETO; crons 10 5 (eval) y 0 10 (push).
+ * POST /run sigue forzando SIMULAR. scheduled() ramifica por event.cron.
  */
 
 const EVAL_PATH = "/api/v1/interno/alertas/evaluar-programadas";
@@ -171,11 +166,15 @@ export default {
         accountHint: "mycargrupo1.workers.dev",
         backend: env.BACKEND_URL || null,
         evalModoVars: String(env.EVAL_MODO || "SIMULAR"),
-        cronTriggers: [],
+        cronTriggers: [CRON_EVAL, CRON_PUSH],
         cronEvalUtc: CRON_EVAL,
+        cronEvalEndpoint: EVAL_PATH,
         cronPushUtc: CRON_PUSH,
+        cronPushEndpoint: PUSH_PATH,
+        cronEvalLima: "00:10",
+        cronPushLima: "05:00",
         runManualFuerza: "SIMULAR",
-        hint: "POST /run → EVAL SIMULAR. POST /run-push → despacho. Cron vacío hasta aprobación.",
+        hint: "Cron activo: 10 5 → eval COMPLETO; 0 10 → despachar-recordatorios. POST /run sigue forzando SIMULAR.",
       });
     }
 

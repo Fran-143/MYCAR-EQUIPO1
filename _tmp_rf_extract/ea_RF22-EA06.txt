@@ -1,0 +1,15 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA06 — Cambio o desaparición de referencia histórica obligatoria en DESDE_MANTENIMIENTO | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  7 mensajes  |  2 bloques  |  Origen EF pasos 72–75. El mantenimiento de referencia fue anulado, cambiado o ya no corresponde al servicio seleccionado.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — REVALIDAR MANTENIMIENTO HISTÓRICO ELEGIDO — Mensajes 1–5
+L5| A06.01 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlMantenimiento || solicitarRevalidacionReferenciaHistoricaSeleccionada(id_usuario,id_vehiculo,id_mantenimiento_referencia,origen_calculo) || Solo aplica cuando origen_calculo=DESDE_MANTENIMIENTO. Revalida el id de mantenimiento EXACTO seleccionado; DESDE_HOY no tiene referencia histórica obligatoria.
+L6| A06.02 || B1 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || consultarMantenimientoRealizadoExacto(id_usuario,id_vehiculo,id_mantenimiento_referencia,id_tipo,servicio_otro) || Consulta el mantenimiento seleccionado, REALIZADO y no ANULADO, del mismo vehículo, tipo y servicio OTRO exacto. Compara fecha y KM históricos contra el resumen confirmado; no busca reemplazo automático.
+L7| A06.03 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarMantenimientoSeleccionadoVigenteOAusente(datos_o_NULL) || Devuelve el registro EXACTO y sus valores históricos o informa ausencia/cambio/estado no elegible; no elige otro mantenimiento.
+L8| A06.04 || B1 || C_ControlMantenimiento || ◄ - - - - - (return) || C_ControlAlerta || retornarInconsistenciaReferenciaSeleccionada(datos_o_NULL) || Si falta, fue anulado, cambió o no coincide con vehículo/tipo/OTRO, la referencia obligatoria deja de ser válida. No puede sustituirse silenciosamente ni continuar con NULL.
+L9| A06.05 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || invalidarConfirmacionPorReferenciaHistorica() || Detiene la confirmación de DESDE_MANTENIMIENTO y revierte la transacción si estaba abierta. No guarda alerta ni reutiliza bases actuales en lugar de la referencia elegida.
+L10| BLOQUE 2 — SOLICITAR REVISIÓN ACTUALIZADA — Mensajes 6–7
+L11| A06.06 || B2 || C_ControlAlerta || ────► (llamada) || I_ConfirmacionProgramacion || mostrarReferenciaHistoricaInvalidaYSolicitarNuevaSeleccion() || Informa el cambio o ausencia y devuelve a la selección. El conductor puede elegir explícitamente otro mantenimiento o DESDE_HOY; cualquier cambio exige recalcular y confirmar de nuevo.
+L12| A06.07 || B2 || I_ConfirmacionProgramacion || ────► (llamada) || AS_Usuario || visualizarAvisoYRevisarProgramacion() || El usuario recibe el resultado; no se modifica información no autorizada.
+L13| RESULTADO / PUNTO DE RETORNO
+L14| No crea alerta, no sustituye automáticamente la referencia elegida y exige nueva selección/revisión expresa.
+L15| REVISIÓN DOCUMENTAL: CONCILIADO CON RF22 DEL MAESTRO AUDITADO 2026-11-04  |  EF 72–75.

@@ -1,0 +1,15 @@
+10_bandeja_inicial: ← Volver || Pendientes: 2 || Notificaciones || PENDIENTES || HISTORIAL || Todas || Mantenimiento || SOAT || Kilometraje || SOAT prueba AUD || SOAT || Fixture SOAT para filtro RF46 || No leída || · || Pendiente || Mantenimiento próximo: Cambio de aceite || MANT || Se acerca el servicio. AUD146 · Cambio de aceite || No leída || · || Pendiente
+CONTADOR_INICIAL=Pendientes: 2
+11_filtro_soat: ← Volver || Pendientes: 2 || Notificaciones || PENDIENTES || HISTORIAL || Todas || Mantenimiento || SOAT || Kilometraje || SOAT prueba AUD || SOAT || Fixture SOAT para filtro RF46 || No leída || · || Pendiente
+CONTADOR_TRAS_SOAT=Pendientes: 2 (debe igual Pendientes: 2)
+ITEMS_MANT_EN_SOAT=0 (esperado 0)
+12_historial_soat: ← Volver || Pendientes: 2 || Notificaciones || PENDIENTES || HISTORIAL || Todas || Mantenimiento || SOAT || Kilometraje || Sin notificaciones || Sin avisos de «soat» en historial.
+CONTADOR_HISTORIAL=Pendientes: 2
+VACIO_HIST=True
+13_pendientes_again: ← Volver || Pendientes: 2 || Notificaciones || PENDIENTES || HISTORIAL || Todas || Mantenimiento || SOAT || Kilometraje || SOAT prueba AUD || SOAT || Fixture SOAT para filtro RF46 || No leída || · || Pendiente
+14_todas: ← Volver || Pendientes: 2 || Notificaciones || PENDIENTES || HISTORIAL || Todas || Mantenimiento || SOAT || Kilometraje || SOAT prueba AUD || SOAT || Fixture SOAT para filtro RF46 || No leída || · || Pendiente || Mantenimiento próximo: Cambio de aceite || MANT || Se acerca el servicio. AUD146 · Cambio de aceite || No leída || · || Pendiente
+15_filtro_km_vacio: ← Volver || Pendientes: 2 || Notificaciones || PENDIENTES || HISTORIAL || Todas || Mantenimiento || SOAT || Kilometraje || Sin notificaciones || Sin avisos de «kilometraje» en pendientes.
+VACIO_KM=True
+16_todas_antes_abrir: ← Volver || Pendientes: 2 || Notificaciones || PENDIENTES || HISTORIAL || Todas || Mantenimiento || SOAT || Kilometraje || SOAT prueba AUD || SOAT || Fixture SOAT para filtro RF46 || No leída || · || Pendiente || Mantenimiento próximo: Cambio de aceite || MANT || Se acerca el servicio. AUD146 · Cambio de aceite || No leída || · || Pendiente
+17_tras_abrir_mant: Volver || Detalle de alerta || Cambio de aceite || PROXIMA || TOYOTA YARIS · AUD146 || Categoría: MANTENIMIENTO || Objetivos e intervalos || Criterio || Por kilometraje || Origen de cálculo || Desde hoy || Km objetivo || 12 050 km || Km base || 12 000 km || Intervalo km || 50 km || Último cambio de estado || 2026-11-08T07:52:21.010Z || Mantenimiento de referencia || Cambio de aceite · 12 000 km || Inicio || Vehículos || Mantenimientos || Alertas
+ABRIO_DETALLE=True

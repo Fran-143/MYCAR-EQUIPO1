@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF25 — EA04 — Error de carga en una pestaña de Historial | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad | 6 mensajes | 2 bloques | Origen RF25-EF pasos 5–10. Instancia mostrada: falla Mantenimientos (RF18); ramas equivalentes: falla Kilometraje (RF15) o Talleres (E_Taller). Mostrar error únicamente en la sección fallida.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — FALLO EN UNA DE LAS CONSULTAS — Mensajes 1–4
+L5| A04.01 || B1 || C_HistorialIntegral || ────► (llamada) || C_HistorialMantenimiento || consultarSeccionMantenimientoRF18(id_vehiculo) || [alt Mantenimientos] Fallo al consultar RF25-EF pasos 5–6. [alt Kilometraje/Talleres] Se sustituye la cadena BCE por RF25-EF pasos 7–8 o 9–10 sin afectar las otras secciones.
+L6| A04.02 || B1 || C_HistorialMantenimiento || ────► (llamada) || E_Mantenimiento || consultarHistorialCompleto(id_vehiculo) || La consulta es solo lectura; no existe actualización de RF14 dentro de RF25.
+L7| A04.03 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarErrorConsultaMantenimientos() || La lectura no se completó; no fabricar historial vacío como si fuese confirmado.
+L8| A04.04 || B1 || C_HistorialMantenimiento || ◄ - - - - - (return) || C_HistorialIntegral || retornarErrorCargaMantenimientos() || Fallo de la sección solicitada; no se interpreta un error como lista vacía ni impide mostrar datos de otras pestañas disponibles.
+L9| BLOQUE 2 — AVISO DE CARGA — Mensajes 5–6
+L10| A04.05 || B2 || C_HistorialIntegral || ────► (llamada) || I_HistorialIntegral || mostrarErrorCargaHistorial(seccion_afectada) || Muestra error/reintento solo para la pestaña afectada y conserva la selección actual del vehículo.
+L11| A04.06 || B2 || I_HistorialIntegral || ────► (llamada) || AS_Usuario || visualizarErrorYReintento() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| No altera registros; se puede reintentar la pestaña fallida sin deshabilitar las restantes.
+L14| Revisión documental: ejemplo Mantenimientos RF25-EF 5–6; equivalentes Kilometraje 7–8 y Talleres 9–10.

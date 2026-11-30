@@ -1,4 +1,4 @@
-﻿package com.mycar.app.features.inicio.ui
+package com.mycar.app.features.inicio.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -20,12 +20,17 @@ import com.mycar.app.features.alertas.ui.AlertasRoute
 import com.mycar.app.features.alertas.ui.ProgramarAlertaRoute
 import com.mycar.app.features.alertas.viewmodel.BorradorAlerta
 import com.mycar.app.features.historial.ui.FlujoHistorialMantenimiento
+import com.mycar.app.features.autenticacion.ui.LocalConfirmedLogout
 import com.mycar.app.features.inicio.domain.*
 import com.mycar.app.features.inicio.viewmodel.ResumenInicioViewModel
 import com.mycar.app.features.mantenimiento.viewmodel.OfertaProgramarAlerta
+import com.mycar.app.features.notificaciones.ui.NotificacionesRoute
+import com.mycar.app.features.perfil.ui.PerfilRoute
+import com.mycar.app.features.perfil.viewmodel.PerfilViewModel
 import com.mycar.app.features.sesion.viewmodel.SesionVehiculosViewModel
 import com.mycar.app.features.vehiculos.ui.ActualizarKilometrajeRoute
 import com.mycar.app.features.vehiculos.ui.DetalleVehiculoRoute
+import com.mycar.app.features.vehiculos.ui.EditarVehiculoRoute
 import com.mycar.app.features.vehiculos.ui.VehiculosRoute
 
 /** Navegación única, siguiendo el patrón de estado Compose existente. No necesita otra biblioteca. */
@@ -49,28 +54,33 @@ fun MyCarNavigation(
     var recargaMantenimiento by rememberSaveable { mutableIntStateOf(0) }
     var kmOrigenDetalle by rememberSaveable { mutableStateOf(false) }
     var kmOverlayMantenimiento by rememberSaveable { mutableStateOf<Long?>(null) }
+    var kmOverlayProgramar by rememberSaveable { mutableStateOf<Long?>(null) }
     var kmSesion by rememberSaveable { mutableIntStateOf(0) }
     var alertasProgramarId by rememberSaveable { mutableStateOf<Long?>(null) }
     var alertasSesion by rememberSaveable { mutableIntStateOf(0) }
     var vehiculoAlertas by rememberSaveable { mutableStateOf<Long?>(null) }
     var recargaAlertas by rememberSaveable { mutableIntStateOf(0) }
+    var recargaProgramar by rememberSaveable { mutableIntStateOf(0) }
     var alertasFiltroTodasTrasExito by rememberSaveable { mutableStateOf(false) }
     var formularioAbierto by remember { mutableStateOf(false) }
     var borradorAlertaRf17 by remember { mutableStateOf<BorradorAlerta?>(null) }
+    var detalleAlertaTrasAtencion by rememberSaveable { mutableStateOf<Long?>(null) }
+    var formularioAtencionAlerta by remember { mutableStateOf(false) }
     val navegacion=NavegacionInicio(SeccionMyCar.valueOf(seccionNombre),secundariaNombre?.let(SecundariaMyCar::valueOf))
     fun navegar(n: NavegacionInicio) { seccionNombre=n.seccion.name; secundariaNombre=n.secundaria?.name; formularioAbierto=false }
     LaunchedEffect(solicitudVehiculos) { if(solicitudVehiculos>0) navegar(navegacion.abrir(SeccionMyCar.VEHICULOS)) }
-    // Deep link FCM: abre alertas del vehículo o la secundaria Notificaciones (placeholder en esta rama).
     LaunchedEffect(solicitudesNotificaciones, pushIdVehiculo, pushIdAlerta, cuenta?.ciclo) {
         if (solicitudesNotificaciones <= 0 || cuenta == null) return@LaunchedEffect
-        if (pushIdVehiculo != null) {
+        if (pushIdVehiculo != null && pushIdAlerta != null) {
             vehiculoAlertas = pushIdVehiculo
+            detalleAlertaTrasAtencion = pushIdAlerta
             navegar(navegacion.abrir(SeccionMyCar.ALERTAS))
         } else {
             navegar(navegacion.abrir(SecundariaMyCar.NOTIFICACIONES))
         }
     }
     fun abrirDetalle(id: Long) { vehiculoDetalleId = id; navegar(navegacion.abrir(SecundariaMyCar.DETALLE)) }
+    fun abrirEdicion(id: Long) { vehiculoDetalleId = id; navegar(navegacion.abrir(SecundariaMyCar.EDITAR_VEHICULO)) }
     fun abrirKilometraje(id: Long, desdeDetalle: Boolean = false) {
         kmSesion++
         vehiculoKmId = id
@@ -80,6 +90,10 @@ fun MyCarNavigation(
     fun abrirKmDesdeMantenimiento(id: Long) {
         kmSesion++
         kmOverlayMantenimiento = id
+    }
+    fun abrirKmDesdeProgramar(id: Long) {
+        kmSesion++
+        kmOverlayProgramar = id
     }
     fun abrirProgramarAlerta(id: Long, borrador: BorradorAlerta? = null) {
         alertasSesion++
@@ -110,13 +124,16 @@ fun MyCarNavigation(
         )
     }
     LaunchedEffect(cuenta?.ciclo) {
-        vehiculoMantenimiento=null; vehiculoDetalleId=null; vehiculoKmId=null; kmOverlayMantenimiento=null
+        vehiculoMantenimiento=null; vehiculoDetalleId=null; vehiculoKmId=null
+        kmOverlayMantenimiento=null; kmOverlayProgramar=null
         alertasProgramarId=null; formularioAbierto=false; secundariaNombre=null
+        detalleAlertaTrasAtencion=null; formularioAtencionAlerta=false
         if(cuenta!=null) seccionNombre=SeccionMyCar.INICIO.name
     }
-    BackHandler(enabled=navegacion.secundaria!=null || navegacion.seccion!=SeccionMyCar.INICIO ||
-        kmOverlayMantenimiento!=null || alertasProgramarId!=null) {
+    BackHandler(enabled=!formularioAtencionAlerta && (navegacion.secundaria!=null || navegacion.seccion!=SeccionMyCar.INICIO ||
+        kmOverlayMantenimiento!=null || kmOverlayProgramar!=null || alertasProgramarId!=null)) {
         when {
+            kmOverlayProgramar != null -> kmOverlayProgramar = null
             kmOverlayMantenimiento != null -> kmOverlayMantenimiento = null
             alertasProgramarId != null -> alertasProgramarId = null
             navegacion.secundaria != null || navegacion.seccion != SeccionMyCar.INICIO -> navegar(navegacion.atras())
@@ -127,7 +144,7 @@ fun MyCarNavigation(
         background=Color(0xFFF2FAFF),surface=Color.White,onSurface=Color(0xFF163468))
     MaterialTheme(colorScheme=esquema) {
         Scaffold(contentWindowInsets=WindowInsets(0),bottomBar={
-            if(navegacion.secundaria==null && !formularioAbierto && kmOverlayMantenimiento==null && alertasProgramarId==null)
+            if(navegacion.secundaria==null && !formularioAbierto && !formularioAtencionAlerta && kmOverlayMantenimiento==null && kmOverlayProgramar==null && alertasProgramarId==null)
                 NavigationBar(containerColor=Color.White) {
                 SeccionMyCar.entries.forEach { destino ->
                     val icono=when(destino) {
@@ -156,7 +173,29 @@ fun MyCarNavigation(
                                     onVolver={ navegar(navegacion.atras()) },
                                     onIniciarSesion={ sesion.sesionRequerida(cuenta.ciclo) },
                                     onActualizarKm={ abrirKilometraje(idDetalle, desdeDetalle = true) },
+                                    onEditarDatos={ abrirEdicion(idDetalle) },
+                                    onCambioOperativo={
+                                        recargaDetalle++
+                                        recargaInicio++
+                                    },
                                     recargaToken = recargaDetalle,
+                                    modifier=Modifier.statusBarsPadding())
+                            }
+                        }
+                        secundaria==SecundariaMyCar.EDITAR_VEHICULO && cuenta!=null -> {
+                            val idEdicion = vehiculoDetalleId
+                            if (idEdicion == null || idEdicion <= 0) {
+                                PantallaProximamente("Editar datos", onVolver={ navegar(navegacion.atras()) })
+                            } else {
+                                EditarVehiculoRoute(
+                                    "${cuenta.ciclo}|$idEdicion", idEdicion, cuenta.edicion,
+                                    onVolver={ navegar(navegacion.copy(secundaria = SecundariaMyCar.DETALLE)) },
+                                    onGuardado={
+                                        recargaDetalle++
+                                        recargaInicio++
+                                        navegar(navegacion.copy(secundaria = SecundariaMyCar.DETALLE))
+                                    },
+                                    onIniciarSesion={ sesion.sesionRequerida(cuenta.ciclo) },
                                     modifier=Modifier.statusBarsPadding())
                             }
                         }
@@ -185,6 +224,42 @@ fun MyCarNavigation(
                                     modifier=Modifier.fillMaxSize().statusBarsPadding())
                             }
                         }
+                        secundaria==SecundariaMyCar.PERFIL && cuenta!=null -> {
+                            val cerrarSesion = LocalConfirmedLogout.current
+                            val factoryPerfil = remember(cuenta.ciclo) {
+                                object : ViewModelProvider.Factory {
+                                    @Suppress("UNCHECKED_CAST")
+                                    override fun <T:ViewModel> create(modelClass:Class<T>):T {
+                                        require(modelClass.isAssignableFrom(PerfilViewModel::class.java))
+                                        return PerfilViewModel(
+                                            cuenta.perfil,
+                                            onNombreActualizado = { cuenta.nombrePresentacion.value = it }
+                                        ) as T
+                                    }
+                                }
+                            }
+                            val perfilVm: PerfilViewModel = viewModel(key="perfil-${cuenta.ciclo}", factory=factoryPerfil)
+                            PerfilRoute(
+                                vm = perfilVm,
+                                preferenciasNotificacion = cuenta.preferenciasNotificacion,
+                                onVolver = { navegar(navegacion.atras()) },
+                                onSesionInvalida = { sesion.sesionRequerida(cuenta.ciclo) },
+                                onCerrarSesion = { cerrarSesion?.invoke() },
+                                modifier = Modifier.fillMaxSize().statusBarsPadding()
+                            )
+                        }
+                        secundaria==SecundariaMyCar.NOTIFICACIONES && cuenta!=null -> {
+                            NotificacionesRoute(
+                                repository = cuenta.notificaciones,
+                                onVolver = { navegar(navegacion.atras()) },
+                                onAbrirDetalleAlerta = { idVehiculo, idAlerta ->
+                                    vehiculoAlertas = idVehiculo
+                                    detalleAlertaTrasAtencion = idAlerta
+                                    navegar(navegacion.abrir(SeccionMyCar.ALERTAS))
+                                },
+                                modifier = Modifier.fillMaxSize().statusBarsPadding()
+                            )
+                        }
                         else -> PantallaProximamente(secundaria.titulo,onVolver={ navegar(navegacion.atras()) })
                     }
                 } else if(cuenta==null) {
@@ -206,12 +281,24 @@ fun MyCarNavigation(
                                         @Suppress("UNCHECKED_CAST")
                                         override fun <T:ViewModel> create(modelClass:Class<T>):T {
                                             require(modelClass.isAssignableFrom(ResumenInicioViewModel::class.java))
-                                            return ResumenInicioViewModel(cuenta.resumen) as T
+                                            return ResumenInicioViewModel(cuenta.resumen) {
+                                                cuenta.nombrePresentacion.value
+                                            } as T
                                         }
                                     }
                                 }
                                 val vm:ResumenInicioViewModel=viewModel(key="rf50-${cuenta.ciclo}",factory=factory)
                                 val estado by vm.estado.collectAsStateWithLifecycle()
+                                val nombre by cuenta.nombrePresentacion.collectAsStateWithLifecycle()
+                                LaunchedEffect(cuenta.ciclo) {
+                                    if (cuenta.nombrePresentacion.value == null) {
+                                        runCatching { cuenta.perfil.consultar() }.onSuccess {
+                                            cuenta.nombrePresentacion.value = it.nombre
+                                            vm.actualizarNombre(it.nombre)
+                                        }
+                                    }
+                                }
+                                LaunchedEffect(nombre) { vm.actualizarNombre(nombre) }
                                 LaunchedEffect(vm, recargaInicio) { vm.cargar() }
                                 LaunchedEffect(estado.fase) {
                                     if(estado.fase==FaseInicio.SIN_SESION) sesion.sesionRequerida(cuenta.ciclo)
@@ -240,10 +327,12 @@ fun MyCarNavigation(
                                         claveCuenta="${com.mycar.app.BuildConfig.API_BASE_URL}|${cuenta.usuario}",
                                         onIniciarSesion={ sesion.sesionRequerida(cuenta.ciclo) },
                                         onActualizarKm={ abrirKmDesdeMantenimiento(it) },
+                                        kilometrajeRepository = cuenta.kilometraje,
                                         idVehiculoInicial=vehiculoMantenimiento, archivoPendiente=cuenta.archivoMantenimiento,
                                         estadoEnSistema=false, onRegistroAbierto={ formularioAbierto=it },
                                         recargaRegistroToken = recargaMantenimiento,
-                                        onProgramarAlerta = { abrirProgramarDesdeRf17(it) })
+                                        onProgramarAlerta = { abrirProgramarDesdeRf17(it) },
+                                        talleresRepository = cuenta.talleres)
                                     if (idKmOverlay != null) {
                                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                                             ActualizarKilometrajeRoute(
@@ -264,47 +353,87 @@ fun MyCarNavigation(
                                 var vehiculosAlertas by remember(cuenta.ciclo) {
                                     mutableStateOf<List<Pair<Long, String>>>(emptyList())
                                 }
-                                LaunchedEffect(cuenta.mantenimiento) {
-                                    runCatching {
-                                        val ctx = cuenta.mantenimiento.contexto()
-                                        vehiculosAlertas = ctx.vehiculos.map {
+                                // Mismo origen que Inicio (listado ACTIVO). RF17 contexto no es la fuente de vehículos.
+                                LaunchedEffect(cuenta.ciclo, recargaAlertas) {
+                                    val lista = runCatching {
+                                        cuenta.listado.listar("ACTIVO", "").vehiculos.map {
                                             it.idVehiculo to "${it.marca} ${it.modelo} · ${it.placa}"
                                         }
-                                        if (vehiculoAlertas == null) {
-                                            vehiculoAlertas = vehiculoMantenimiento
-                                                ?: vehiculosAlertas.firstOrNull()?.first
-                                        }
+                                    }.getOrElse {
+                                        runCatching {
+                                            cuenta.mantenimiento.contexto().vehiculos.map { v ->
+                                                v.idVehiculo to "${v.marca} ${v.modelo} · ${v.placa}"
+                                            }
+                                        }.getOrDefault(emptyList())
+                                    }
+                                    vehiculosAlertas = lista
+                                    val idActual = vehiculoAlertas
+                                    if (idActual == null || lista.none { it.first == idActual }) {
+                                        vehiculoAlertas = vehiculoMantenimiento
+                                            ?.takeIf { id -> lista.any { it.first == id } }
+                                            ?: lista.firstOrNull()?.first
                                     }
                                 }
                                 val idProgramar = alertasProgramarId
-                                if (idProgramar != null) {
-                                    ProgramarAlertaRoute(
-                                        repository = cuenta.alertas,
-                                        idVehiculo = idProgramar,
-                                        vehiculos = vehiculosAlertas,
-                                        sesionFormulario = alertasSesion,
-                                        borradorInicial = borradorAlertaRf17,
-                                        onVolver={
-                                            alertasProgramarId = null
-                                            borradorAlertaRf17 = null
-                                        },
-                                        onExito={
-                                            // G108: volver a Alertas con el mismo vehículo y filtro Todas.
-                                            alertasProgramarId = null
-                                            borradorAlertaRf17 = null
-                                            vehiculoAlertas = idProgramar
-                                            alertasFiltroTodasTrasExito = true
-                                            recargaAlertas++
-                                        },
-                                        modifier=Modifier.statusBarsPadding())
-                                } else {
-                                    AlertasRoute(
-                                        cuenta.alertas, vehiculosAlertas, vehiculoAlertas,
-                                        onProgramar={ abrirProgramarAlerta(it) },
-                                        recargaToken = recargaAlertas,
-                                        reiniciarFiltroTodas = alertasFiltroTodasTrasExito,
-                                        onReinicioFiltroConsumido = { alertasFiltroTodasTrasExito = false },
-                                        modifier=Modifier.statusBarsPadding())
+                                val idKmProgramar = kmOverlayProgramar
+                                Box(Modifier.fillMaxSize()) {
+                                    if (idProgramar != null) {
+                                        ProgramarAlertaRoute(
+                                            repository = cuenta.alertas,
+                                            idVehiculo = idProgramar,
+                                            vehiculos = vehiculosAlertas,
+                                            sesionFormulario = alertasSesion,
+                                            borradorInicial = borradorAlertaRf17,
+                                            onVolver={
+                                                alertasProgramarId = null
+                                                borradorAlertaRf17 = null
+                                            },
+                                            onExito={
+                                                // G108: volver a Alertas con el mismo vehículo y filtro Todas.
+                                                alertasProgramarId = null
+                                                borradorAlertaRf17 = null
+                                                vehiculoAlertas = idProgramar
+                                                alertasFiltroTodasTrasExito = true
+                                                recargaAlertas++
+                                            },
+                                            onActualizarKm = { abrirKmDesdeProgramar(it) },
+                                            recargaContextoToken = recargaProgramar,
+                                            onIrInicio = {
+                                                alertasProgramarId = null
+                                                borradorAlertaRf17 = null
+                                                navegar(navegacion.abrir(SeccionMyCar.INICIO))
+                                            },
+                                            modifier=Modifier.statusBarsPadding())
+                                    } else {
+                                        AlertasRoute(
+                                            cuenta.alertas, vehiculosAlertas, vehiculoAlertas,
+                                            onProgramar={ abrirProgramarAlerta(it) },
+                                            mantenimientoRepository = cuenta.mantenimiento,
+                                            claveCuentaBorrador = "${com.mycar.app.BuildConfig.API_BASE_URL}|${cuenta.usuario}",
+                                            archivoPendiente = cuenta.archivoMantenimiento,
+                                            onFormularioAtencionAbierto = { formularioAtencionAlerta = it },
+                                            detalleInicialId = detalleAlertaTrasAtencion,
+                                            onDetalleInicialConsumido = { detalleAlertaTrasAtencion = null },
+                                            recargaToken = recargaAlertas,
+                                            reiniciarFiltroTodas = alertasFiltroTodasTrasExito,
+                                            onReinicioFiltroConsumido = { alertasFiltroTodasTrasExito = false },
+                                            talleresRepository = cuenta.talleres,
+                                            modifier=Modifier.statusBarsPadding())
+                                    }
+                                    if (idKmProgramar != null) {
+                                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                                            ActualizarKilometrajeRoute(
+                                                "${cuenta.ciclo}|prog-$idKmProgramar|s$kmSesion", idKmProgramar, cuenta.kilometraje,
+                                                onVolver={ kmOverlayProgramar = null },
+                                                onIniciarSesion={ sesion.sesionRequerida(cuenta.ciclo) },
+                                                onActualizado={
+                                                    recargaInicio++
+                                                    recargaProgramar++
+                                                    kmOverlayProgramar = null
+                                                },
+                                                modifier=Modifier.statusBarsPadding())
+                                        }
+                                    }
                                 }
                             }
                         }

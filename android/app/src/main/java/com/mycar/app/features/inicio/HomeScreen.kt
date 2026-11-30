@@ -121,7 +121,7 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
                             Column(Modifier.weight(1f)) {
                                 Text("Último kilometraje",color=Color(0xFF6881A5),style=MaterialTheme.typography.labelMedium)
                                 val km=estado.bloques?.kilometraje ?: v.kilometrajeActual
-                                Text(km?.let { "${String.format(Locale.US,"%,d",it).replace(',',' ')} km" } ?: "Sin lectura disponible",
+                                Text(km?.let { "${com.mycar.app.features.vehiculos.domain.KilometrajeTexto.formatear(it)} km" } ?: "Sin lectura disponible",
                                     color=TintaInicio,fontSize=24.sp,fontWeight=FontWeight.Bold)
                                 estado.bloques?.fechaLectura?.let { fecha ->
                                     Text("Registrado el "+DateTimeFormatter.ofPattern("d MMM yyyy",Locale.forLanguageTag("es-PE"))
@@ -131,14 +131,15 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
                             OutlinedButton(onClick={ onActualizarKm(v.idVehiculo) },contentPadding=PaddingValues(horizontal=10.dp)) { Text("Actualizar") }
                         }
                     }
+                    // RF50: bloque informativo; la mutación de alertas ocurre solo en RF22/24 (pestaña Alertas).
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        Text("Mantenimientos por atender",modifier=Modifier.weight(1f).semantics { heading() },
+                        Text("Alertas y mantenimientos",modifier=Modifier.weight(1f).semantics { heading() },
                             color=TintaInicio,fontWeight=FontWeight.Bold)
                         TextButton(onClick=onAlertas) { Text("Ver alertas") }
                     }
                     TarjetaInicio {
-                        Text("Alertas de mantenimiento",color=TintaInicio,fontWeight=FontWeight.SemiBold)
-                        Text("Consulta, atiende o anula alertas desde la pestaña Alertas.",color=Color(0xFF6881A5))
+                        Text("Resumen de alertas",color=TintaInicio,fontWeight=FontWeight.SemiBold)
+                        Text("Inicio solo consulta. Atiende o anula alertas en la pestaña Alertas.",color=Color(0xFF6881A5))
                         Spacer(Modifier.height(8.dp))
                         Button(onClick=onAlertas, shape=RoundedCornerShape(12.dp)) { Text("Ir a Alertas") }
                     }

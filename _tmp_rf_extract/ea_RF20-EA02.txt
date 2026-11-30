@@ -1,0 +1,44 @@
+L1| DIAGRAMA DE SECUENCIAS — RF20 — EA02 — Mantener taller actual y modificar otros datos | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  34 mensajes  |  4 bloques  |  Origen EF pasos 19–24. Patrón BCE: Actor → Interfaz → Control → Entidad  |  34 pasos  |  4 bloques  |  Se activa después de RF20-EF 19 cuando el usuario conserva taller vigente del registro y cambia costo y/o observaciones.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — INGRESO A EDICIÓN Y CARGA AUTORIZADA DE DATOS — Mensajes 1–9 — Mensajes 1–9
+L5| A02.01 || B1 || AS_Usuario || ────► (llamada) || I_DetalleMantenimiento || seleccionarEditarMantenimiento(id_mantenimiento) || Se abre desde RF19; usuario autenticado con vehículo ACTIVO y mantenimiento REALIZADO.
+L6| A02.02 || B1 || I_DetalleMantenimiento || ────► (llamada) || C_ControlMantenimiento || solicitarEdicionMantenimiento(id_usuario,id_mantenimiento) || RF20-EF 2.
+L7| A02.03 || B1 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || consultarMantenimientoEditableUsuario(id_usuario,id_mantenimiento) || Incluye km histórico, servicio_otro y repuestos asociados por consulta separada.
+L8| A02.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarDatosMantenimiento(datos) || Recupera estado, taller, costo y observaciones vigentes.
+L9| A02.05 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || validarEstadoEditable(REALIZADO) || Solo mantenimiento REALIZADO es editable.
+L10| A02.06 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || validarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Valida vehículo ACTIVO del usuario.
+L11| A02.07 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Confirma vínculo y estado.
+L12| A02.08 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoValidado(datos_vehiculo) || Si no cumple, deriva a EA05.
+L13| A02.09 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVehiculoActivo(datos_vehiculo) || Habilita consulta de datos solo lectura.
+L14| BLOQUE 2 — 2 — FORMULARIO CON CAMPOS PERMITIDOS — Mensajes 10–19 — Mensajes 10–19
+L15| A02.10 || B2 || C_ControlMantenimiento || ────► (llamada) || C_ControlRepuesto || solicitarRepuestosMantenimientoSoloLectura(id_mantenimiento) || No se permite actualizar repuestos.
+L16| A02.11 || B2 || C_ControlRepuesto || ────► (llamada) || E_MantenimientoRepuesto || consultarRepuestosUtilizadosConDetalle(id_mantenimiento) || Devuelve fichas con cantidad/precio históricos.
+L17| A02.12 || B2 || E_MantenimientoRepuesto || ◄ - - - - - (return) || C_ControlRepuesto || retornarRepuestosMantenimiento(lista_repuestos) || Aunque haya cero repuestos, el formulario permanece válido.
+L18| A02.13 || B2 || C_ControlRepuesto || ◄ - - - - - (return) || C_ControlMantenimiento || retornarRepuestosSoloLectura(lista_repuestos) || Solo lectura.
+L19| A02.14 || B2 || C_ControlMantenimiento || ────► (llamada) || C_ControlTaller || solicitarTalleresParaEdicion(id_usuario,id_taller_actual) || Consulta activos del usuario y referencia histórica al taller actual.
+L20| A02.15 || B2 || C_ControlTaller || ────► (llamada) || E_Taller || consultarTalleresDisponiblesUsuario(id_usuario,id_taller_actual) || El actual se muestra aunque sea histórico; nuevo taller debe activo.
+L21| A02.16 || B2 || E_Taller || ◄ - - - - - (return) || C_ControlTaller || retornarTalleresDisponibles(lista_talleres) || Opciones incluyen «Sin taller» sin ID.
+L22| A02.17 || B2 || C_ControlTaller || ◄ - - - - - (return) || C_ControlMantenimiento || retornarTalleresParaEdicion(lista_talleres) || Entrega opciones disponibles sin selección automática.
+L23| A02.18 || B2 || C_ControlMantenimiento || ────► (llamada) || I_EditarMantenimiento || mostrarFormularioEdicion(datos,vehiculo,talleres,repuestos) || Editables: Taller, Costo, Observaciones. Resto histórico protegido.
+L24| A02.19 || B2 || I_EditarMantenimiento || ────► (llamada) || AS_Usuario || visualizarFormularioEdicion() || El usuario visualiza la edición; los repuestos no tienen Editar/Quitar aquí.
+L25| BLOQUE 3 — 3 — MANTENER TALLER Y CAMBIAR CAMPOS PERMITIDOS — Mensajes 20–22 — Mensajes 20–22
+L26| A02.20 || B3 || AS_Usuario || ────► (llamada) || I_EditarMantenimiento || mantenerTallerYModificarDatos(costo,observaciones) || No elige taller distinto; edita costo y/o observaciones.
+L27| A02.21 || B3 || I_EditarMantenimiento || ────► (llamada) || C_ControlMantenimiento || enviarCambiosPermitidos(id_mantenimiento,id_taller_original,costo,observaciones) || Si id_taller_original es NULL, se conserva NULL; sin reelección forzada.
+L28| A02.22 || B3 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || validarCamposYConservarTallerOriginal() || Compara taller inicial y nuevo; conserva referencia histórica, incluso si taller original ya no es activo; no crea nueva asociación.
+L29| BLOQUE 4 — 4 — REVALIDACIÓN Y ACTUALIZACIÓN — Mensajes 23–34 — Mensajes 23–34
+L30| A02.23 || B4 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || revalidarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Justo antes del UPDATE, estado/propiedad del vehículo se revalidan.
+L31| A02.24 || B4 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || Consulta persistida reciente.
+L32| A02.25 || B4 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoActivo(datos) || Solo un ACTIVO propio puede continuar.
+L33| A02.26 || B4 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVehiculoActivo(datos) || Bloquear si falló revalidación.
+L34| A02.27 || B4 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || verificarMantenimientoRealizadoUsuario(id_usuario,id_mantenimiento,id_vehiculo) || Revalida que siga REALIZADO y vinculado al mismo vehículo al momento del UPDATE.
+L35| A02.28 || B4 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarMantenimientoVigente(REALIZADO) || No modificar si se anuló o cambió acceso después de abrir formulario.
+L36| A02.29 || B4 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || iniciarActualizacionAtomica() || Se actualizan únicamente campos complementarios del mantenimiento existente.
+L37| A02.30 || B4 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || actualizarDatosComplementariosSiRealizado(id_mantenimiento,id_taller_original,costo,observaciones) || Condición estado REALIZADO/propiedad verificada en el UPDATE. No cambia km histórico, tipo, fecha, alertas o repuestos.
+L38| A02.31 || B4 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarMantenimientoActualizado(datos) || Entidad confirma actualización del MISMO registro; no crea uno nuevo.
+L39| A02.32 || B4 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || confirmarActualizacionExitosa() || Confirmación después de persistir; no antes.
+L40| A02.33 || B4 || C_ControlMantenimiento || ────► (llamada) || I_ConfirmacionOperacion || mostrarOperacionExitosa("Mantenimiento actualizado conservando taller") || El usuario recibe confirmación solo tras guardado correcto.
+L41| A02.34 || B4 || I_ConfirmacionOperacion || ────► (llamada) || AS_Usuario || visualizarOperacionExitosa() || Vuelve al detalle con campos complementarios actualizados.
+L42| RESULTADO / PUNTO DE RETORNO
+L43| Sustituye EF 20–27; guarda solo datos complementarios del mismo registro y conserva vínculo original del taller.
+L44| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: 19–24

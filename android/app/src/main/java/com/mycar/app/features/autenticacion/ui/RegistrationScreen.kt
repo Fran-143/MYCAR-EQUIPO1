@@ -82,21 +82,21 @@ internal fun RegistrationScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Spacer(Modifier.height(4.dp))
             RegistrationField("Nombre", form.nombre, state.errors["nombre"], !state.busy,
-                onValue = { value -> onEdit { it.copy(nombre = value) } })
+                onValue = { value -> onEdit { it.copy(nombre = RegistrationValidator.limitCodePoints(value, RegistrationValidator.MAX_NOMBRE)) } })
             RegistrationField("Apellido", form.apellido, state.errors["apellido"], !state.busy,
-                onValue = { value -> onEdit { it.copy(apellido = value) } })
+                onValue = { value -> onEdit { it.copy(apellido = RegistrationValidator.limitCodePoints(value, RegistrationValidator.MAX_APELLIDO)) } })
             RegistrationField("Correo electrónico", form.correo, state.errors["correo"], !state.busy,
                 keyboardType = KeyboardType.Email,
-                onValue = { value -> onEdit { it.copy(correo = value) } })
+                onValue = { value -> onEdit { it.copy(correo = RegistrationValidator.limitCodePoints(value, RegistrationValidator.MAX_CORREO)) } })
             RegistrationField("Fecha de nacimiento", form.fechaNacimiento, state.errors["fechaNacimiento"], !state.busy,
-                placeholder = "dd/mm/aaaa", keyboardType = KeyboardType.Text,
+                placeholder = "dd/mm/aaaa", keyboardType = KeyboardType.Number,
                 trailing = { TextButton(onClick = { keyboard?.hide(); pickDate = true }, enabled = !state.busy) { Text("Calendario") } },
-                onValue = { value -> onEdit { it.copy(fechaNacimiento = value) } })
+                onValue = { value -> onEdit { it.copy(fechaNacimiento = RegistrationValidator.formatBirthDateInput(value)) } })
             RegistrationField("Contraseña", form.contrasena, state.errors["contrasena"], !state.busy,
                 keyboardType = KeyboardType.Password, passwordVisible = showPassword,
                 trailing = { TextButton(onClick = { showPassword = !showPassword }, enabled = !state.busy) {
                     Text(if (showPassword) "Ocultar" else "Mostrar")
-                } }, onValue = { value -> onEdit { it.copy(contrasena = value) } })
+                } }, onValue = { value -> onEdit { it.copy(contrasena = RegistrationValidator.limitCodePoints(value, RegistrationValidator.MAX_CONTRASENA)) } })
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 RegistrationValidator.passwordRequirements(form.contrasena).forEach { (label, met) ->
                     Text((if (met) "✓ " else "• ") + label,
@@ -109,7 +109,7 @@ internal fun RegistrationScreen(
                 keyboardType = KeyboardType.Password, passwordVisible = showConfirmation,
                 trailing = { TextButton(onClick = { showConfirmation = !showConfirmation }, enabled = !state.busy) {
                     Text(if (showConfirmation) "Ocultar" else "Mostrar")
-                } }, onValue = { value -> onEdit { it.copy(confirmacionContrasena = value) } })
+                } }, onValue = { value -> onEdit { it.copy(confirmacionContrasena = RegistrationValidator.limitCodePoints(value, RegistrationValidator.MAX_CONTRASENA)) } })
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Política de Privacidad", fontWeight = FontWeight.SemiBold)

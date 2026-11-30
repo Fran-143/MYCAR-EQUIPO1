@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18 — EA01 — Historial sin mantenimientos | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 5–7. Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 pasos  |  2 bloques  |  Se activa en RF18-EF pasos 5–7 cuando E_Mantenimiento devuelve lista vacía para un vehículo propio seleccionado.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — CONSULTA DEL HISTORIAL PARA VEHÍCULO VÁLIDO — Mensajes 1–3 — Mensajes 1–3
+L5| A01.01 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || solicitarHistorialMantenimiento(id_usuario,id_vehiculo) || Viene de RF18-EF 1–14: el vehículo (ACTIVO o INACTIVO) ya fue validado.
+L6| A01.02 || B1 || C_HistorialMantenimiento || ────► (llamada) || E_Mantenimiento || buscarMantenimientosPorVehiculoConKmServicio(id_usuario,id_vehiculo) || Consulta REALIZADOS y ANULADOS sin filtrar por estado del vehículo.
+L7| A01.03 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarListaMantenimientosConKmServicio([]) || No existen registros asociados al vehículo; respuesta vacía válida, no es error.
+L8| BLOQUE 2 — 2 — PRESENTACIÓN DEL ESTADO VACÍO — Mensajes 4–6 — Mensajes 4–6
+L9| A01.04 || B2 || C_HistorialMantenimiento || ↩ (auto-msg) || C_HistorialMantenimiento || prepararHistorialVacio(id_vehiculo,contador=0) || No consultar talleres, ni inventar kilometraje ni registros.
+L10| A01.05 || B2 || C_HistorialMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarEstadoSinMantenimientos(id_vehiculo,contador=0) || Mantiene el selector y la pestaña Mantenimientos; muestra contador 0 y texto informativo.
+L11| A01.06 || B2 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || visualizarHistorialVacio() || El usuario puede cambiar vehículo conforme al bloque B4 del exitoso; no se crean mantenimientos.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| Continúa RF18-EF paso 7 con estado vacío; no intenta cargar talleres, no modifica registros.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: 15–17

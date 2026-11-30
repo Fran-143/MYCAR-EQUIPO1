@@ -1,0 +1,16 @@
+1	ENTREGA A CURSOR · SIN ROMPER LO IMPLEMENTADO						
+2	Estas son pruebas de regresión y revisión de contratos; NO órdenes para desarrollar funcionalidades ya terminadas. El alcance real se determina comparando repo+MVP antes de modificar.						
+4	ID	CONTROL	RF RELACIONADOS	QUÉ REVISAR / HACER	RESULTADO ESPERADO	PRIORIDAD	ESTADO REAL
+5	C01	Inventario antes de programar	RF01–RF66	Buscar clases/controladores, endpoints, DB/migraciones, UI y tests por código RF; marcar «ya existe / parcial / falta».	Prohibido reescribir lo funcional solo porque el Excel cambió de redacción.	ALTA	PENDIENTE REPO
+6	C02	Identidad y planes	RF01/RF02/RF08/RF12	Cuenta con FREE, usuario admin y usuario regular, vehículos activos/inactivos.	Acceso por rol correcto; FREE max 1 registrado, con TIVE opcional; sin regresión.	ALTA	PENDIENTE REPO
+7	C03	VIN opcional vs TIVE	RF08/RF11/RF54/RF66	Alta de vehículo sin VIN ni TIVE, alta con VIN y TIVE; VIN duplicado / minúscula.	NULL permitido sin TIVE; TIVE obliga VIN válido; VIN informado único; VIN directo bloqueado con TIVE.	CRÍTICA	PENDIENTE REPO
+8	C04	Taller favorito	RF17/RF24/RF34–RF37	Marcar favorito RF37, listar en mantenimiento RF17 y atención RF24, retirar taller RF36.	Taller favorito primero y activo; RF36 lo retira, RF37 lo marca; no genera dos favoritos.	MEDIA	PENDIENTE REPO
+9	C05	Historial mantenimiento	RF17–RF21	Crear mantenimiento y alerta que lo referencia; editar o anular.	RF20 solo metadatos; RF21 bloquea anulación mientras exista referencia alerta activa; historial conserva anulados.	CRÍTICA	PENDIENTE REPO
+10	C06	Kilometraje	RF08/RF14–RF17	Actualizar KM, rectificar última lectura y registrar servicio histórico.	RF16 intervalo estricto + motivo + auditoría; RF17 no sobrescribe odómetro en servicio histórico.	CRÍTICA	PENDIENTE REPO
+11	C07	Motor de alertas	RF22–RF24/RF46–RF48	Nueva alerta manual, evaluación diaria, atención y notificaciones.	Estado/historial/aviso transaccionales; sin duplicados; notificación leída no atiende.	CRÍTICA	PENDIENTE REPO
+12	C08	VIN por soporte	RF55/RF56/RF61/RF64/RF66	Intentar cambiar VIN con TIVE; solicitar y aprobar con evidencia.	RF66 crea solo caso; RF61 modifica VIN+TIVE+auditoría y cierra caso en un commit.	CRÍTICA	PENDIENTE REPO
+13	C09	Cuentas	RF03/RF07/RF53/RF59	Recuperar contraseña, cancelar baja 30 días, suspender y levantar suspensión.	Los estados nunca se mezclan; RF53 no levanta suspensión administrativa.	ALTA	PENDIENTE REPO
+14	C10	Premium y proveedor	RF27–RF30/RF51/RF60	Ejecutar en MVP FREE sin proveedor Premium ni licencias.	No hay compras, exportación Premium ni consultas oficiales ficticias.	CRÍTICA	PENDIENTE REPO
+15	C11	RF65 bloqueado	RF65	Inspeccionar flags y rutas existentes de eliminar vehículo.	No habilitar ni crear migraciones RF65 sin autorización posterior; baja lógica no cascada.	ALTA	PENDIENTE APROBACIÓN
+16	C12	Integración y regresión	Todos los desarrollados	Ejecutar tests existentes, añadir casos de borde mínimos, comprobar DTO/SQL/API sin romper rutas.	Reportar qué pasó, qué falló y si hay cambios necesarios; no afirmar DONE sin ejecución real.	CRÍTICA	PENDIENTE REPO
+18	REGLA FINAL	No tocar código ya válido; primero diagnosticar, luego parche mínimo y test.					

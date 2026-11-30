@@ -1,0 +1,31 @@
+Smoke Android RF46/RF47 maestra 08/11 — probe AUD146 — 2026-11-08
+
+Entorno: backend :8081 UP, emulator-5554, adb reverse 8081, APK debug instalado.
+Cuenta: probe.integracion.local@example.invalid / Hola Prueba / AUD146 id=8.
+Sin Francesca / AVB456.
+
+A EA11 filtro lectura
+- Chips Lectura: Todas / No leídas / Leídas (07_bandeja)
+- PENDIENTES + No leídas → vacío «Sin notificaciones no leídas en pendientes.» (08_filtro_no_leidas) PASS
+- PENDIENTES + Leídas → SOAT + MANT (08_filtro_leidas) PASS
+- PENDIENTES + Todas → SOAT + MANT (08_filtro_todas) PASS
+- HISTORIAL + No leídas → ATENDIDA «No leída» OTRO (09_historial_no_leidas) PASS
+
+B EA12 doble contador
+- UI: «Pendientes de gestión: 2» + «No leídas: 1» (07_bandeja) PASS
+- Contadores estables al filtrar lectura/pestaña PASS
+- API: gest=2 noLeidas=1; pendientesNoLeidas=0; pendientesLeidas=2; historialNoLeidas=1 (14_api_ea11_12_13.json) PASS
+
+C EA13 VENCIDA sin duplicados / sin reset leida
+- uq_notificacion_usuario_alerta; re-INSERT ON CONFLICT → 1 fila id=5, leida=true preservada PASS
+- DAO upsert no actualiza columna leida PASS (código + PG)
+
+D EA05 MANT → RF24
+- Abrir «Mantenimiento vencido: Cambio de aceite» → Detalle de alerta / VENCIDA / AUD146 (13_mant_rf24) PASS
+
+E Destinos SOAT (LICENCIA mismo patrón mensaje)
+- Abrir SOAT → «El detalle de SOAT aún no está disponible en esta versión.» + Entendido (10_soat_destino) PASS
+- No navega a RF24 PASS
+
+Backend unit/MockMvc + Android unit: PASS (sesión previa; android_unit.txt).
+Job 24h / RF48: fuera de alcance (no implementado).

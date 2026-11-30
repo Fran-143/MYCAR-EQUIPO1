@@ -1,0 +1,13 @@
+L1| DIAGRAMA DE SECUENCIAS — RF24 — EA04 — Alerta no atendible: categoría o estado incompatible | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  5 mensajes  |  2 bloques  |  Origen EF pasos 3–4, 26–29 y 62–69. No es MANTENIMIENTO o estado no atendible: PROGRAMADA/REALIZADA/ANULADA. PRÓXIMA/PENDIENTE/VENCIDA sí permiten atención.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — REVALIDACIÓN DE ESTADO DE ALERTA — Mensajes 1–3
+L5| A04.01 || B1 || C_ControlAlerta || ────► (llamada) || E_Alerta || consultarAlertaActualParaGuardarConBloqueo(id_usuario,id_alerta) || [alt] La alerta cambió mientras el formulario estaba abierto; solo alertas de mantenimiento propias en PRÓXIMA, PENDIENTE o VENCIDA pueden atenderse.
+L6| A04.02 || B1 || E_Alerta || ◄ - - - - - (return) || C_ControlAlerta || retornarAlertaNoAtendible(categoria,estado) || No habilitar atención de SOAT/LICENCIA ni de alerta PROGRAMADA, REALIZADA o ANULADA; VENCIDA se permite y conserva trazabilidad de atención tardía.
+L7| A04.03 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || abortarAtencionSinPersistencia() || Si había transacción de atención iniciada en EF 61, revertirla completa antes de salir.
+L8| BLOQUE 2 — RECHAZO CON ESTADO ACTUAL — Mensajes 4–5
+L9| A04.04 || B2 || C_ControlAlerta || ────► (llamada) || I_DetalleAlerta || mostrarEstadoAlertaNoAtendible(estado) || Detalle de solo lectura según estado; alerta permanece con estado real.
+L10| A04.05 || B2 || I_DetalleAlerta || ────► (llamada) || AS_Usuario || visualizarAccionNoDisponible() || El usuario recibe el resultado; no se modifica información no autorizada.
+L11| RESULTADO / PUNTO DE RETORNO
+L12| No ofrece o bloquea «Registrar como realizado»; no se crea mantenimiento.
+L13| REVISIÓN DOCUMENTAL: CONCILIADO CON RF24 DEL MAESTRO AUDITADO 2026-11-04  |  EF 3–4, 26–29 y 62–69.

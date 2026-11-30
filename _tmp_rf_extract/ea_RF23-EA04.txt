@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF23 — EA04 — Cuenta inactiva o sin autorización de consulta | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 2–4. Cuenta no ACTIVA u origen personal no autorizado.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — VALIDACIÓN DE ESTADO DE CUENTA — Mensajes 1–4
+L5| A04.01 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlUsuario || verificarCuentaActivaParaConsultaPersonal(idUsuarioAutenticado) || Se origina en EF 72–75 para LICENCIA; sin cuenta ACTIVA no se consulta licencia.
+L6| A04.02 || B1 || C_ControlUsuario || ────► (llamada) || E_Usuario || consultarEstadoCuenta(idUsuarioAutenticado) || Estados persistidos SUSPENDIDA o PENDIENTE_ELIMINACION no autorizan la consulta. ELIMINADA_DEFINITIVA no es valor de usuario.estado_cuenta; una cuenta físicamente eliminada no tiene registro activo consultable. El plan FREE por sí solo NO bloquea leer licencias propias previamente conservadas.
+L7| A04.03 || B1 || E_Usuario || ◄ - - - - - (return) || C_ControlUsuario || retornarEstadoCuentaNoActiva() || La entidad devuelve el resultado al controlador solicitante.
+L8| A04.04 || B1 || C_ControlUsuario || ◄ - - - - - (return) || C_ControlAlerta || retornarConsultaPersonalNoAutorizada() || No continuar a E_Alerta ni E_Licencia del titular.
+L9| BLOQUE 2 — DENEGACIÓN — Mensajes 5–6
+L10| A04.05 || B2 || C_ControlAlerta || ────► (llamada) || I_Alertas || mostrarConsultaPersonalNoDisponible() || No exponer detalles de licencia o datos de una cuenta sin acceso.
+L11| A04.06 || B2 || I_Alertas || ────► (llamada) || AS_Usuario || visualizarConsultaNoAutorizada() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| Rechaza consulta de datos personales, sin filtrarlos por vehículo.
+L14| REVISIÓN DOCUMENTAL ACTUALIZADA 23/10/2026: RF23-EA04. Ajustes documentales de EF y BD; pruebas de servicio y transacciones pendientes.

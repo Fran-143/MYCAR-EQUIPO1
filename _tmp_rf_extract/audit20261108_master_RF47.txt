@@ -1,0 +1,24 @@
+R1: MYCAR · RF47 — Marcar notificación como leída |  |  |  |  |  |  | 
+R2: DIAGRAMA BCE DE FLUJO • evento exitoso y alternativa • Actor: Usuario • RECONSTRUIDO • ESTADO DE CÓDIGO POR VERIFICAR |  |  |  |  |  |  | 
+R3: Objetivo: El usuario abre una notificación PENDIENTE propia. El sistema valida su origen y destino, cambia su indicador a LEÍDA y abre el destino disponible, sin cambiar el estado de gestión a ATENDIDA/REALIZADA por el simple hecho de verla. |  |  |  |  |  |  | 
+R4: Excepción: Si el destino ya no es válido, derivar a Historial o mostrar aviso sin habilitar una acción inexistente; no modificar registros ajenos. |  |  |  |  |  |  | 
+R6: Paso | Bloque | Objeto origen | Flecha | Objeto destino | Método / mensaje | Descripción / nota | Regla / trazabilidad
+R7: B1 · Abrir y comprobar notificación |  |  |  |  |  |  | 
+R8: 1 | B1 | AS_Usuario | ───► (llamada) | I_BandejaNotificaciones | seleccionarNotificacionPendiente() | El usuario abre una notificación propia. | 
+R9: 2 | B1 | I_BandejaNotificaciones | ───► (llamada) | C_Notificaciones | solicitarAperturaNotificacion() | Remite identificador de notificación y sesión. | 
+R10: 3 | B1 | C_Notificaciones | ───► (llamada) | E_Notificacion | consultarNotificacionPropia() | Comprueba la pertenencia, origen, destino y estado PENDIENTE. | 
+R11: 4 | B1 | E_Notificacion | ◄ ─ ─ (return) | C_Notificaciones | retornarNotificacionYDestino() | Devuelve registro válido y destino disponible. | 
+R12: 5 | B1 | C_Notificaciones | ↩ (auto-msg) | C_Notificaciones | validarDestinoPermitido() | Determina el destino y controla que el recurso siga accesible. | 
+R13: B2 · Marcar lectura y navegar |  |  |  |  |  |  | 
+R14: 6 | B2 | C_Notificaciones | ───► (llamada) | E_Notificacion | marcarLeida(idNotificacion) | Persiste indicador LEÍDA; NO asigna ATENDIDA o REALIZADA. | 
+R15: 7 | B2 | E_Notificacion | ◄ ─ ─ (return) | C_Notificaciones | confirmarMarcaLectura() | Confirma la actualización de lectura. | 
+R16: 8 | B2 | C_Notificaciones | ───► (llamada) | I_DestinoNotificacion | abrirDestinoPermitido() | Abre pantalla a la que remite la notificación. | 
+R17: 9 | B2 | I_DestinoNotificacion | ◄ ─ ─ (return) | AS_Usuario | mostrarDestino() | El usuario ve el contexto sin que el aviso se dé por atendido. | 
+R18: ESCENARIO ALTERNATIVO / EXCEPCIÓN |  |  |  |  |  |  | 
+R19: EA1 | EA | AS_Usuario / Sistema | ───► | C_ControlValidacion | controlarExcepcion1() | Si el destino expiró, ofrecer Historial o mensaje sin ejecutar operación inexistente. | No guardar datos no autorizados; aplicar RF según caso.
+R20: EA2 | EA | AS_Usuario / Sistema | ───► | C_ControlValidacion | controlarExcepcion2() | Notificación ajena: denegar acceso y NO mutar indicador de lectura. | No guardar datos no autorizados; aplicar RF según caso.
+R21: EA3 | EA | AS_Usuario / Sistema | ───► | C_ControlValidacion | controlarExcepcion3() | La lectura no equivale a atender la alerta. | No guardar datos no autorizados; aplicar RF según caso.
+R22: PRUEBA DE ACEPTACIÓN |  |  |  |  |  |  | 
+R23: DCET | Prueba | Actor / sistema | → | Resultado esperado | comprobarResultado() | Dado una notificación propia PENDIENTE y NO LEÍDA, cuando el usuario la abre, entonces queda LEÍDA y sigue PENDIENTE hasta realizar la acción correspondiente. | Prueba propuesta para validar antes de implementar.
+R24: FUENTE Y CAMBIOS |  |  |  |  |  |  | 
+R25: INFO | Origen | Excel original | → | RF47 | trazabilidad() | RECONSTRUIDO A PARTIR DEL RF CORREGIDO + LÓGICA DEL EXCEL ORIGINAL | Sin cambio de negocio, redacción normalizada.

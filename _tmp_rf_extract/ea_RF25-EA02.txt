@@ -1,0 +1,13 @@
+L1| DIAGRAMA DE SECUENCIAS — RF25 — EA02 — Usuario sin vehículos registrados | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  5 mensajes  |  2 bloques  |  Origen EF pasos 4–10. La cuenta no tiene vehículos propios para presentar principal ni seleccionar historial.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — CONSULTA DE VEHÍCULOS — Mensajes 1–4
+L5| A02.01 || B1 || I_HistorialIntegral || ────► (llamada) || C_ControlVehiculo || solicitarVehiculosUsuarioYPrincipal(id_usuario) || El RF25-EF 1–4 espera un principal; se detecta ausencia real.
+L6| A02.02 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculosUsuarioYPrincipal(id_usuario) || No hay vehículos propios activos ni inactivos.
+L7| A02.03 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculosYPrincipal([],NULL) || La entidad devuelve el resultado al controlador solicitante.
+L8| A02.04 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || I_HistorialIntegral || retornarListaVehiculosVacia() || No seleccionar supuesto vehículo principal.
+L9| BLOQUE 2 — ESTADO SIN SELECCIÓN — Mensajes 5–5
+L10| A02.05 || B2 || I_HistorialIntegral || ────► (llamada) || AS_Usuario || visualizarMensajeSinVehiculos() || No mostrar tarjetas de historial asociadas a vehículo; RF08 permite registrar uno en otro flujo.
+L11| RESULTADO / PUNTO DE RETORNO
+L12| No consulta información de mantenimiento, kilometraje ni talleres por un vehículo inexistente.
+L13| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF25 maestro renumerado (referencia documental)   |   Punto EF: 4–10

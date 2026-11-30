@@ -26,9 +26,13 @@ class ValidadorFormularioRegistroTest {
     @Test fun anioNoPositivoFuturoOTextoSeRechaza() {
         listOf("0", "-1", "2027", "dos mil", "2.5", "2147483648").forEach { assertTrue(errores(f.copy(anioFabricacion = it)).containsKey("anioFabricacion")) }
     }
-    @Test fun kilometrajeDebeSerEnteroPositivoConCapacidadInt() {
-        listOf("", "0", "-1", "1.5", "2147483648", " 10").forEach { assertTrue(errores(f.copy(kilometrajeInicial = it)).containsKey("kilometrajeInicial")) }
-        assertFalse(errores(f.copy(kilometrajeInicial = "2147483647")).containsKey("kilometrajeInicial"))
+    @Test fun kilometrajeAceptaHastaDosDecimalesConTope() {
+        listOf("", "0", "-1", "1.234", "10000000", "abc", "9999999.999").forEach {
+            assertTrue(errores(f.copy(kilometrajeInicial = it)).containsKey("kilometrajeInicial"))
+        }
+        listOf("1", "1.5", "1.50", "9999999.99").forEach {
+            assertFalse(errores(f.copy(kilometrajeInicial = it)).containsKey("kilometrajeInicial"))
+        }
     }
     @Test fun opcionalesVaciosViajanComoNull() {
         val s = ValidadorFormularioRegistro.solicitud(f, c, "operacion")

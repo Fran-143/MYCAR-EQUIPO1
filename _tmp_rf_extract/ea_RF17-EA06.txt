@@ -1,0 +1,13 @@
+L1| DIAGRAMA DE SECUENCIAS — RF17 — EA06 — Cancelar registro de mantenimiento | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  5 mensajes  |  2 bloques  |  Origen EF pasos 34–35. Patrón BCE: Actor → Interfaz → Control → Entidad  |  5 pasos  |  2 bloques  |  Punto de activación: RF17-EF después de mostrar I_RegistroMantenimiento y ANTES de confirmar el guardado. No se añade un diálogo de confirmación no especificado en el EF.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — USUARIO CANCELA ANTES DEL GUARDADO — Mensajes 1–3 — Mensajes 1–3
+L5| A06.01 || B1 || AS_Usuario || ────► (llamada) || I_RegistroMantenimiento || seleccionarCancelarRegistro() || El usuario pulsa Cancelar antes de guardar RF17.
+L6| A06.02 || B1 || I_RegistroMantenimiento || ────► (llamada) || C_ControlMantenimiento || cancelarBorradorRegistro() || Notifica la decisión; no llama a ninguna entidad persistente; descarta solo el borrador de mantenimiento y repuestos en memoria, nunca un RF14 ya confirmado.
+L7| A06.03 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || descartarBorradorMantenimientoYRepuestos() || Descarta fecha, tipo, recomendaciones y repuestos aún temporales. No intenta revertir una lectura de RF14 YA confirmada en EA01.
+L8| BLOQUE 2 — 2 — REGRESO A HISTORIAL SIN CAMBIOS DE MANTENIMIENTO — Mensajes 4–5 — Mensajes 4–5
+L9| A06.04 || B2 || C_ControlMantenimiento || ────► (llamada) || I_HistorialMantenimiento || mostrarHistorialTrasCancelar(id_vehiculo) || Regresa a la sección Mantenimientos del Historial con el vehículo previamente seleccionado.
+L10| A06.05 || B2 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || visualizarHistorialSinNuevoMantenimiento() || No se creó mantenimiento, repuesto asociado ni alerta. Si nunca entró a RF14, tampoco cambió el km.
+L11| RESULTADO / PUNTO DE RETORNO
+L12| Regresa a la sección Mantenimientos del mismo Historial, sin crear Mantenimiento, Repuesto ni Alerta; la actualización de km ya confirmada en RF14 no se revierte.
+L13| REVISIÓN DOCUMENTAL ACTUALIZADA 23/10/2026: RF17-EA06. Ajustes documentales de EF y BD; pruebas de servicio y transacciones pendientes.

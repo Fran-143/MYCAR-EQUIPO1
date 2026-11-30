@@ -1,0 +1,13 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA09 — Cancelar programación antes de guardar | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  5 mensajes  |  2 bloques  |  Origen EF pasos 50–63. El usuario decide volver o cancelar antes de confirmar.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — CANCELACIÓN EXPLÍCITA — Mensajes 1–3
+L5| A09.01 || B1 || AS_Usuario || ────► (llamada) || I_ConfirmacionProgramacion || seleccionarVolverSinProgramar() || La opción de volver se elige durante revisión; no hay COMMIT de RF22.
+L6| A09.02 || B1 || I_ConfirmacionProgramacion || ────► (llamada) || C_ControlAlerta || cancelarProgramacionManual() || La interfaz remite la acción al controlador para su validación; no realiza escrituras por sí sola.
+L7| A09.03 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || descartarBorradorProgramacion() || La cancelación no modifica alertas existentes ni kilometraje RF14.
+L8| BLOQUE 2 — VOLVER A ALERTAS — Mensajes 4–5
+L9| A09.04 || B2 || C_ControlAlerta || ────► (llamada) || I_Alertas || mostrarAlertasSinNuevaProgramacion() || La consulta de alertas existente permanece sin la nueva programación.
+L10| A09.05 || B2 || I_Alertas || ────► (llamada) || AS_Usuario || visualizarAlertasSinCambios() || El usuario recibe el resultado; no se modifica información no autorizada.
+L11| RESULTADO / PUNTO DE RETORNO
+L12| Descarta el borrador; no crea alerta ni notificaciones.
+L13| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF22 congelado   |   Punto EF: 50–63

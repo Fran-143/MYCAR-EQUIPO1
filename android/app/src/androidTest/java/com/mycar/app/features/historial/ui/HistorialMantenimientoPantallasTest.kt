@@ -41,7 +41,7 @@ class HistorialMantenimientoPantallasTest {
         compose.onNodeWithText("20/09/2026 · 47 000 km").assertExists()
         compose.onNodeWithTag("rf18.detalle.20").assertIsNotEnabled()
         compose.onNodeWithTag("rf18.registro.21").performScrollTo()
-        compose.onNodeWithText("Anulado").assertExists()
+        compose.onNodeWithText("ANULADO").assertExists()
     }
 
     @Test fun selectorEntregaVehiculoElegidoSinAsignarloPrincipal() {
@@ -77,7 +77,7 @@ class HistorialMantenimientoPantallasTest {
         mostrar(EstadoHistorial(FaseHistorial.SIN_VEHICULOS))
         compose.onNodeWithText("No tienes vehículos registrados").assertExists()
         compose.onNodeWithTag("rf18.selector").assertDoesNotExist()
-        compose.onNodeWithTag("rf18.registrar").assertIsNotEnabled()
+        compose.onNodeWithTag("rf18.registrar").assertDoesNotExist()
     }
 
     @Test fun activoAbreRegistroConSuIdYVolverInvocaNavegacion() {

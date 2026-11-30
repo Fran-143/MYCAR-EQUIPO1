@@ -1,0 +1,12 @@
+L1| Campo || Cuándo se exige || Longitud || Caracteres admitidos || Regex de backend || Ejemplo válido || Ejemplo inválido
+L2| VIN || Obligatorio cuando se registra TIVE; si no hay TIVE, validar cuando se informa || Exactamente 17 || A–Z, 0–9, EXCEPTO I, O, Q || ^[A-HJ-NPR-Z0-9]{17}$ || 1HGCM82633A004352 || 1HGCM82633I004352 (I prohibida)
+L3| Código de motor || Obligatorio cuando se registra TIVE; si no, validar cuando se informa || 5 a 15 || A–Z, 0–9, guion (-) y espacio normal || ^[A-Z0-9 -]{5,15}$ || MTR-987 6 || MTR_9876 (guion bajo)
+L4| Número de serie || Obligatorio cuando se registra TIVE; si no, validar cuando se informa || Mín. 6; configurable || A–Z y 0–9, sin espacios ni signos || ^[A-Z0-9]{6,}$ || ABC123 || ABC 123 (espacio)
+L5| Placa || Obligatoria para todo vehículo; formato exacto sin guiones || 6 || Dos formatos solamente: LNLNNN o LLLNNN || ^(?:[A-Z][0-9][A-Z][0-9]{3}|[A-Z]{3}[0-9]{3})$ || A1B234 / ABC123 || AB1234 / ABC-123
+L9| Política || No normalizar a mayúsculas ni aplicar trim automático. Rechazar dato inválido como se ingresó.
+L10| Placa || Son DOS formatos alternativos de seis caracteres, NO una placa de doce caracteres.
+L11| Motor || Espacio permitido significa espacio simple U+0020. Tabs y saltos de línea no están incluidos.
+L12| Serie || Mínimo configurable: 6 caracteres por defecto; no se impone máximo en esta versión.
+L13| TIVE || Se verifica coherencia de campos declarados, NO autenticidad externa/SUNARP.
+L14| Transacción || Con TIVE adjunta, guardar vehículo y TIVE en la misma transacción; revertir si alguna validación falla.
+L15| RF afectados || RF08, RF11, RF54, RF56, RF61 y RF66 (códigos de origen).

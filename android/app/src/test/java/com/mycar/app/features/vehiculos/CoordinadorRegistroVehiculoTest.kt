@@ -15,9 +15,15 @@ class CoordinadorRegistroVehiculoTest {
         assertEquals(1, r.consultasCupo); assertEquals(1, r.consultasCatalogos); assertTrue(r.envios.isEmpty())
     }
     @Test fun cupoLlenoNoAbreFormularioNiCargaCatalogos() = runBlocking<Unit> {
-        val r = RepositoryPrueba().apply { cupoValor = CupoRegistroDto("FREE", 1, 1, false) }
+        val r = RepositoryPrueba().apply { cupoValor = CupoRegistroDto("PREMIUM", 3, 3, false) }
         val c = CoordinadorRegistroVehiculo(r, PendientesPrueba()); c.cargar()
         assertEquals(FaseRegistro.SIN_CUPO, c.estado.fase); assertEquals(0, r.consultasCatalogos); assertTrue(r.envios.isEmpty())
+    }
+    @Test fun falloDeCupoNoBloqueaAperturaDelFormulario() = runBlocking<Unit> {
+        val r = RepositoryPrueba().apply { errorCupo = FalloRegistroVehiculo("RESPUESTA_INVALIDA") }
+        val c = CoordinadorRegistroVehiculo(r, PendientesPrueba()); c.cargar()
+        assertEquals(FaseRegistro.FORMULARIO, c.estado.fase)
+        assertEquals(1, r.consultasCatalogos)
     }
     @Test fun sinSesionNoSeInventaAcceso() = runBlocking<Unit> {
         val r = RepositoryPrueba().apply { errorCupo = FalloRegistroVehiculo("SESION_NO_VALIDA", 401) }

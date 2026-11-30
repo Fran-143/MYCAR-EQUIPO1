@@ -1,0 +1,1 @@
+[01_DICCIONARIO] L118: alerta | version_fila | INTEGER | Sí | CHECK >=0 | Control de sincronización concurrente | Nayu | RF22/23 | DISEÑO LÓGICO | POR VERIFICAR

@@ -8,6 +8,7 @@ import com.mycar.app.features.vehiculos.data.ContextoKilometrajeDto
 import com.mycar.app.features.vehiculos.data.SolicitudActualizarKmDto
 import com.mycar.app.features.vehiculos.domain.ActualizarKilometrajeRepository
 import com.mycar.app.features.vehiculos.domain.FalloRegistroVehiculo
+import com.mycar.app.features.vehiculos.domain.KilometrajeTexto
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,7 @@ data class EstadoActualizarKm(
     val errores: Map<String, String> = emptyMap(),
     val mensaje: String? = null,
     val idOperacion: UUID? = null,
-    val kmConfirmado: Int? = null
+    val kmConfirmado: Double? = null
 )
 
 /** Sin SavedStateHandle: el host de cuenta no es SavedStateRegistryOwner y createSavedStateHandle cerraba la app. */
@@ -53,16 +54,16 @@ class ActualizarKilometrajeViewModel(
     }
 
     fun cambiarKm(texto: String) {
+        val filtrado = KilometrajeTexto.filtrarEntrada(texto)
         val actual = _estado.value
-        if (texto == actual.kmNuevoTexto) return
+        if (filtrado == actual.kmNuevoTexto) return
         val pendiente = actual.idOperacion
         if (pendiente == null) {
-            _estado.value = actual.copy(kmNuevoTexto = texto, errores = emptyMap())
+            _estado.value = actual.copy(kmNuevoTexto = filtrado, errores = emptyMap())
             return
         }
-        // Resultado incierto: no descartar idOperacion en silencio; reconciliar primero.
         viewModelScope.launch {
-            reconciliarAntesDeCambiarKm(pendiente, texto)
+            reconciliarAntesDeCambiarKm(pendiente, filtrado)
         }
     }
 
@@ -88,7 +89,6 @@ class ActualizarKilometrajeViewModel(
                     )
                 }
                 else -> {
-                    // Operación no reutilizable: permitir nuevo texto; nueva identidad solo al confirmar.
                     _estado.value = _estado.value.copy(
                         kmNuevoTexto = textoNuevo,
                         idOperacion = null,
@@ -101,7 +101,6 @@ class ActualizarKilometrajeViewModel(
         } catch (cancelada: CancellationException) {
             throw cancelada
         } catch (_: Exception) {
-            // Sin certeza del servidor: conservar identidad y no aplicar el cambio de km.
             _estado.value = _estado.value.copy(
                 paso = PasoKm.ERROR,
                 mensaje = "No se pudo confirmar el resultado. Conserva la misma operación antes de reintentar."
@@ -111,23 +110,26 @@ class ActualizarKilometrajeViewModel(
 
     fun irVistaPrevia() {
         val ctx = _estado.value.contexto ?: return
-        val km = _estado.value.kmNuevoTexto.trim().toIntOrNull()
-        val errores = mutableMapOf<String, String>()
-        if (km == null || km <= 0) errores["kmNuevo"] = "Ingresa un kilometraje entero mayor que cero."
-        else if (km <= ctx.kmActual) errores["kmNuevo"] = "Debe ser mayor que ${ctx.kmActual} km."
-        if (errores.isNotEmpty()) {
-            _estado.value = _estado.value.copy(errores = errores)
+        val normalizado = KilometrajeTexto.normalizarConCeros(_estado.value.kmNuevoTexto)
+        val error = KilometrajeTexto.mensajeError(_estado.value.kmNuevoTexto, ctx.kmActual)
+        if (error != null || normalizado == null) {
+            _estado.value = _estado.value.copy(
+                errores = mapOf("kmNuevo" to (error ?: "Ingresa un kilometraje válido."))
+            )
             return
         }
-        _estado.value = _estado.value.copy(paso = PasoKm.VISTA_PREVIA, errores = emptyMap())
+        _estado.value = _estado.value.copy(
+            kmNuevoTexto = normalizado,
+            paso = PasoKm.VISTA_PREVIA,
+            errores = emptyMap()
+        )
     }
 
     fun volverEdicion() { _estado.value = _estado.value.copy(paso = PasoKm.EDICION) }
 
     fun confirmar() {
         val ctx = _estado.value.contexto ?: return
-        val km = _estado.value.kmNuevoTexto.trim().toIntOrNull() ?: return
-        // Conserva idOperacion en reintentos de la misma confirmación (sin duplicar identidad).
+        val km = KilometrajeTexto.aDouble(_estado.value.kmNuevoTexto) ?: return
         val op = _estado.value.idOperacion ?: UUID.randomUUID().also {
             _estado.value = _estado.value.copy(idOperacion = it)
         }

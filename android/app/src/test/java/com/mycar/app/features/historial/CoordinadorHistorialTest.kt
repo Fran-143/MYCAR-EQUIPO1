@@ -148,4 +148,25 @@ class CoordinadorHistorialTest {
         r.falloContexto = false; c.reintentar()
         assertEquals(FaseHistorial.SIN_VEHICULOS, c.estado.value.fase)
     }
+
+    @Test fun filtrosTipoOrdenYLimpiarNoCambianVehiculo() = runBlocking {
+        val aceite = registro
+        val filtros = registro.copy(id = 21, codigoTipo = "FILTROS", tipo = "Cambio de filtros",
+            fecha = LocalDate.of(2026, 11, 1))
+        val r = Repositorio().apply {
+            lista = listOf(activo)
+            respuesta = { ResultadoHistorial(activo, listOf(aceite, filtros)) }
+        }
+        val c = CoordinadorHistorial(r); c.cargar()
+        assertEquals(2, c.estado.value.contador)
+        c.filtrarTipo("FILTROS")
+        assertEquals(1, c.estado.value.contador)
+        assertEquals(listOf(21L), c.estado.value.visibles.map { it.id })
+        c.ordenar(false)
+        assertEquals(activo.id, c.estado.value.seleccionado!!.id)
+        c.limpiarFiltros()
+        assertNull(c.estado.value.filtroCodigoTipo)
+        assertTrue(c.estado.value.ordenRecientes)
+        assertEquals(2, c.estado.value.contador)
+    }
 }

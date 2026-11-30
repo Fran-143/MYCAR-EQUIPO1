@@ -3,15 +3,15 @@
 Worker Cloudflare Free → RF23 + despacho push en Render. **Reutilizar** el Worker
 `mycar-alertas-cron` (cuenta `mycargrupo1`). No crear otro. Presupuesto US$0.
 
-## Estado seguro actual
+## Estado actual (activado 2026-11-12)
 
 | Ajuste | Valor |
 |--------|--------|
-| `EVAL_MODO` | `SIMULAR` |
-| `[triggers] crons` | `[]` (sin programación) |
-| `POST /run` | eval **SIMULAR** forzado |
-| `POST /run-push` | dispara despacho (backend aplica ventana Lima) |
-| Tick FCM 15s en Render | **apagado** (`worker-habilitado=false`) |
+| `EVAL_MODO` | `COMPLETO` |
+| `[triggers] crons` | `10 5 * * *`, `0 10 * * *` |
+| `POST /run` | eval **SIMULAR** forzado (pruebas seguras) |
+| `POST /run-push` | despacho (backend aplica ventana 05:00–21:59) |
+| Tick FCM 15s en Render | **ON** solo 05:00–21:59 hasta ciclo completo verificado |
 
 ## Fases (activación futura, solo con aprobación)
 

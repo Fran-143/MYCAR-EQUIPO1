@@ -17,13 +17,14 @@ object AuthGraph {
     fun repository(context: Context): AuthRepository = instance ?: synchronized(this) {
         instance ?: run {
             val app = context.applicationContext
+            // Render Free puede tardar >60s en cold start; 30s dejaba el login en falso "sin conexión".
             val client = OkHttpClient.Builder()
-                .retryOnConnectionFailure(false)
+                .retryOnConnectionFailure(true)
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .callTimeout(30, TimeUnit.SECONDS)
+                .connectTimeout(45, TimeUnit.SECONDS)
+                .readTimeout(90, TimeUnit.SECONDS)
+                .callTimeout(120, TimeUnit.SECONDS)
                 .build()
             val retrofit = Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL)
                 .client(client).addConverterFactory(GsonConverterFactory.create()).build()

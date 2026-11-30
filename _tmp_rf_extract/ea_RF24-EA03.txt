@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF24 — EA03 — Datos de registro inválidos o incompletos | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 46–52. Fecha/costo u otros datos editables no cumplen las reglas RF17; servicio OTRO de alerta sigue protegido.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — VALIDACIONES REUTILIZADAS DE RF17 — Mensajes 1–4
+L5| A03.01 || B1 || AS_Usuario || ────► (llamada) || I_RegistroMantenimiento || seleccionarGuardarMantenimiento() || No acepta enviar id_tipo/servicio_otro editados por cliente.
+L6| A03.02 || B1 || I_RegistroMantenimiento || ────► (llamada) || C_ControlMantenimiento || enviarRegistroDesdeAlerta(datos_editables,id_alerta,referencia_km) || La interfaz remite la acción al controlador para su validación; no realiza escrituras por sí sola.
+L7| A03.03 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ValidacionMantenimiento || validarDatosRegistroDesdeAlerta(datos_editables,contexto_alerta,km_servicio) || Valida campos y coherencia de kilometraje histórico.
+L8| A03.04 || B1 || C_ValidacionMantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarErroresValidacion(lista_errores) || [alt] Validación incorrecta; no llega a paso 61 (transacción).
+L9| BLOQUE 2 — CORRECCIÓN — Mensajes 5–6
+L10| A03.05 || B2 || C_ControlMantenimiento || ────► (llamada) || I_RegistroMantenimiento || mostrarErroresRegistro(lista_errores) || Vehículo/tipo/servicio_otro de alerta permanecen solo lectura.
+L11| A03.06 || B2 || I_RegistroMantenimiento || ────► (llamada) || AS_Usuario || visualizarYCorregirDatos() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| No guarda mantenimiento ni marca alerta; el usuario corrige el formulario.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF24 congelado   |   Punto EF: 46–52

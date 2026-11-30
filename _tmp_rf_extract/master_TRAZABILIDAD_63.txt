@@ -1,0 +1,64 @@
+L1| Orden || Código origen || Código en este Excel || Nombre original en índice || Decisión ||  || Código antiguo || Integrado en
+L2| 1 || RF01 || RF01 || Registrar usuario en la aplicación || Vigente ||  || RF26 || RF15 + RF18
+L3| 2 || RF02 || RF02 || Iniciar sesión según rol || Vigente ||  || RF49 || RF46
+L4| 3 || RF03 || RF03 || Recuperar acceso a la cuenta || Vigente ||  || RF57 || RF02
+L5| 4 || RF04 || RF04 || Actualizar datos personales || Vigente ||  || RF66 || RF63 solo en versión renumerada
+L6| 5 || RF05 || RF05 || Cambiar contraseña || Vigente
+L7| 6 || RF06 || RF06 || Cerrar sesión || Vigente
+L8| 7 || RF07 || RF07 || Solicitar eliminación de cuenta (30 días) || Vigente
+L9| 8 || RF08 || RF08 || Registrar vehículo || Vigente
+L10| 9 || RF09 || RF09 || Consultar vehículos registrados || Vigente
+L11| 10 || RF10 || RF10 || Consultar detalle del vehículo || Vigente
+L12| 11 || RF11 || RF11 || Actualizar datos generales del vehículo || Vigente
+L13| 12 || RF12 || RF12 || Cambiar estado operativo de un vehículo || Vigente
+L14| 13 || RF13 || RF13 || Establecer vehículo principal || Vigente
+L15| 14 || RF14 || RF14 || Actualizar kilometraje || Vigente
+L16| 15 || RF15 || RF15 || Consultar historial de kilometraje || Vigente
+L17| 16 || RF16 || RF16 || Rectificar última lectura: kmPenultimo < kmNuevo < kmUltimo; motivo y auditoría || Vigente · revisado 2026-11-06 · código pendiente de verificar
+L18| 17 || RF17 || RF17 || Registrar mantenimiento realizado || Vigente
+L19| 18 || RF18 || RF18 || Consultar historial de mantenimiento || Vigente
+L20| 19 || RF19 || RF19 || Consultar detalle de mantenimiento || Vigente
+L21| 20 || RF20 || RF20 || Modificar mantenimiento registrado || Vigente
+L22| 21 || RF21 || RF21 || Anular mantenimiento registrado || Vigente
+L23| 22 || RF22 || RF22 || Crear alerta preventiva manual || Vigente
+L24| 23 || RF23 || RF23 || Consultar alertas registradas || Vigente
+L25| 24 || RF24 || RF24 || Atender alerta de mantenimiento || Vigente
+L26| 25 || RF25 || RF25 || Consultar historial integral del vehículo || Vigente
+L27| 26 || RF27 || RF27 || Exportar historial de mantenimientos || Vigente
+L28| 27 || RF28 || RF28 || Consultar planes disponibles || Vigente
+L29| 28 || RF29 || RF29 || Contratar plan premium || Vigente
+L30| 29 || RF30 || RF30 || Consultar estado de suscripción || Vigente
+L31| 30 || RF31 || RF31 || Registrar información del soat del vehículo || Vigente
+L32| 31 || RF32 || RF32 || Actualizar información del soat || Vigente
+L33| 32 || RF33 || RF33 || Configurar recordatorio de vencimiento del soat || Vigente
+L34| 33 || RF34 || RF34 || Registrar taller asociado || Vigente
+L35| 34 || RF35 || RF35 || Modificar taller registrado || Vigente
+L36| 35 || RF36 || RF36 || Retirar taller del catálogo || Vigente
+L37| 36 || RF37 || RF37 || Marcar taller como favorito || Vigente
+L38| 37 || RF38 || RF38 || Registrar foto de perfil || Vigente
+L39| 38 || RF39 || RF39 || Actualizar foto de perfil || Vigente
+L40| 39 || RF40 || RF40 || Eliminar foto de perfil || Vigente
+L41| 40 || RF41 || RF41 || Compartir información pública del vehículo || Vigente
+L42| 41 || RF42 || RF42 || Registrar imagen del vehículo || Vigente
+L43| 42 || RF43 || RF43 || Actualizar imagen del vehículo || Vigente
+L44| 43 || RF44 || RF44 || Configurar recordatorios de kilometraje || Vigente
+L45| 44 || RF45 || RF45 || Eliminar imagen del vehículo || Vigente
+L46| 45 || RF46 || RF46 || Consultar y filtrar notificaciones || Vigente
+L47| 46 || RF47 || RF47 || Marcar notificación como leída || Vigente
+L48| 47 || RF48 || RF48 || Configurar preferencias de notificaciones externas || Vigente
+L49| 48 || RF50 || RF50 || Consultar resumen de Inicio || Vigente
+L50| 49 || RF51 || RF51 || Registrar licencia || Vigente
+L51| 50 || RF52 || RF52 || Consultar licencia || Vigente
+L52| 51 || RF53 || RF53 || Reactivar cuenta dentro de los 30 días calendario || Vigente
+L53| 52 || RF54 || RF54 || Registrar TIVE del vehículo || Vigente
+L54| 53 || RF55 || RF55 || Consultar TIVE del vehículo || Vigente
+L55| 54 || RF56 || RF56 || Actualizar datos documentales permitidos de la TIVE || Vigente
+L56| 55 || RF58 || RF58 || Consultar usuarios registrados || Vigente
+L57| 56 || RF59 || RF59 || Suspender cuenta de usuario || Vigente
+L58| 57 || RF60 || RF60 || Supervisar suscripciones y verificar estado || Vigente
+L59| 58 || RF61 || RF61 || Atender incidencias y solicitudes autorizadas de soporte || Vigente
+L60| 59 || RF62 || RF62 || Registrar tipo de mantenimiento || Vigente
+L61| 60 || RF63 || RF63 || Reportar incidencia general desde el perfil || Vigente
+L62| 61 || RF64 || RF64 || Consultar incidencias y solicitudes de soporte || Vigente
+L63| 62 || RF65 || RF65 || Eliminar vehículo (post-MVP, pendiente) || Vigente
+L64| 63 || RF66 || RF66 || Solicitar corrección de VIN asociado a TIVE mediante soporte || Vigente

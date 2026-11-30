@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF27 — EA01 — Usuario sin Premium al abrir Exportar | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 3–6. La suscripción no permite exportación en la comprobación inicial.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — VERIFICACIÓN INICIAL PREMIUM — Mensajes 1–4
+L5| A01.01 || B1 || C_ReporteHistorial || ────► (llamada) || C_ControlSuscripcion || consultarPermisoExportacion(id_usuario) || El EF 3–6 consulta estado real de suscripción.
+L6| A01.02 || B1 || C_ControlSuscripcion || ────► (llamada) || E_Suscripcion || consultarSuscripcionActiva(id_usuario) || Usuario Free o Premium sin vigencia efectiva; no revelar contenido del reporte.
+L7| A01.03 || B1 || E_Suscripcion || ◄ - - - - - (return) || C_ControlSuscripcion || retornarSuscripcionNoPremium() || La entidad devuelve el resultado al controlador solicitante.
+L8| A01.04 || B1 || C_ControlSuscripcion || ◄ - - - - - (return) || C_ReporteHistorial || retornarPermisoExportacion(FREE,false) || No consultar ni generar PDF.
+L9| BLOQUE 2 — AVISO EN HISTORIAL — Mensajes 5–6
+L10| A01.05 || B2 || C_ReporteHistorial || ────► (llamada) || I_HistorialVehiculo || mostrarExportacionRequierePremium() || Mantiene consulta histórica normal según RF25, sin habilitar RF27.
+L11| A01.06 || B2 || I_HistorialVehiculo || ────► (llamada) || AS_Usuario || visualizarRestriccionPremium() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| No abre formulario de exportación ni genera PDF.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF27 congelado   |   Punto EF: 3–6

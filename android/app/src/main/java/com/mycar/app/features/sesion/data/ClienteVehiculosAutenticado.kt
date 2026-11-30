@@ -32,11 +32,22 @@ class ClienteVehiculosAutenticado(baseUrl: String, autorizacion: () -> String, a
             if (r.url.scheme != origen.scheme || r.url.host != origen.host || r.url.port != origen.port)
                 throw IOException("Origen HTTP no autorizado")
             if (!activo.get()) throw IOException("El ciclo de cuenta terminó")
-            val prueba = try { autorizacion() } catch (_: SessionRequired) { null }
+            // SessionRequired y fallos de renovación (RETRY) → 401, no "sin conexión".
+            val prueba = try {
+                autorizacion()
+            } catch (cancelada: kotlin.coroutines.cancellation.CancellationException) {
+                throw cancelada
+            } catch (_: SessionRequired) {
+                null
+            } catch (_: IOException) {
+                null
+            } catch (_: Exception) {
+                null
+            }
             if (prueba == null) {
                 alCaducar()
                 Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(401).message("Sesión requerida")
-                    .body("{\"codigo\":\"SESION_NO_VALIDA\"}".toResponseBody("application/json".toMediaType())).build()
+                    .body("{\"codigo\":\"SESION_NO_VALIDA\",\"mensaje\":\"Se requiere una sesión válida de MyCar\"}".toResponseBody("application/json".toMediaType())).build()
             } else {
                 if (!activo.get()) throw IOException("El ciclo de cuenta terminó")
                 val respuesta=cadena.proceed(r.newBuilder().header("Authorization", prueba).build())

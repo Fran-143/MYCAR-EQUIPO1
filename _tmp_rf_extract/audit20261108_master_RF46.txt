@@ -1,0 +1,27 @@
+R1: MYCAR · RF46 — Consultar y filtrar notificaciones |  |  |  |  |  |  | 
+R2: DIAGRAMA BCE DE FLUJO • evento exitoso y alternativa • Actor: Usuario • RECONSTRUIDO • ESTADO DE CÓDIGO POR VERIFICAR |  |  |  |  |  |  | 
+R3: Objetivo: El usuario abre su bandeja y consulta Pendientes o Historial. Puede filtrar por TODAS, MANTENIMIENTO, SOAT, KILOMETRAJE o LICENCIA y cambiar de pestaña conservando el filtro. El sistema presenta únicamente sus avisos ordenados por última emisión y conserva el contador global al aplicar filtros; la reemisión automática de 24 horas permanece como proceso interno. |  |  |  |  |  |  | 
+R4: Excepción: Si la categoría es inválida o la cuenta no está autorizada, no revelar notificaciones; con lista vacía mostrar estado vacío. |  |  |  |  |  |  | 
+R6: Paso | Bloque | Objeto origen | Flecha | Objeto destino | Método / mensaje | Descripción / nota | Regla / trazabilidad
+R7: B1 · Consultar bandeja |  |  |  |  |  |  | 
+R8: 1 | B1 | AS_Usuario | ───► (llamada) | I_BandejaNotificaciones | abrirNotificaciones() | Abre bandeja personal de avisos. | 
+R9: 2 | B1 | I_BandejaNotificaciones | ───► (llamada) | C_Notificaciones | consultarBandejaPropia() | Solicita notificaciones del titular autenticado. | 
+R10: 3 | B1 | C_Notificaciones | ───► (llamada) | E_Notificacion | obtenerPendientesEHistorial() | Recupera avisos ordenados por última emisión. | 
+R11: 4 | B1 | E_Notificacion | ◄ ─ ─ (return) | C_Notificaciones | retornarBandejaYContadorGlobal() | Entrega pendientes, historial y contador global. | 
+R12: 5 | B1 | C_Notificaciones | ───► (llamada) | I_BandejaNotificaciones | mostrarPestanasYCategorias() | Presenta Pendientes/Historial y TODAS, MANTENIMIENTO, SOAT, KILOMETRAJE, LICENCIA. | 
+R13: B2 · Filtro ANTIGUO RF49 (FUSIONADO) absorbido |  |  |  |  |  |  | 
+R14: 6 | B2 | AS_Usuario | ───► (llamada) | I_BandejaNotificaciones | elegirCategoria() | Selecciona una de las categorías permitidas. | 
+R15: 7 | B2 | I_BandejaNotificaciones | ───► (llamada) | C_Notificaciones | aplicarFiltroCategoria() | Solicita aplicar el filtro personal. | 
+R16: 8 | B2 | C_Notificaciones | ↩ (auto-msg) | C_Notificaciones | validarCategoriaYTitular() | Comprueba filtro autorizado; no cambia contador global. | 
+R17: 9 | B2 | C_Notificaciones | ───► (llamada) | E_Notificacion | consultarPorCategoriaYPestana() | Busca solo notificaciones del titular, según filtro y pestaña. | 
+R18: 10 | B2 | E_Notificacion | ◄ ─ ─ (return) | C_Notificaciones | retornarListaFiltrada() | Entrega coincidencias o lista vacía. | 
+R19: 11 | B2 | C_Notificaciones | ───► (llamada) | I_BandejaNotificaciones | mostrarFiltroYContadorGlobal() | Conserva categoría al cambiar de pestaña y el contador global. | 
+R20: 12 | B2 | AS_Usuario | ───► (llamada) | I_BandejaNotificaciones | cambiarEntrePendientesEHistorial() | Puede cambiar de pestaña conservando la categoría seleccionada. | 
+R21: ESCENARIO ALTERNATIVO / EXCEPCIÓN |  |  |  |  |  |  | 
+R22: EA1 | EA | AS_Usuario / Sistema | ───► | C_ControlValidacion | controlarExcepcion1() | Categoría desconocida: rechazar filtro sin exponer registros. | No guardar datos no autorizados; aplicar RF según caso.
+R23: EA2 | EA | AS_Usuario / Sistema | ───► | C_ControlValidacion | controlarExcepcion2() | Sin coincidencias: estado vacío. | No guardar datos no autorizados; aplicar RF según caso.
+R24: EA3 | EA | AS_Usuario / Sistema | ───► | C_ControlValidacion | controlarExcepcion3() | ANTIGUO RF49 (FUSIONADO) se absorbe aquí; reemisión automática 24 horas no pertenece a este RF. | No guardar datos no autorizados; aplicar RF según caso.
+R25: PRUEBA DE ACEPTACIÓN |  |  |  |  |  |  | 
+R26: DCET | Prueba | Actor / sistema | → | Resultado esperado | comprobarResultado() | Dado avisos de SOAT y KILOMETRAJE, cuando el usuario selecciona SOAT en Pendientes, entonces solo se muestran avisos SOAT de su bandeja y el contador global no cambia; al pasar a Historial se mantiene el filtro SOAT. | Prueba propuesta para validar antes de implementar.
+R27: FUENTE Y CAMBIOS |  |  |  |  |  |  | 
+R28: INFO | Origen | Excel original | → | RF46 | trazabilidad() | RECONSTRUIDO A PARTIR DEL RF CORREGIDO + LÓGICA DEL EXCEL ORIGINAL | Absorbe ANTIGUO RF49 (FUSIONADO) (filtrado de notificaciones).

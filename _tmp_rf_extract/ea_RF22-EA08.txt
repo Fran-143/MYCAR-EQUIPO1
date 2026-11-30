@@ -1,0 +1,14 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA08 — Usuario sin vehículos activos para programar | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  6 mensajes  |  2 bloques  |  Origen EF pasos 3–6. El listado inicial de vehículos ACTIVOS es vacío.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — OBTENER VEHÍCULOS ACTIVOS — Mensajes 1–4
+L5| A08.01 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlListadoVehiculos || solicitarVehiculosActivosYPrincipal(id_usuario) || Se origina EF 3–6 al pulsar + Programar.
+L6| A08.02 || B1 || C_ControlListadoVehiculos || ────► (llamada) || E_Vehiculo || consultarVehiculosActivosYPrincipal(id_usuario) || Puede haber vehículos INACTIVOS, pero no pueden utilizarse para crear alerta.
+L7| A08.03 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlListadoVehiculos || retornarVehiculosActivosYPrincipal([],NULL) || La entidad devuelve el resultado al controlador solicitante.
+L8| A08.04 || B1 || C_ControlListadoVehiculos || ◄ - - - - - (return) || C_ControlAlerta || retornarSinVehiculosActivos() || La selección de vehículo queda sin valor.
+L9| BLOQUE 2 — ESTADO VACÍO — Mensajes 5–6
+L10| A08.05 || B2 || C_ControlAlerta || ────► (llamada) || I_Alertas || mostrarProgramacionSinVehiculosActivos() || No envía formulario a I_ProgramarAlerta; el alta/reactivación vehicular pertenece a otro RF.
+L11| A08.06 || B2 || I_Alertas || ────► (llamada) || AS_Usuario || visualizarMensajeSinVehiculosActivos() || El usuario recibe el resultado; no se modifica información no autorizada.
+L12| RESULTADO / PUNTO DE RETORNO
+L13| No abre registro con vehículo inexistente; queda en vista informativa.
+L14| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF22 congelado   |   Punto EF: 3–6

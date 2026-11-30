@@ -49,15 +49,35 @@ class ProgramarAlertaViewModelTest {
         val idsOperacion = mutableListOf<String>()
         var ultimaSolicitud: ProgramarAlertaDto? = null
         var fallo: Exception? = null
-        override suspend fun contexto(idVehiculo: Long) = ContextoProgramarAlerta(
-            fecha, km, if (km != null) 1L else null,
-            listOf(
-                TipoAlerta("CAMBIO_ACEITE", "Cambio de aceite"),
-                TipoAlerta("CAMBIO_FILTROS", "Cambio de filtros"),
-                TipoAlerta("REVISION_FRENOS", "Revisión de frenos")
-            ),
-            referencias, true
-        )
+        var ultimoCodigoTipo: String? = null
+        var ultimoServicioOtro: String? = null
+        override suspend fun contexto(
+            idVehiculo: Long,
+            codigoTipo: String?,
+            servicioOtro: String?
+        ): ContextoProgramarAlerta {
+            ultimoCodigoTipo = codigoTipo
+            ultimoServicioOtro = servicioOtro
+            val refs = when {
+                codigoTipo.isNullOrBlank() -> emptyList()
+                codigoTipo == "OTRO" && servicioOtro.isNullOrBlank() -> emptyList()
+                codigoTipo == "OTRO" -> referencias.filter {
+                    it.codigoTipo == "OTRO" &&
+                        it.servicioOtro?.trim().orEmpty() == servicioOtro?.trim().orEmpty()
+                }
+                else -> referencias.filter { it.codigoTipo == codigoTipo }
+            }
+            return ContextoProgramarAlerta(
+                fecha, km, if (km != null) 1L else null,
+                listOf(
+                    TipoAlerta("CAMBIO_ACEITE", "Cambio de aceite"),
+                    TipoAlerta("CAMBIO_FILTROS", "Cambio de filtros"),
+                    TipoAlerta("REVISION_FRENOS", "Revisión de frenos"),
+                    TipoAlerta("OTRO", "Otro")
+                ),
+                refs, true
+            )
+        }
         override suspend fun listar(idVehiculo: Long) = 0 to emptyList<DatosAlerta>()
         override suspend fun detalle(idVehiculo: Long, idAlerta: Long) = error("no usado")
         override suspend fun programar(idVehiculo: Long, solicitud: ProgramarAlertaDto): Long {
@@ -77,7 +97,8 @@ class ProgramarAlertaViewModelTest {
             return EstadoOperacionAlerta(estadoOperacion, idAlertaOperacion)
         }
         override suspend fun atender(idVehiculo: Long, idAlerta: Long, solicitud: SolicitudAtenderAlerta) = error("no usado")
-        override suspend fun anular(idVehiculo: Long, idAlerta: Long) = error("no usado")
+        override suspend fun anular(idVehiculo: Long, idAlerta: Long, motivo: String, idOperacion: String) =
+            error("no usado")
     }
 
     private fun BorradorAlerta.km(tipo: String = "CAMBIO_ACEITE", intervalo: String = "5000") =
@@ -153,9 +174,12 @@ class ProgramarAlertaViewModelTest {
         vm.actualizar {
             it.copy(
                 codigoTipo = "CAMBIO_ACEITE", criterio = "AMBOS", origenCalculo = "DESDE_MANTENIMIENTO",
-                idReferencia = 55L, cantidadTiempo = "6", unidadTiempo = "MESES", intervaloKm = "5000"
+                cantidadTiempo = "6", unidadTiempo = "MESES", intervaloKm = "5000"
             )
         }
+        advanceUntilIdle()
+        vm.seleccionarReferencia(55L)
+        advanceUntilIdle()
         vm.revisar(); advanceUntilIdle()
         assertEquals("2027-04-20", vm.estado.value.resumen?.fechaObjetivo)
         assertEquals(20000, vm.estado.value.resumen?.kmObjetivo)
@@ -193,6 +217,61 @@ class ProgramarAlertaViewModelTest {
             refs = emptyList()
         )
         assertTrue(e.containsKey("idReferencia"))
+    }
+
+    @Test fun referenciasElegiblesSinFallbackNiTipoVacio() {
+        val ctx = ContextoProgramarAlerta(
+            "2026-11-05", 1000, 1L,
+            listOf(TipoAlerta("CAMBIO_ACEITE", "Aceite")),
+            listOf(
+                ReferenciaMantenimientoAlerta(7, "CAMBIO_FILTROS", "2026-11-05", 70, null),
+                ReferenciaMantenimientoAlerta(6, "MANTENIMIENTO_GENERAL", "2026-11-05", 60, null),
+                ReferenciaMantenimientoAlerta(5, "MANTENIMIENTO_GENERAL", "2026-11-04", 50, null),
+                ReferenciaMantenimientoAlerta(4, "CAMBIO_ACEITE", "2026-10-01", 40, null),
+                ReferenciaMantenimientoAlerta(3, "OTRO", "2026-09-01", 30, "Correa")
+            ),
+            true
+        )
+        assertTrue(ProgramarAlertaViewModel.referenciasElegibles(BorradorAlerta(), ctx).isEmpty())
+        assertTrue(
+            ProgramarAlertaViewModel.referenciasElegibles(
+                BorradorAlerta(codigoTipo = "REVISION_FRENOS", origenCalculo = "DESDE_MANTENIMIENTO"), ctx
+            ).isEmpty()
+        )
+        val aceite = ProgramarAlertaViewModel.referenciasElegibles(
+            BorradorAlerta(codigoTipo = "CAMBIO_ACEITE", origenCalculo = "DESDE_MANTENIMIENTO"), ctx
+        )
+        assertEquals(1, aceite.size)
+        assertEquals(4L, aceite[0].id)
+        assertTrue(
+            ProgramarAlertaViewModel.referenciasElegibles(
+                BorradorAlerta(codigoTipo = "OTRO", servicioOtro = "", origenCalculo = "DESDE_MANTENIMIENTO"), ctx
+            ).isEmpty()
+        )
+        val otro = ProgramarAlertaViewModel.referenciasElegibles(
+            BorradorAlerta(codigoTipo = "OTRO", servicioOtro = "Correa", origenCalculo = "DESDE_MANTENIMIENTO"), ctx
+        )
+        assertEquals(1, otro.size)
+        assertEquals(3L, otro[0].id)
+        assertTrue(
+            ProgramarAlertaViewModel.referenciasElegibles(
+                BorradorAlerta(codigoTipo = "OTRO", servicioOtro = "Otro texto", origenCalculo = "DESDE_MANTENIMIENTO"), ctx
+            ).isEmpty()
+        )
+    }
+
+    @Test fun ea13SinReferenciasDelTipo() {
+        val e = ProgramarAlertaViewModel.validarBorrador(
+            BorradorAlerta(
+                codigoTipo = "CAMBIO_ACEITE",
+                origenCalculo = "DESDE_MANTENIMIENTO",
+                cantidadTiempo = "6"
+            ),
+            kmActual = 1000,
+            refs = emptyList()
+        )
+        assertTrue(e.containsKey("idReferencia"))
+        assertTrue(e.getValue("idReferencia").contains("elegibles"))
     }
 
     @Test fun porTiempoSinKmNoExigeIntervalo() {

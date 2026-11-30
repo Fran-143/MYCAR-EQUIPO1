@@ -1,0 +1,12 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18-EA06 — Limpiar filtros y restaurar valores | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Boundary → Control → Entity. Originado en antiguo RF26-EA01; adaptado a RF18, pasos 7–13. Los filtros se aplican a Mantenimientos sin alterar las pestañas funcionales Kilometraje ni Talleres.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — LIMPIAR FILTROS Y RESTAURAR VALORES — Mensajes 1–6
+L5| A06.01 || B1 || AS_Usuario || ────► (llamada) || I_HistorialMantenimiento || pulsarLimpiarFiltros() || Conductor limpia filtros de tipo y orden sobre la pestaña Mantenimientos.
+L6| A06.02 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || restaurarFiltrosPredeterminados() || Restablece TODOS_LOS_TIPOS y orden Más reciente de RF18.
+L7| A06.03 || B1 || C_HistorialMantenimiento || ────► (llamada) || E_Mantenimiento || consultarHistorialVehiculoAutorizado(id_usuario,id_vehiculo) || Consulta los mantenimientos del vehículo propio, REALIZADOS y ANULADOS.
+L8| A06.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarListaOrdenada() || Devuelve los resultados con el orden predeterminado.
+L9| A06.05 || B1 || C_HistorialMantenimiento || ◄ - - - - - (return) || I_HistorialMantenimiento || retornarHistorialSinFiltros() || Devuelve resultados y criterios restablecidos.
+L10| A06.06 || B1 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || mostrarHistorialYFiltrosPredeterminados() || Muestra Mantenimientos sin filtros activos.
+L11| RESULTADO / RETORNO
+L12| Vuelve a RF18-EF pasos 7 y 12–13, sin abrir otras pestañas.

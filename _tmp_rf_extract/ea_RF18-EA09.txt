@@ -1,0 +1,12 @@
+L1| DIAGRAMA DE SECUENCIAS — RF18-EA09 — Vehículo inexistente o no autorizado al filtrar | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Boundary → Control → Entity. Originado en antiguo RF26-EA04; adaptado a RF18, pasos 7–13. Los filtros se aplican a Mantenimientos sin alterar las pestañas funcionales Kilometraje ni Talleres.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — VEHÍCULO INEXISTENTE O NO AUTORIZADO AL FILTRAR — Mensajes 1–6
+L5| A09.01 || B1 || AS_Usuario || ────► (llamada) || I_HistorialMantenimiento || elegirTipoYOrden() || Conductor aplica filtro a un vehículo referenciado en la pantalla.
+L6| A09.02 || B1 || I_HistorialMantenimiento || ────► (llamada) || C_HistorialMantenimiento || solicitarHistorialFiltrado(id_vehiculo,tipo,orden) || Solicita consulta autenticada.
+L7| A09.03 || B1 || C_HistorialMantenimiento || ────► (llamada) || E_Vehiculo || verificarPropiedadVehiculo() || Comprueba pertenencia antes de devolver datos.
+L8| A09.04 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_HistorialMantenimiento || retornarNoAutorizadoONoExiste() || Vehículo inexistente o no perteneciente al conductor.
+L9| A09.05 || B1 || C_HistorialMantenimiento || ◄ - - - - - (return) || I_HistorialMantenimiento || retornarSinDatosProtegidos() || No devuelve historial ni identificadores privados.
+L10| A09.06 || B1 || I_HistorialMantenimiento || ────► (llamada) || AS_Usuario || mostrarVehiculoNoDisponible() || Permite elegir otro vehículo propio.
+L11| RESULTADO / RETORNO
+L12| Retorna a RF18-EF pasos 1–4 sin revelar información ajena.

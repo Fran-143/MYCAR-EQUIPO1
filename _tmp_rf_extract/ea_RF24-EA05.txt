@@ -1,0 +1,21 @@
+L1| DIAGRAMA DE SECUENCIAS — RF24 — EA05 — Vehículo inactivo o tipo de mantenimiento desactivado | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  12 mensajes  |  3 bloques  |  Origen EF pasos 29–43, 50–60. Vehículo dejó de ser ACTIVO o tipo no está habilitado en el catálogo compartido.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — REVALIDACIÓN DE VEHÍCULO — Mensajes 1–4
+L5| A05.01 || B1 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || revalidarVehiculoActivoUsuario(id_usuario,id_vehiculo) || [alt A] Se activa cuando vehículo no habilitado en EF 53–56.
+L6| A05.02 || B1 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || [alt A] Propiedad o ACTIVO no validado.
+L7| A05.03 || B1 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoInactivoONoAutorizado() || La entidad devuelve el resultado al controlador solicitante.
+L8| A05.04 || B1 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVehiculoNoApto() || [alt A] Bloquear registro antes del paso 61.
+L9| BLOQUE 2 — [ALT B] TIPO DESACTIVADO — RAMA EXCLUYENTE — Mensajes 5–10
+L10| A05.05 || B2 || C_ControlMantenimiento || ────► (llamada) || C_ValidacionMantenimiento || validarDatosRegistroDesdeAlerta(datos_editables,contexto_alerta,km_servicio) || [alt B] Inicia validación del RF24 EF49, independiente de la rama A.
+L11| A05.06 || B2 || C_ValidacionMantenimiento || ────► (llamada) || C_ControlTipoMantenimiento || revalidarTipoActivoPermitidoParaRegistro(id_tipo_mantenimiento) || [alt B] Se usa en lugar de A cuando vehículo válido y el tipo falla EF 50–51.
+L12| A05.07 || B2 || C_ControlTipoMantenimiento || ────► (llamada) || E_TipoMantenimiento || consultarTipoMantenimientoActivo(id_tipo_mantenimiento) || [alt B] Tipo del RF62 ya no está vigente. No usar selección distinta a la alerta.
+L13| A05.08 || B2 || E_TipoMantenimiento || ◄ - - - - - (return) || C_ControlTipoMantenimiento || retornarTipoDesactivado() || La entidad devuelve el resultado al controlador solicitante.
+L14| A05.09 || B2 || C_ControlTipoMantenimiento || ◄ - - - - - (return) || C_ValidacionMantenimiento || retornarTipoNoPermitido() || [alt B] Comunica al controlador de validación para rechazar.
+L15| A05.10 || B2 || C_ValidacionMantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarValidacionFallidaPorTipo() || [alt B] Retorno compatible con validación RF24 EF 49–52.
+L16| BLOQUE 3 — SALIDA COMÚN SIN CAMBIOS — Mensajes 11–12
+L17| A05.11 || B3 || C_ControlMantenimiento || ────► (llamada) || I_RegistroMantenimiento || mostrarRegistroNoPermitido() || [join alt A|B] Ninguna rama hace UPDATE de E_Alerta ni INSERT E_Mantenimiento.
+L18| A05.12 || B3 || I_RegistroMantenimiento || ────► (llamada) || AS_Usuario || visualizarBloqueoRegistro() || El usuario recibe el resultado; no se modifica información no autorizada.
+L19| RESULTADO / PUNTO DE RETORNO
+L20| Bloquea guardado, sin crear mantenimiento ni modificar alerta.
+L21| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF24 congelado   |   Punto EF: 29–43, 50–60

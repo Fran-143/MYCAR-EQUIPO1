@@ -1,0 +1,33 @@
+L1| DIAGRAMA DE SECUENCIAS — RF20 — EA05 — Mantenimiento o vehículo ya no editable | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  22 mensajes  |  5 bloques  |  Origen EF pasos 2–9; 28–31. Patrón BCE: Actor → Interfaz → Control → Entidad  |  22 pasos  |  5 bloques  |  Se activa por mantenimiento ANULADO/sin permiso o vehículo INACTIVO, tanto al abrir como durante el guardado del formulario.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — 1 — [ALT A] MANTENIMIENTO NO EDITABLE AL ABRIR — Mensajes 1–5 — Mensajes 1–5
+L5| A05.01 || B1 || AS_Usuario || ────► (llamada) || I_DetalleMantenimiento || seleccionarEditarMantenimiento(id_mantenimiento) || [alt A] El usuario pulsa Editar sobre un detalle que pudo quedar desactualizado.
+L6| A05.02 || B1 || I_DetalleMantenimiento || ────► (llamada) || C_ControlMantenimiento || solicitarEdicionMantenimiento(id_usuario,id_mantenimiento) || Revalida al entrar, sin confiar en la interfaz.
+L7| A05.03 || B1 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || consultarMantenimientoEditableUsuario(id_usuario,id_mantenimiento) || [alt A] Estado ANULADO o falta de autorización; no habilitar formulario.
+L8| A05.04 || B1 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarNoEditable(ANULADO_o_no_autorizado) || No revelar datos de mantenimiento ajeno.
+L9| A05.05 || B1 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || bloquearEdicionPorEstadoOAcceso() || [alt A] No realizar consultas complementarias de edición ni UPDATE.
+L10| BLOQUE 2 — 2 — [ALT B] VEHÍCULO INACTIVO AL ABRIR — Mensajes 6–9 — Mensajes 6–9
+L11| A05.06 || B2 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || validarVehiculoActivoUsuario(id_usuario,id_vehiculo) || [alt B, excluye A] Mantenimiento fue encontrado REALIZADO al abrir, pero se comprueba el vehículo.
+L12| A05.07 || B2 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || [alt B] Vehículo inactivo o ajeno al usuario; consulta histórica sigue permitida si es propio.
+L13| A05.08 || B2 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoInactivoONoAutorizado() || No habilita edición de vehículo INACTIVO.
+L14| A05.09 || B2 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVehiculoNoEditable() || Se bloquea RF20 sin actualizar ningún dato.
+L15| BLOQUE 3 — 3 — [ALT C] MANTENIMIENTO ANULADO O ACCESO REVOCADO MIENTRAS SE EDITA — Mensajes 10–13 — Mensajes 10–13
+L16| A05.10 || B3 || AS_Usuario || ────► (llamada) || I_EditarMantenimiento || seleccionarGuardarCambios() || [alt C, excluye A/B/D] Formulario ya estaba abierto y completo, pero el registro cambió.
+L17| A05.11 || B3 || I_EditarMantenimiento || ────► (llamada) || C_ControlMantenimiento || enviarCambiosPermitidos(id_mantenimiento,id_taller,costo,observaciones) || La edición recibe datos y vuelve a comprobar condiciones.
+L18| A05.12 || B3 || C_ControlMantenimiento || ────► (llamada) || E_Mantenimiento || verificarMantenimientoRealizadoUsuario(id_usuario,id_mantenimiento,id_vehiculo) || [alt C] Al revalidar antes del UPDATE detecta ANULADO o pérdida de permiso.
+L19| A05.13 || B3 || E_Mantenimiento || ◄ - - - - - (return) || C_ControlMantenimiento || retornarCambioEstadoONoAutorizado() || No sobrescribir anulación ni permitir acceso cruzado.
+L20| BLOQUE 4 — 4 — [ALT D] VEHÍCULO PASA A INACTIVO MIENTRAS EL FORMULARIO ESTÁ ABIERTO — Mensajes 14–19 — Mensajes 14–19
+L21| A05.14 || B4 || AS_Usuario || ────► (llamada) || I_EditarMantenimiento || seleccionarGuardarCambios() || [alt D, excluye A/B/C] El vehículo estaba ACTIVO al abrir el formulario y luego cambió a INACTIVO.
+L22| A05.15 || B4 || I_EditarMantenimiento || ────► (llamada) || C_ControlMantenimiento || enviarCambiosPermitidos(id_mantenimiento,id_taller,costo,observaciones) || Inicia revalidación de vehículo obligatoria inmediatamente antes de actualizar.
+L23| A05.16 || B4 || C_ControlMantenimiento || ────► (llamada) || C_ControlVehiculo || revalidarVehiculoActivoUsuario(id_usuario,id_vehiculo) || No confiar en validación obtenida al abrir el formulario.
+L24| A05.17 || B4 || C_ControlVehiculo || ────► (llamada) || E_Vehiculo || consultarVehiculoActivoUsuario(id_usuario,id_vehiculo) || [alt D] Vehículo ahora INACTIVO o sin pertenencia vigente.
+L25| A05.18 || B4 || E_Vehiculo || ◄ - - - - - (return) || C_ControlVehiculo || retornarVehiculoInactivoONoAutorizado() || No se ejecuta el UPDATE de E_Mantenimiento.
+L26| A05.19 || B4 || C_ControlVehiculo || ◄ - - - - - (return) || C_ControlMantenimiento || retornarVehiculoNoEditableEnGuardado() || Aborta antes de persistir; repuestos, kilometraje y demás históricos intactos.
+L27| BLOQUE 5 — 5 — RESPUESTA COMÚN — NINGUNA ESCRITURA — Mensajes 20–22 — Mensajes 20–22
+L28| A05.20 || B5 || C_ControlMantenimiento || ↩ (auto-msg) || C_ControlMantenimiento || invalidarGuardadoYDeshabilitarEdicion() || [join A|B|C|D] Cada recorrido ejecuta solo su rama; no mostrar detalle del registro si perdió autorización.
+L29| A05.21 || B5 || C_ControlMantenimiento || ────► (llamada) || I_DetalleMantenimiento || mostrarEdicionNoDisponibleSegunAcceso() || Si aún está autorizado, detalle en solo lectura; si no, aviso neutro sin datos sensibles.
+L30| A05.22 || B5 || I_DetalleMantenimiento || ────► (llamada) || AS_Usuario || visualizarAvisoEdicionBloqueada() || No se actualiza taller/costo/observaciones ni el historial.
+L31| RESULTADO / PUNTO DE RETORNO
+L32| Ramas [alt A/B/C/D] excluyentes. No se ejecuta UPDATE; sin autorización no se muestran datos del mantenimiento ajeno.
+L33| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: MyCar_RF18_RF19_RF20_EA_CORREGIDOS_DOBLE_AUDITORIA(2).xlsx   |   Punto EF: validación al abrir y antes de UPDATE

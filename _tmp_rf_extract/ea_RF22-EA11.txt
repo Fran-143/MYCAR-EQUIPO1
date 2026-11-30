@@ -1,0 +1,15 @@
+L1| DIAGRAMA DE SECUENCIAS — RF22 — EA11 — Error al sincronizar notificación interna | RECORRIDO ALTERNATIVO
+L2| Patrón BCE: Actor → Interfaz → Control → Entidad  |  7 mensajes  |  2 bloques  |  Origen EF pasos 89–93. Falla sincronización obligatoria de E_Notificacion al crear alerta PRÓXIMA/PENDIENTE.
+L3| # || Bloque || Objeto Origen || Flecha || Objeto Destino || Método / Mensaje || Descripción / Nota
+L4| BLOQUE 1 — SINCRONIZACIÓN DENTRO DE TRANSACCIÓN — Mensajes 1–5
+L5| A11.01 || B1 || C_ControlAlerta || ────► (llamada) || C_ControlNotificacion || sincronizarNotificacionAlertaCreada(id_usuario,id_alerta,estado_inicial) || Aplica solo en estados que requieren aviso; PROGRAMADA puede no generar activo.
+L6| A11.02 || B1 || C_ControlNotificacion || ────► (llamada) || E_Notificacion || crearOActualizarNotificacionSegunEstadoAlerta(id_alerta,estado_inicial) || Falló una operación obligatoria de notificación; no confirmar parcialmente.
+L7| A11.03 || B1 || E_Notificacion || ◄ - - - - - (return) || C_ControlNotificacion || retornarErrorSincronizacion() || La entidad devuelve el resultado al controlador solicitante.
+L8| A11.04 || B1 || C_ControlNotificacion || ◄ - - - - - (return) || C_ControlAlerta || retornarErrorSincronizacionNotificacion() || No ejecutar COMMIT del EF 93.
+L9| A11.05 || B1 || C_ControlAlerta || ↩ (auto-msg) || C_ControlAlerta || revertirRegistroAlertaAtomico() || ROLLBACK de E_Alerta y E_HistorialAlerta de la transacción abierta.
+L10| BLOQUE 2 — RESPUESTA AL USUARIO — Mensajes 6–7
+L11| A11.06 || B2 || C_ControlAlerta || ────► (llamada) || I_ProgramarAlerta || mostrarErrorProgramacionSinGuardado() || No afirma que la alerta exista; despacho push externo no se realiza antes del COMMIT.
+L12| A11.07 || B2 || I_ProgramarAlerta || ────► (llamada) || AS_Usuario || visualizarErrorSincronizacion() || El usuario recibe el resultado; no se modifica información no autorizada.
+L13| RESULTADO / PUNTO DE RETORNO
+L14| Se revierte alerta+historial+notificación dentro de misma transacción.
+L15| REVISIÓN DOCUMENTAL: CORRECTO   |   Fuente: RF22 congelado   |   Punto EF: 89–93

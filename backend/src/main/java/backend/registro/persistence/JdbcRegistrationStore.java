@@ -38,8 +38,16 @@ public class JdbcRegistrationStore implements RegistrationStore {
                     passwordHash, OffsetDateTime.ofInstant(acceptedAt, ZoneOffset.UTC), data.versionPrivacidad());
             if (id == null) throw RegistrationException.unavailable();
             // No hardcoded plan ID. Lock the selected plan against concurrent changes during registration.
-            Long plan = jdbc.query("SELECT id_plan FROM mycar.plan WHERE codigo='FREE' AND activo FOR SHARE",
-                    rs -> rs.next() ? rs.getLong(1) : null);
+            // Temporal académico: alta con PREMIUM (cupo 3). Volverá a FREE cuando exista RF de planes.
+            Long plan = jdbc.query("""
+                    SELECT id_plan FROM mycar.plan
+                    WHERE codigo='PREMIUM' AND activo
+                    FOR SHARE
+                    """, rs -> rs.next() ? rs.getLong(1) : null);
+            if (plan == null) {
+                plan = jdbc.query("SELECT id_plan FROM mycar.plan WHERE codigo='FREE' AND activo FOR SHARE",
+                        rs -> rs.next() ? rs.getLong(1) : null);
+            }
             if (plan == null) throw RegistrationException.unavailable();
             jdbc.update("INSERT INTO mycar.suscripcion(id_usuario,id_plan,estado,fin_utc) VALUES (?,?,'ACTIVA',NULL)", id, plan);
             jdbc.update("INSERT INTO mycar.config_recordatorio_km_usuario(id_usuario,estado_recordatorios) VALUES (?,'PAUSADO')", id);
