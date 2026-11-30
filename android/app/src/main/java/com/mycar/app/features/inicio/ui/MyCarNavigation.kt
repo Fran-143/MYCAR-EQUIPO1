@@ -356,6 +356,18 @@ fun MyCarNavigation(
                                         recargaSoat++
                                         recargaTive++
                                     },
+                                    onPrincipalCambiado={
+                                        val factory = object : ViewModelProvider.Factory {
+                                            @Suppress("UNCHECKED_CAST")
+                                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                                require(modelClass.isAssignableFrom(ResumenInicioViewModel::class.java))
+                                                return ResumenInicioViewModel(cuenta.resumen) as T
+                                            }
+                                        }
+                                        ViewModelProvider(cuenta, factory)["rf50-${cuenta.ciclo}", ResumenInicioViewModel::class.java]
+                                            .reanclarTrasCambioPrincipal()
+                                        recargaInicio++
+                                    },
                                     recargaToken = recargaDetalle + recargaSoat + recargaTive,
                                     modifier=Modifier.statusBarsPadding())
                             }
@@ -849,6 +861,8 @@ fun MyCarNavigation(
                                     lifecycleOwner.lifecycle.addObserver(observer)
                                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                                 }
+                                // Al entrar a Inicio (p. ej. tras cambiar el principal): recargar siempre.
+                                LaunchedEffect(Unit) { vm.cargar() }
                                 // Tras KM u otras acciones: refrescar bloques sin esperar ON_RESUME.
                                 LaunchedEffect(recargaInicio) {
                                     if (recargaInicio > 0) vm.cargar()

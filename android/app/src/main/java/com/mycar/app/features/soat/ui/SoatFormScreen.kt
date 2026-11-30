@@ -182,19 +182,27 @@ private fun FormularioCamposSoat(
             color = MyCarMuted,
             style = MaterialTheme.typography.bodySmall
         )
+        val hoySoat = SoatFormulario.hoyLima()
+        val inicioParsed = SoatFormulario.parsearFecha(c.fechaInicio)
+        val restringirInicioAlta = estado.modo == TipoFormSoat.REGISTRAR
         SoatCampoFecha(
             etiqueta = "Fecha de inicio *",
             valorUi = c.fechaInicio,
             onChange = { t -> onActualizar { it.copy(fechaInicio = t) } },
             error = estado.errores["fechaInicio"],
-            enabled = !estado.ocupado
+            enabled = !estado.ocupado,
+            fechaMinima = if (restringirInicioAlta) {
+                hoySoat.minusYears(SoatFormulario.MAX_ANIOS_INICIO_HACIA_ATRAS)
+            } else null,
+            fechaMaxima = if (restringirInicioAlta) hoySoat else null
         )
         SoatCampoFecha(
             etiqueta = "Fecha de vencimiento *",
             valorUi = c.fechaVencimiento,
             onChange = { t -> onActualizar { it.copy(fechaVencimiento = t) } },
             error = estado.errores["fechaVencimiento"],
-            enabled = !estado.ocupado
+            enabled = !estado.ocupado,
+            fechaMinima = if (restringirInicioAlta) hoySoat else null
         )
         Text("Información adicional", fontWeight = FontWeight.SemiBold, color = MyCarNavy)
         SoatCampoPlaceholder(
@@ -219,7 +227,10 @@ private fun FormularioCamposSoat(
             valorUi = c.fechaEmision,
             onChange = { t -> onActualizar { it.copy(fechaEmision = t) } },
             error = estado.errores["fechaEmision"],
-            enabled = !estado.ocupado
+            enabled = !estado.ocupado,
+            fechaMinima = (inicioParsed ?: hoySoat)
+                .minusDays(SoatFormulario.MAX_DIAS_EMISION_ANTES_INICIO),
+            fechaMaxima = inicioParsed ?: hoySoat
         )
         if (estado.modo == TipoFormSoat.CORREGIR) {
             Text("Documento", fontWeight = FontWeight.SemiBold, color = MyCarNavy)

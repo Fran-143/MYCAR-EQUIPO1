@@ -5,6 +5,7 @@ import com.mycar.app.features.notificaciones.domain.DetalleNotificacion
 import com.mycar.app.features.notificaciones.domain.NotificacionItem
 import com.mycar.app.features.notificaciones.domain.NotificacionesRepository
 import com.mycar.app.features.notificaciones.domain.ResultadoLectura
+import com.mycar.app.features.notificaciones.domain.ResultadoLecturaMasiva
 import com.mycar.app.features.notificaciones.viewmodel.CategoriaNotificaciones
 import com.mycar.app.features.notificaciones.viewmodel.FaseNotificaciones
 import com.mycar.app.features.notificaciones.viewmodel.FiltroLecturaNotificaciones
@@ -95,6 +96,33 @@ class NotificacionesViewModelTest {
         assertEquals(FaseNotificaciones.VACIO, vm.estado.value.fase)
     }
 
+    @Test
+    fun bandejaPriorizaNoLeidasSobreLeidas() = runTest {
+        val repo = FakeRepo(
+            items = listOf(
+                NotificacionItem(
+                    10, "SOAT", "PENDIENTE", true, "Leída reciente", "cuerpo",
+                    "DETALLE_ALERTA", null, 1, "2026-11-30T12:00:00.000Z",
+                    estadoAlerta = "VENCIDA"
+                ),
+                NotificacionItem(
+                    11, "MANTENIMIENTO", "PENDIENTE", false, "No leída", "cuerpo",
+                    "DETALLE_ALERTA", 2, 1, "2026-11-01T00:00:00.000Z",
+                    estadoAlerta = "PROXIMA"
+                ),
+                NotificacionItem(
+                    12, "SOAT", "PENDIENTE", false, "No leída vencida", "cuerpo",
+                    "DETALLE_ALERTA", 3, 1, "2026-11-02T00:00:00.000Z",
+                    estadoAlerta = "VENCIDA"
+                )
+            )
+        )
+        val vm = NotificacionesViewModel(repo)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf(12L, 11L, 10L), vm.estado.value.items.map { it.id })
+        assertEquals(listOf(false, false, true), vm.estado.value.items.map { it.leida })
+    }
+
     private class FakeRepo(
         val items: List<NotificacionItem> = listOf(
             NotificacionItem(
@@ -165,5 +193,8 @@ class NotificacionesViewModelTest {
             val n = items.first { it.id == idNotificacion }
             return ResultadoLectura(n.id, true, "PENDIENTE", n.destino, n.idAlerta, n.idVehiculo)
         }
+
+        override suspend fun marcarTodasLeidas() =
+            ResultadoLecturaMasiva(marcadas = 1, contadorNoLeidasGlobal = 0, contadorLeidasGlobal = 2)
     }
 }

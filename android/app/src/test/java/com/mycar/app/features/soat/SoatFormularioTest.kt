@@ -77,7 +77,7 @@ class SoatFormularioTest {
     @Test
     fun rn_rechazaVencimientoPasadoEnAlta() {
         val err = SoatFormulario.validarCampos(
-            "RÍMAC SEGUROS", "0124589", "15/01/2024", "15/01/2025", "", "",
+            "RÍMAC SEGUROS", "0124589", "15/10/2025", "15/10/2026", "", "",
             exigirVencimientoFuturo = true, hoy = hoy
         )
         assertEquals(SoatFormulario.MSG_FECHA_MENOR_HOY, err["fechaVencimiento"])
@@ -197,6 +197,41 @@ class SoatFormularioTest {
             exigirVencimientoFuturo = true, hoy = hoy
         )
         assertTrue(hoyOk.isEmpty())
+    }
+
+    @Test
+    fun alta_rechazaInicioAnteriorAUnAnio() {
+        val err = SoatFormulario.validarCampos(
+            "RÍMAC SEGUROS", "0124589", "14/11/2025", "14/11/2026", "", "",
+            exigirVencimientoFuturo = true, hoy = hoy
+        )
+        assertEquals(SoatFormulario.MSG_INICIO_DEMASIADO_ANTIGUO, err["fechaInicio"])
+        val limiteOk = SoatFormulario.validarCampos(
+            "RÍMAC SEGUROS", "0124589", "15/11/2025", "15/11/2026", "", "",
+            exigirVencimientoFuturo = true, hoy = hoy
+        )
+        assertTrue(limiteOk.isEmpty() || !limiteOk.containsKey("fechaInicio"))
+    }
+
+    @Test
+    fun emision_debeSerCoherenteConInicio() {
+        val posterior = SoatFormulario.validarCampos(
+            "RÍMAC SEGUROS", "0124589", "15/11/2026", "15/11/2027", "16/11/2026", "",
+            exigirVencimientoFuturo = true, hoy = hoy
+        )
+        assertEquals(SoatFormulario.MSG_EMISION_POSTERIOR_INICIO, posterior["fechaEmision"])
+
+        val muyAntigua = SoatFormulario.validarCampos(
+            "RÍMAC SEGUROS", "0124589", "15/11/2026", "15/11/2027", "15/09/2026", "",
+            exigirVencimientoFuturo = true, hoy = hoy
+        )
+        assertEquals(SoatFormulario.MSG_EMISION_DEMASIADO_ANTIGUA, muyAntigua["fechaEmision"])
+
+        val ok = SoatFormulario.validarCampos(
+            "RÍMAC SEGUROS", "0124589", "15/11/2026", "15/11/2027", "01/11/2026", "",
+            exigirVencimientoFuturo = true, hoy = hoy
+        )
+        assertTrue(ok.isEmpty())
     }
 
     @Test

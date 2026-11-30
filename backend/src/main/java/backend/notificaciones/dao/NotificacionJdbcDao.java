@@ -273,7 +273,8 @@ public class NotificacionJdbcDao {
                   AND n.estado_gestion %s
                   AND (? OR n.categoria = ?)
                   AND (? OR n.leida = ?)
-                ORDER BY CASE a.estado
+                ORDER BY n.leida ASC,
+                         CASE a.estado
                            WHEN 'VENCIDA' THEN 0
                            WHEN 'PENDIENTE' THEN 1
                            WHEN 'PROXIMA' THEN 2

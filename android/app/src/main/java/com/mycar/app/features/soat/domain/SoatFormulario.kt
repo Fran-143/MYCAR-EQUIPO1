@@ -62,6 +62,16 @@ object SoatFormulario {
     const val MSG_POLIZA_VACIA = "Indica el número de póliza."
     const val MSG_FECHA_MENOR_HOY = "La fecha no puede ser menor a la fecha actual"
     const val MSG_INICIO_FUTURO = "La fecha de inicio no puede ser posterior a hoy"
+    const val MSG_INICIO_DEMASIADO_ANTIGUO =
+        "La fecha de inicio no puede ser anterior a 1 año respecto a hoy"
+    const val MSG_EMISION_POSTERIOR_INICIO =
+        "La fecha de emisión no puede ser posterior a la fecha de inicio"
+    const val MSG_EMISION_DEMASIADO_ANTIGUA =
+        "La fecha de emisión no puede ser anterior a 60 días antes de la fecha de inicio"
+    /** Días máximos que la emisión puede anteceder al inicio de vigencia. */
+    const val MAX_DIAS_EMISION_ANTES_INICIO = 60L
+    /** Antigüedad máxima de la fecha de inicio en un alta de SOAT vigente. */
+    const val MAX_ANIOS_INICIO_HACIA_ATRAS = 1L
 
     /** Últimos 4 caracteres visibles; el resto enmascarado. No persistir preferencia de revelación. */
     fun enmascararPoliza(poliza: String?): String {
@@ -129,11 +139,26 @@ object SoatFormulario {
         if (exigirInicioNoFuturo && inicio != null && inicio.isAfter(hoy)) {
             errores["fechaInicio"] = MSG_INICIO_FUTURO
         }
+        // Alta/registro: una póliza vigente no puede haber iniciado hace más de 1 año.
+        if (exigirInicioNoFuturo && exigirVencimientoFuturo && inicio != null &&
+            inicio.isBefore(hoy.minusYears(MAX_ANIOS_INICIO_HACIA_ATRAS))
+        ) {
+            errores["fechaInicio"] = MSG_INICIO_DEMASIADO_ANTIGUO
+        }
         if (exigirVencimientoFuturo && fin != null && fin.isBefore(hoy)) {
             errores["fechaVencimiento"] = MSG_FECHA_MENOR_HOY
         }
-        if (fechaEmision.isNotBlank() && parsearFecha(fechaEmision) == null) {
+        val emision = if (fechaEmision.isNotBlank()) parsearFecha(fechaEmision) else null
+        if (fechaEmision.isNotBlank() && emision == null) {
             errores["fechaEmision"] = MSG_FECHA_INVALIDA
+        }
+        if (emision != null && inicio != null) {
+            when {
+                emision.isAfter(inicio) ->
+                    errores["fechaEmision"] = MSG_EMISION_POSTERIOR_INICIO
+                emision.isBefore(inicio.minusDays(MAX_DIAS_EMISION_ANTES_INICIO)) ->
+                    errores["fechaEmision"] = MSG_EMISION_DEMASIADO_ANTIGUA
+            }
         }
         if (importePrima.isNotBlank()) {
             val primaErr = validarPrima(importePrima)
