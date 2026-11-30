@@ -142,15 +142,28 @@ class VaultRetentionTests(unittest.TestCase):
             ):
                 _ingest(vault, st, b"D" * (70 + i))
             before_weekly = list((vault / "weekly").glob("*.sql.age"))
-            before_monthly = list((vault / "monthly").glob("*"))
             log = _ingest(vault, "20261029_010000", b"E" * 80, dry_run=True)
             self.assertTrue(log["ok"])
             self.assertEqual(log["deleted"], [])
-            self.assertTrue(log["would_delete"] or log["errors"])
+            self.assertTrue(log["would_delete"])
             self.assertEqual(len(list((vault / "weekly").glob("*.sql.age"))), len(before_weekly) + 1)
-            # Monthly files unchanged count for previous month objects
+            # Monthly del mes se puede crear en dry-run; no se borran monthlies previas
             self.assertTrue((vault / "monthly" / "neon_mycar_full_202610_monthly.sql.age").is_file())
-            self.assertEqual(len(list((vault / "monthly").glob("*"))), len(before_monthly))
+            # 5 weeklies siguen en disco (prune solo en would_delete)
+            self.assertEqual(len(list((vault / "weekly").glob("*.sql.age"))), 5)
+
+    def test_07b_dry_run_can_create_monthly_but_not_prune(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td) / "vault"
+            _ingest(vault, "20261005_010000", b"OCT" + b"O" * 60)
+            log = _ingest(vault, "20261102_010000", b"NOV" + b"N" * 60, dry_run=True)
+            self.assertTrue(log["ok"])
+            self.assertTrue(log["monthly_created"])
+            self.assertTrue((vault / "monthly" / "neon_mycar_full_202611_monthly.sql.age").is_file())
+            # Old monthly still present (would_delete only)
+            self.assertTrue((vault / "monthly" / "neon_mycar_full_202610_monthly.sql.age").is_file())
+            self.assertEqual(log["deleted"], [])
+            self.assertTrue(any("202610_monthly" in k for k in log["would_delete"]))
 
     def test_08_never_delete_only_copy(self) -> None:
         with tempfile.TemporaryDirectory() as td:
