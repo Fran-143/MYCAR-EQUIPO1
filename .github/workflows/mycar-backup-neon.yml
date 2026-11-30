@@ -1,0 +1,130 @@
+# Backup Neon cifrado — FUNCIONAL, schedule COMENTADO (no activo).
+# Repo público: NUNCA subir .sql en claro. Solo artefactos .sql.age (age/libsodium).
+# Schedule de Actions solo corre desde la rama DEFAULT del repo; hasta entonces usar workflow_dispatch.
+# Activación: ver docs/ops/BACKUP_ACTIVACION.md
+name: mycar-backup-neon
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Escribir AUTORIZADO para ejecutar dump real (requiere secrets)"
+        required: true
+        default: ""
+      destino:
+        description: "neon (prod read-only dump) | skip"
+        required: true
+        default: "neon"
+  # --- SCHEDULE PREPARADO (NO ACTIVAR SIN AUTORIZACIÓN + workflow en rama default) ---
+  # schedule:
+  #   - cron: "0 6 * * 0"   # Domingo 06:00 UTC ≈ 01:00 America/Lima
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    # schedule no tiene inputs: permitir schedule O dispatch con confirmación.
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.confirm == 'AUTORIZADO')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Nombres de secrets (valores NUNCA en logs):
+      # NEON_PGHOST, NEON_PGPORT, NEON_PGDATABASE, NEON_PGUSER, NEON_PGPASSWORD
+      # AGE_RECIPIENT = clave pública age (age1...)
+      PGHOST: ${{ secrets.NEON_PGHOST }}
+      PGPORT: ${{ secrets.NEON_PGPORT }}
+      PGDATABASE: ${{ secrets.NEON_PGDATABASE }}
+      PGUSER: ${{ secrets.NEON_PGUSER }}
+      PGPASSWORD: ${{ secrets.NEON_PGPASSWORD }}
+      AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+    steps:
+      - name: Validar secrets presentes (sin imprimir valores)
+        run: |
+          set -euo pipefail
+          missing=0
+          for k in PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD AGE_RECIPIENT; do
+            if [ -z "${!k}" ]; then echo "FALTA secret/env: $k"; missing=1; fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+          echo "Secrets OK (valores omitidos). event=${{ github.event_name }}"
+
+      - name: Instalar cliente PostgreSQL + age
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          curl -sL https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz | tar -xz
+          sudo mv age/age /usr/local/bin/age
+          age --version
+          psql --version
+          pg_dump --version
+
+      - name: pg_dump schema mycar (solo lectura)
+        id: dump
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y%m%d_%H%M%S)
+          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+          mkdir -p out
+          export PGSSLMODE=require
+          # No echo de connection string con password
+          pg_dump \
+            --schema=mycar \
+            --no-owner --no-privileges \
+            -f "out/neon_mycar_full_${STAMP}.sql"
+          BYTES=$(wc -c < "out/neon_mycar_full_${STAMP}.sql")
+          echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
+          if [ "$BYTES" -lt 1000 ]; then
+            echo "Dump demasiado pequeño: $BYTES"
+            exit 2
+          fi
+          # Integridad básica
+          head -n 5 "out/neon_mycar_full_${STAMP}.sql" | grep -Eiq 'PostgreSQL database dump|CREATE|SET' \
+            || { echo "Encabezado SQL inesperado"; exit 3; }
+          echo "DUMP_OK bytes=$BYTES stamp=$STAMP"
+
+      - name: Cifrar con age (solo .age sale del runner)
+        id: enc
+        run: |
+          set -euo pipefail
+          STAMP=${{ steps.dump.outputs.stamp }}
+          SRC="out/neon_mycar_full_${STAMP}.sql"
+          DST="out/neon_mycar_full_${STAMP}.sql.age"
+          age -r "$AGE_RECIPIENT" -o "$DST" "$SRC"
+          # Borrar claro inmediatamente
+          shred -u "$SRC" 2>/dev/null || rm -f "$SRC"
+          EBYTES=$(wc -c < "$DST")
+          echo "ebytes=$EBYTES" >> "$GITHUB_OUTPUT"
+          # Evidencia sin secretos
+          {
+            echo "stamp=$STAMP"
+            echo "plain_bytes=${{ steps.dump.outputs.bytes }}"
+            echo "age_bytes=$EBYTES"
+            echo "schema=mycar"
+            echo "event=${{ github.event_name }}"
+            echo "repo=${{ github.repository }}"
+            echo "sha=${{ github.sha }}"
+            echo "created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "note=Archivo cifrado age; clave privada NO está en Actions artifacts"
+          } > "out/backup_evidence_${STAMP}.txt"
+          echo "CIFRADO_OK age_bytes=$EBYTES"
+
+      - name: Subir SOLO cifrado + evidencia (retención 7 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mycar-neon-backup-age-${{ steps.dump.outputs.stamp }}
+          path: |
+            out/*.sql.age
+            out/backup_evidence_*.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Resumen (sin secretos)
+        run: |
+          echo "Backup cifrado listo. Retención artifact=7d."
+          echo "Restauración: age -d -i AGE_PRIVATE_KEY_FILE archivo.sql.age > restore.sql"
+          echo "Luego psql en Postgres DESECHABLE — nunca overwrite Neon."

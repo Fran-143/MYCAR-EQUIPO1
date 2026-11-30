@@ -37,6 +37,9 @@ public class CronInternoSecurityConfiguration {
                         .authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/interno/sistema/keepalive")
                         .authenticated()
+                        // Solo lectura agregada (outbox counts). Misma auth cron. Sin PII.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/interno/observabilidad/resumen")
+                        .authenticated()
                         .anyRequest()
                         .denyAll())
                 .addFilterBefore(new CronSecretFilter(authenticator), AnonymousAuthenticationFilter.class)
