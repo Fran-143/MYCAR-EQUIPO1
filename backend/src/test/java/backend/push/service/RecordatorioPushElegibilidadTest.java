@@ -162,15 +162,12 @@ class RecordatorioPushElegibilidadTest {
     }
 
     @Test
-    void claveIndividualLicenciaEsIdempotentePorDiaEstadoYMotivo() {
-        String a = RecordatorioPushService.claveIndividual(
-                "LIC", 130L, hoy, Motivo.ENTRADA_ESTADO, "VENCIDA");
-        String b = RecordatorioPushService.claveIndividual(
-                "LIC", 130L, hoy, Motivo.ENTRADA_ESTADO, "VENCIDA");
-        String otroDia = RecordatorioPushService.claveIndividual(
-                "LIC", 130L, hoy.plusDays(1), Motivo.RECORDATORIO, "VENCIDA");
+    void claveLicenciaDiaEsEstableSinEstado() {
+        String a = backend.push.dao.OutboxPushJdbcDao.claveLicenciaDia(130L, hoy);
+        String b = backend.push.dao.OutboxPushJdbcDao.claveLicenciaDia(130L, hoy);
+        String otroDia = backend.push.dao.OutboxPushJdbcDao.claveLicenciaDia(130L, hoy.plusDays(1));
         assertEquals(a, b);
-        assertEquals("LIC:130:2026-11-12:ENTRADA_ESTADO:VENCIDA", a);
-        assertEquals("LIC:130:2026-11-13:RECORDATORIO:VENCIDA", otroDia);
+        assertEquals("LIC:130:2026-11-12", a);
+        assertEquals("LIC:130:2026-11-13", otroDia);
     }
 }

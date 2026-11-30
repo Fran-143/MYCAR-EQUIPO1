@@ -275,29 +275,27 @@ public class RecordatorioPushService {
         if (cand.alerta() != null) {
             AlertaActiva a = cand.alerta();
             String cat = a.categoria();
-            String pref = switch (cat) {
-                case "SOAT" -> "SOAT";
-                case "LICENCIA" -> "LIC";
-                default -> "MANT";
-            };
+            if ("LICENCIA".equals(cat)) {
+                // Clave diaria estable + supersede de PENDIENTE previos (p. ej. 00:10 PENDIENTE → VENCIDA).
+                return outbox.encolarLicenciaDia(
+                        a.idUsuario(), a.idAlerta(),
+                        tituloLicencia(a.estado()), cuerpoLicencia(a.estado()),
+                        "DETALLE_ALERTA", hoy) ? 1 : 0;
+            }
+            String pref = "SOAT".equals(cat) ? "SOAT" : "MANT";
             String clave = claveIndividual(pref, a.idAlerta(), hoy, cand.motivo(), a.estado());
             String titulo;
             String cuerpo;
-            String destino = "BANDEJA";
             if ("SOAT".equals(cat)) {
                 titulo = tituloSoat(a.estado());
                 cuerpo = cuerpoSoat(a.estado(), a.placa());
-            } else if ("LICENCIA".equals(cat)) {
-                titulo = tituloLicencia(a.estado());
-                cuerpo = cuerpoLicencia(a.estado());
-                destino = "DETALLE_ALERTA";
             } else {
                 titulo = tituloMant(a.estado(), a.etiquetaServicio());
                 cuerpo = cuerpoMant(a.estado(), a.placa(), a.etiquetaServicio());
             }
             return outbox.encolarAhora(
                     a.idUsuario(), a.idAlerta(), cat, titulo, cuerpo,
-                    destino, clave, List.of(a.idAlerta()), List.of()).isPresent() ? 1 : 0;
+                    "BANDEJA", clave, List.of(a.idAlerta()), List.of()).isPresent() ? 1 : 0;
         }
         NotifKmElegible n = cand.km();
         String clave = "KM:NOTIF:" + n.idNotificacion() + ":" + hoy;

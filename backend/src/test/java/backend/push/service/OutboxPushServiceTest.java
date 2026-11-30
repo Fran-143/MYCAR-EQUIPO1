@@ -62,6 +62,8 @@ class OutboxPushServiceTest {
         when(jdbc.query(contains("config_recordatorio_km_usuario"),
                 any(org.springframework.jdbc.core.ResultSetExtractor.class), anyLong()))
                 .thenReturn(Boolean.TRUE);
+        when(outbox.licenciaYaEnviadaHoy(anyLong(), any())).thenReturn(false);
+        when(outbox.omitirHermanosLicenciaPendientes(anyLong(), anyLong(), any())).thenReturn(0);
         servicio = new OutboxPushService(
                 outbox, dispositivos, sender, jdbc, preferencias,
                 ctrlProv, new VentanaPushLima(), false);
@@ -144,8 +146,9 @@ class OutboxPushServiceTest {
                 new OutboxPushJdbcDao.OutboxFila(
                         500L, 16L, 130L, 13696L, "LICENCIA",
                         "Licencia vencida", "Tu licencia está vencida.", "DETALLE_ALERTA", 0,
-                        "LIC:130:2026-11-30:ENTRADA_ESTADO:VENCIDA")));
+                        "LIC:130:2026-11-30")));
         when(outbox.alertasDeOutbox(500L)).thenReturn(List.of(130L));
+        when(outbox.licenciaYaEnviadaHoy(eq(130L), any())).thenReturn(false);
         when(jdbc.query(contains("SELECT estado FROM mycar.alerta"),
                 any(org.springframework.jdbc.core.ResultSetExtractor.class), eq(130L)))
                 .thenReturn("VENCIDA");
@@ -155,7 +158,40 @@ class OutboxPushServiceTest {
 
         assertEquals(1, servicio.procesarLote(10));
         verify(outbox).marcar(500L, "ENVIADO", null);
+        verify(outbox).omitirHermanosLicenciaPendientes(eq(500L), eq(130L), any());
         verify(control).upsertEnvio(eq(130L), eq("VENCIDA"), any(), anyString());
+    }
+
+    @Test
+    void licenciaPendienteEncoladaLuegoVencidaSoloUnDespacho() {
+        // 00:10 encoló PENDIENTE; luego estado→VENCIDA y quedó otro outbox legacy.
+        // A las 05:00 solo uno debe enviarse; el hermano se omite.
+        var pendiente = new OutboxPushJdbcDao.OutboxFila(
+                1L, 16L, 130L, 10L, "LICENCIA",
+                "Licencia por vencer", "Corresponde renovar tu licencia de conducir.",
+                "DETALLE_ALERTA", 0, "LIC:130:2026-11-12:ENTRADA_ESTADO:PENDIENTE");
+        var vencida = new OutboxPushJdbcDao.OutboxFila(
+                2L, 16L, 130L, 10L, "LICENCIA",
+                "Licencia vencida", "Tu licencia de conducir está vencida.",
+                "DETALLE_ALERTA", 0, "LIC:130:2026-11-12:ENTRADA_ESTADO:VENCIDA");
+        when(outbox.reclamarPendientes(10)).thenReturn(List.of(pendiente, vencida));
+        when(outbox.licenciaYaEnviadaHoy(eq(130L), any()))
+                .thenReturn(false)  // primer fila
+                .thenReturn(true);  // segunda: ya enviada tras la primera
+        when(jdbc.query(contains("SELECT estado FROM mycar.alerta"),
+                any(org.springframework.jdbc.core.ResultSetExtractor.class), eq(130L)))
+                .thenReturn("VENCIDA");
+        when(dispositivos.listarActivos(16L, "FCM")).thenReturn(List.of(
+                new DispositivoPushJdbcDao.TokenActivo("tok", UUID.randomUUID())));
+        when(sender.enviar(any(MensajePush.class))).thenReturn(ResultadoEnvio.ENVIADO);
+
+        assertEquals(1, servicio.procesarLote(10));
+        verify(sender, org.mockito.Mockito.times(1)).enviar(any(MensajePush.class));
+        verify(outbox).marcar(1L, "ENVIADO", null);
+        verify(outbox).marcar(2L, "OMITIDO", "licencia_ya_enviada_hoy");
+        verify(outbox).omitirHermanosLicenciaPendientes(eq(1L), eq(130L), any());
+        verify(outbox).actualizarContenido(eq(1L), eq("Licencia vencida"),
+                contains("vencida"), anyString());
     }
 
     @Test

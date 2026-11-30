@@ -9,6 +9,7 @@ import backend.push.dao.DispositivoPushJdbcDao;
 import backend.push.dao.OutboxPushJdbcDao;
 import backend.push.dao.OutboxPushJdbcDao.OutboxFila;
 import backend.push.horario.VentanaPushLima;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -108,6 +109,23 @@ public class OutboxPushService {
         return id;
     }
 
+    /**
+     * LICENCIA: un solo outbox por alerta y día Lima. Actualiza contenido si ya estaba
+     * PENDIENTE (p. ej. PENDIENTE→VENCIDA antes de las 05:00) y omite hermanos legacy.
+     */
+    public boolean encolarLicenciaDia(
+            long usuario, long idAlerta, String titulo, String cuerpo, String destino, LocalDate hoyLima) {
+        Long idNotif = resolverIdNotificacion(usuario, idAlerta);
+        Optional<Long> id = outbox.encolarLicenciaDiaOActualizar(
+                usuario, idAlerta, idNotif, titulo, cuerpo, destino, hoyLima);
+        if (id.isEmpty()) {
+            return false;
+        }
+        outbox.vincularAlertas(id.get(), List.of(idAlerta));
+        outbox.omitirHermanosLicenciaPendientes(id.get(), idAlerta, hoyLima);
+        return true;
+    }
+
     private Long resolverIdNotificacion(long usuario, Long idAlerta) {
         if (idAlerta == null) {
             return null;
@@ -131,33 +149,44 @@ public class OutboxPushService {
         }
         List<OutboxFila> filas = outbox.reclamarPendientes(limite);
         int enviados = 0;
+        LocalDate hoyLima = ventana.hoyLima();
         for (OutboxFila f : filas) {
             if (!rf48Permite(f.idUsuario(), f.categoria())) {
                 outbox.marcar(f.idOutbox(), "OMITIDO", "rf48_off");
                 continue;
             }
-            if (!sigueVigenteParaEnvio(f)) {
-                outbox.marcar(f.idOutbox(), "OMITIDO", "vehiculo_o_alerta_no_vigente");
+            OutboxFila efectivo = f;
+            if ("LICENCIA".equals(f.categoria()) && f.idAlerta() != null) {
+                if (outbox.licenciaYaEnviadaHoy(f.idAlerta(), hoyLima)) {
+                    outbox.marcar(f.idOutbox(), "OMITIDO", "licencia_ya_enviada_hoy");
+                    continue;
+                }
+                // Un solo despacho/día: hermanos legacy (otra clave por estado) quedan OMITIDO.
+                outbox.omitirHermanosLicenciaPendientes(f.idOutbox(), f.idAlerta(), hoyLima);
+                efectivo = refrescarContenidoLicenciaSiAplica(f);
+            }
+            if (!sigueVigenteParaEnvio(efectivo)) {
+                outbox.marcar(efectivo.idOutbox(), "OMITIDO", "vehiculo_o_alerta_no_vigente");
                 continue;
             }
             if (simularEnvio || "NONE".equals(sender.proveedor())) {
-                outbox.marcar(f.idOutbox(), "ENVIADO", "simulado");
-                registrarControlTrasEnvio(f);
+                outbox.marcar(efectivo.idOutbox(), "ENVIADO", "simulado");
+                registrarControlTrasEnvio(efectivo);
                 enviados++;
                 continue;
             }
-            var tokens = dispositivos.listarActivos(f.idUsuario(), sender.proveedor());
+            var tokens = dispositivos.listarActivos(efectivo.idUsuario(), sender.proveedor());
             if (tokens.isEmpty()) {
-                outbox.marcar(f.idOutbox(), "OMITIDO", "sin_tokens");
+                outbox.marcar(efectivo.idOutbox(), "OMITIDO", "sin_tokens");
                 continue;
             }
             boolean algunOk = false;
             boolean temporal = false;
             for (var t : tokens) {
                 ResultadoEnvio r = sender.enviar(new MensajePush(
-                        t.token(), f.titulo(), f.cuerpo(),
-                        f.destino() == null ? "BANDEJA" : f.destino(),
-                        f.idAlerta(), f.idNotificacion(), null, f.categoria()));
+                        t.token(), efectivo.titulo(), efectivo.cuerpo(),
+                        efectivo.destino() == null ? "BANDEJA" : efectivo.destino(),
+                        efectivo.idAlerta(), efectivo.idNotificacion(), null, efectivo.categoria()));
                 switch (r) {
                     case ENVIADO -> algunOk = true;
                     case TOKEN_INVALIDO -> dispositivos.desactivarPorToken(sender.proveedor(), t.token());
@@ -166,16 +195,43 @@ public class OutboxPushService {
                 }
             }
             if (algunOk) {
-                outbox.marcar(f.idOutbox(), "ENVIADO", null);
-                registrarControlTrasEnvio(f);
+                outbox.marcar(efectivo.idOutbox(), "ENVIADO", null);
+                registrarControlTrasEnvio(efectivo);
                 enviados++;
             } else if (temporal) {
-                outbox.marcar(f.idOutbox(), "ERROR", "temporal");
+                outbox.marcar(efectivo.idOutbox(), "ERROR", "temporal");
             } else {
-                outbox.marcar(f.idOutbox(), "OMITIDO", "sin_entrega");
+                outbox.marcar(efectivo.idOutbox(), "OMITIDO", "sin_entrega");
             }
         }
         return enviados;
+    }
+
+    /** Alinea título/cuerpo al estado actual de la alerta antes del FCM. */
+    private OutboxFila refrescarContenidoLicenciaSiAplica(OutboxFila f) {
+        String estado = estadoAlerta(f.idAlerta());
+        if (estado == null || estado.isBlank()) {
+            return f;
+        }
+        String titulo = switch (estado) {
+            case "PROXIMA" -> "Próximo vencimiento de tu licencia";
+            case "PENDIENTE" -> "Licencia por vencer";
+            case "VENCIDA" -> "Licencia vencida";
+            default -> f.titulo();
+        };
+        String cuerpo = switch (estado) {
+            case "PROXIMA" -> "Faltan 30 días o menos para el vencimiento de tu licencia de conducir.";
+            case "PENDIENTE" -> "Corresponde renovar tu licencia de conducir.";
+            case "VENCIDA" -> "Tu licencia de conducir está vencida.";
+            default -> f.cuerpo();
+        };
+        if (titulo.equals(f.titulo()) && cuerpo.equals(f.cuerpo())) {
+            return f;
+        }
+        outbox.actualizarContenido(f.idOutbox(), titulo, cuerpo, f.destino());
+        return new OutboxFila(
+                f.idOutbox(), f.idUsuario(), f.idAlerta(), f.idNotificacion(), f.categoria(),
+                titulo, cuerpo, f.destino(), f.intentos(), f.claveIdempotencia());
     }
 
     private void registrarControlTrasEnvio(OutboxFila f) {
