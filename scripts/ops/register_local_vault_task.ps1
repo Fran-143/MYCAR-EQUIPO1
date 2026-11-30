@@ -93,8 +93,9 @@ $xml = @"
   </Actions>
 </Task>
 "@
-# Save as Unicode for schtasks /XML
-[System.IO.File]::WriteAllText($xmlPath, $xml, [System.Text.UnicodeEncoding]::new($false))
+# Save as UTF-16 LE (Unicode) for schtasks /XML
+$utf16 = New-Object System.Text.UnicodeEncoding $false, $true
+[System.IO.File]::WriteAllText($xmlPath, $xml, $utf16)
 
 $cmd = "schtasks /Create /TN `"$TaskName`" /XML `"$xmlPath`" /F"
 if ($WhatIfShow) {
