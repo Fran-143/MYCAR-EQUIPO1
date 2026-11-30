@@ -1,0 +1,245 @@
+# Backup Neon cifrado (age) — schedule COMENTADO (no activo).
+# Repo público: NUNCA artefactos .sql en claro. Solo .sql.age + evidencia de metadatos.
+# Dump real: solo workflow_dispatch con confirm=AUTORIZADO y destino=neon.
+# Docs: docs/ops/BACKUP_ACTIVACION.md · docs/ops/BACKUP_RETENCION.md
+name: mycar-backup-neon
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/mycar-backup-neon.yml"
+      - "docs/ops/BACKUP_ACTIVACION.md"
+      - "docs/ops/BACKUP_RETENCION.md"
+      - "scripts/ops/validar_workflow_backup.*"
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Escribir exactamente AUTORIZADO para ejecutar dump real (requiere secrets)"
+        required: true
+        default: ""
+      destino:
+        description: "neon = dump cifrado | skip = solo validar workflow (sin Neon)"
+        required: true
+        default: "skip"
+        type: choice
+        options:
+          - skip
+          - neon
+  # --- SCHEDULE PREPARADO (NO ACTIVAR SIN AUTORIZACIÓN + workflow en rama default) ---
+  # schedule:
+  #   - cron: "0 6 * * 0"   # Domingo 06:00 UTC ≈ 01:00 America/Lima
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mycar-backup-neon-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Validación sin secrets ni conexión a Neon (segura en PRs).
+  validate-workflow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validar YAML y puertas de autorización (sin Neon)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          try:
+              import yaml
+          except ImportError:
+              import subprocess
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "PyYAML"])
+              import yaml
+
+          import re
+          path = Path(".github/workflows/mycar-backup-neon.yml")
+          raw = path.read_text(encoding="utf-8")
+
+          def without_embedded_validator(text: str) -> str:
+              """Excluye el heredoc Python de este job para evitar falsos positivos."""
+              start = text.find("python3 - <<'PY'")
+              if start < 0:
+                  return text
+              end = text.find("\n          PY\n", start)
+              if end < 0:
+                  end = text.find("\n          PY", start)
+              if end < 0:
+                  return text
+              return text[:start] + text[end:]
+
+          scan = without_embedded_validator(raw)
+          # Marcadores armados por concatenación (no literales completos en el validador).
+          age_priv = "AGE-SECRET" + "-KEY-1"
+          age_cipher = "BEGIN AGE" + " ENCRYPTED FILE"
+          uri_pat = re.compile(re.escape("postgresql") + re.escape("://") + r"[^\s\"']+@" + r"[^\s\"']+", re.I)
+          if uri_pat.search(scan):
+              raise SystemExit("FAIL: URI postgresql con credenciales en workflow")
+          if re.search(r"(?i)echo\s+.*\$\{?PGPASSWORD|printf\s+.*PGPASSWORD", scan):
+              raise SystemExit("FAIL: posible impresión de PGPASSWORD")
+          if age_priv in scan:
+              raise SystemExit("FAIL: material age privado en workflow")
+          if age_cipher in scan:
+              raise SystemExit("FAIL: ciphertext age embebido en workflow")
+          # Prueba de humo: el detector sí atrapa material inyectado fuera del heredoc.
+          assert age_cipher in (scan + "\n" + age_cipher + "\n")
+          assert age_priv in (scan + "\n" + age_priv + "\n")
+          # BaseLoader: evita que PyYAML 1.1 convierta la clave "on" en True.
+          data = yaml.load(raw, Loader=yaml.BaseLoader)
+          assert data.get("name") == "mycar-backup-neon"
+          on = data["on"]
+          assert "workflow_dispatch" in on
+          # schedule debe estar ausente (los comentarios no entran al parseo)
+          assert "schedule" not in on, "FAIL: schedule activo en on: — debe permanecer comentado"
+          inputs = on["workflow_dispatch"]["inputs"]
+          assert inputs["confirm"]["default"] == ""
+          assert "AUTORIZADO" in inputs["confirm"]["description"]
+          assert inputs["destino"]["default"] == "skip"
+          jobs = data["jobs"]
+          assert "validate-workflow" in jobs
+          assert "backup" in jobs
+          backup_if = jobs["backup"].get("if", "")
+          assert "AUTORIZADO" in backup_if
+          assert "destino" in backup_if or "inputs.destino" in backup_if
+          upload = None
+          for step in jobs["backup"]["steps"]:
+              if str(step.get("uses", "")).startswith("actions/upload-artifact"):
+                  upload = step
+          assert upload is not None, "FAIL: falta upload-artifact"
+          with_ = upload.get("with", {})
+          paths = with_.get("path", "")
+          assert "*.sql.age" in paths or ".sql.age" in paths
+          assert "out/*.sql.age" in paths or "*.sql.age" in paths
+          assert int(with_.get("retention-days", 0)) >= 28, "FAIL: retención artifact < 28d (objetivo ≥4 semanales)"
+          print("VALIDATE_OK: puertas AUTORIZADO/skip, sin schedule, artifact solo .age")
+          PY
+
+  backup:
+    needs: validate-workflow
+    # Dump real solo con autorización explícita + destino neon.
+    # schedule (si algún día se activa) no usa inputs: se permite por event_name.
+    if: >-
+      github.event_name == 'schedule' ||
+      (
+        github.event_name == 'workflow_dispatch' &&
+        inputs.confirm == 'AUTORIZADO' &&
+        inputs.destino == 'neon'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Nombres de secrets (valores NUNCA en logs ni en evidence):
+      # NEON_PGHOST, NEON_PGPORT, NEON_PGDATABASE, NEON_PGUSER, NEON_PGPASSWORD
+      # AGE_RECIPIENT = clave pública age (age1...)
+      PGHOST: ${{ secrets.NEON_PGHOST }}
+      PGPORT: ${{ secrets.NEON_PGPORT }}
+      PGDATABASE: ${{ secrets.NEON_PGDATABASE }}
+      PGUSER: ${{ secrets.NEON_PGUSER }}
+      PGPASSWORD: ${{ secrets.NEON_PGPASSWORD }}
+      AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+    steps:
+      - name: Validar secrets presentes (sin imprimir valores)
+        run: |
+          set -euo pipefail
+          missing=0
+          for k in PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD AGE_RECIPIENT; do
+            if [ -z "${!k}" ]; then echo "FALTA secret/env: $k"; missing=1; fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+          # No imprimir longitudes de secretos (pueden filtrar info).
+          echo "Secrets OK (valores omitidos). event=${{ github.event_name }} destino=neon"
+
+      - name: Instalar cliente PostgreSQL + age
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          # age v1.2.1 linux-amd64 desde release oficial FiloSottile/age (SHA-256 fijado).
+          AGE_URL="https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz"
+          AGE_SHA256="7df45a6cc87d4da11cc03a539a7470c15b1041ab2b396af088fe9990f7c79d50"
+          curl -sL -o /tmp/age.tgz "$AGE_URL"
+          echo "${AGE_SHA256}  /tmp/age.tgz" | sha256sum -c -
+          tar -xzf /tmp/age.tgz -C /tmp
+          sudo mv /tmp/age/age /usr/local/bin/age
+          rm -rf /tmp/age /tmp/age.tgz
+          age --version
+          psql --version
+          pg_dump --version
+
+      - name: pg_dump schema mycar (solo lectura)
+        id: dump
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y%m%d_%H%M%S)
+          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+          mkdir -p out
+          export PGSSLMODE=require
+          # No echo de connection string ni password
+          pg_dump \
+            --schema=mycar \
+            --no-owner --no-privileges \
+            -f "out/neon_mycar_full_${STAMP}.sql"
+          BYTES=$(wc -c < "out/neon_mycar_full_${STAMP}.sql")
+          echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
+          if [ "$BYTES" -lt 1000 ]; then
+            echo "Dump demasiado pequeño: $BYTES"
+            exit 2
+          fi
+          head -n 5 "out/neon_mycar_full_${STAMP}.sql" | grep -Eiq 'PostgreSQL database dump|CREATE|SET' \
+            || { echo "Encabezado SQL inesperado"; exit 3; }
+          echo "DUMP_OK bytes=$BYTES stamp=$STAMP"
+
+      - name: Cifrar con age (solo .age sale del runner)
+        id: enc
+        run: |
+          set -euo pipefail
+          STAMP=${{ steps.dump.outputs.stamp }}
+          SRC="out/neon_mycar_full_${STAMP}.sql"
+          DST="out/neon_mycar_full_${STAMP}.sql.age"
+          age -r "$AGE_RECIPIENT" -o "$DST" "$SRC"
+          shred -u "$SRC" 2>/dev/null || rm -f "$SRC"
+          # Garantizar que no quede claro en out/
+          if ls out/*.sql 1>/dev/null 2>&1; then
+            echo "FAIL: quedó SQL en claro tras cifrar"
+            rm -f out/*.sql
+            exit 4
+          fi
+          EBYTES=$(wc -c < "$DST")
+          echo "ebytes=$EBYTES" >> "$GITHUB_OUTPUT"
+          {
+            echo "stamp=$STAMP"
+            echo "plain_bytes=${{ steps.dump.outputs.bytes }}"
+            echo "age_bytes=$EBYTES"
+            echo "schema=mycar"
+            echo "event=${{ github.event_name }}"
+            echo "repo=${{ github.repository }}"
+            echo "sha=${{ github.sha }}"
+            echo "created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "retention_policy=see docs/ops/BACKUP_RETENCION.md"
+            echo "note=Archivo cifrado age; clave privada NO está en Actions ni en el repo"
+          } > "out/backup_evidence_${STAMP}.txt"
+          echo "CIFRADO_OK age_bytes=$EBYTES"
+
+      - name: Subir SOLO cifrado + evidencia
+        uses: actions/upload-artifact@v4
+        with:
+          name: mycar-neon-backup-age-${{ steps.dump.outputs.stamp }}
+          path: |
+            out/*.sql.age
+            out/backup_evidence_*.txt
+          if-no-files-found: error
+          # Ventana Actions para descargar ≥4 semanales (máx. práctico en GH antes de vault privado).
+          retention-days: 35
+          compression-level: 0
+
+      - name: Resumen (sin secretos)
+        run: |
+          echo "Backup cifrado listo. Artifact retention=35d (descargar a vault para 4+1)."
+          echo "Restauración: age -d -i AGE_PRIVATE_KEY_FILE archivo.sql.age > restore.sql"
+          echo "Luego psql en Postgres DESECHABLE — nunca overwrite Neon prod."

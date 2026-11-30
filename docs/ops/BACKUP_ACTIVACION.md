@@ -1,0 +1,117 @@
+# Activación de backups Neon (PENDIENTE DE AUTORIZACIÓN)
+
+Workflow: `.github/workflows/mycar-backup-neon.yml`  
+Retención: `docs/ops/BACKUP_RETENCION.md`
+
+## Qué hace / qué no hace
+
+| Sí | No |
+|---|---|
+| `pg_dump` solo schema `mycar` (lectura) | Modificar datos en Neon |
+| Cifrar con **age** → artifact `.sql.age` | Subir `.sql` en claro |
+| Exigir `confirm=AUTORIZADO` + `destino=neon` | Schedule automático (comentado) |
+| Evidencia de metadatos sin secretos | Imprimir passwords/tokens |
+
+## Seguridad (repo público)
+
+- **Prohibido:** artifacts `.sql` en claro, commits de dumps, logs con passwords, clave privada age en GitHub.
+- **Permitido en Actions:** solo `.sql.age` + `backup_evidence_*.txt`.
+- La clave **privada** age permanece fuera de GitHub (gestor offline del equipo).
+- Ciphertext en artifact es aceptable a corto plazo; destino sostenible = vault privado (ver retención).
+
+## Secrets (GitHub → Settings → Secrets and variables → Actions)
+
+| Secret | Uso |
+|---|---|
+| `NEON_PGHOST` | Host Neon |
+| `NEON_PGPORT` | Puerto (usualmente `5432`) |
+| `NEON_PGDATABASE` | Nombre de base |
+| `NEON_PGUSER` | Usuario con permiso de dump (ideal read-only) |
+| `NEON_PGPASSWORD` | Password (nunca en logs) |
+| `AGE_RECIPIENT` | Clave **pública** age (`age1...`) |
+
+## Configurar age (clave privada fuera de GitHub)
+
+En una máquina segura (no CI):
+
+```bash
+# 1) Generar par (una sola vez)
+age-keygen -o mycar-neon-backup-age.key
+# Imprime la pública age1... — esa va a AGE_RECIPIENT
+
+# 2) Guardar la privada OFFLINE
+# - Gestor de secretos del equipo / USB cifrado / password manager
+# - NUNCA commitear mycar-neon-backup-age.key
+# - NUNCA pegar AGE-SECRET-KEY-1... en Actions secrets (salvo que el equipo
+#   autorice un secret separado AGE_PRIVATE_KEY solo para restore drills en runner efímero;
+#   por defecto NO se usa en este workflow)
+
+# 3) En GitHub Secrets: AGE_RECIPIENT = age1...
+```
+
+Windows (PowerShell), si tienes `age.exe` en PATH:
+
+```powershell
+age-keygen -o $env:USERPROFILE\Secure\mycar-neon-backup-age.key
+```
+
+## Limitación Actions `schedule`
+
+El `schedule:` **solo corre desde la rama default** del repo.  
+Hasta autorizar: dejar schedule **comentado** y usar `workflow_dispatch`.
+
+## Primer backup manual cifrado (cuando autorices)
+
+1. Confirmar secrets Neon + `AGE_RECIPIENT` cargados.
+2. Actions → **mycar-backup-neon** → Run workflow:
+   - `confirm` = `AUTORIZADO`
+   - `destino` = `neon`
+3. Descargar artifact `mycar-neon-backup-age-<stamp>` (solo `.sql.age` + evidence).
+4. En máquina segura:
+
+```bash
+age -d -i mycar-neon-backup-age.key -o restore.sql neon_mycar_full_STAMP.sql.age
+```
+
+5. Restore drill en Postgres **desechable y vacío** (Docker local), **nunca** overwrite Neon prod.  
+   No crear a mano `SCHEMA`/`TABLE` que el `pg_dump` ya incluye. Un `psql` que “termina” sin `ON_ERROR_STOP` **no** implica recuperación exitosa.
+
+```bash
+# Base vacía desechable
+docker rm -f mycar-restore-drill 2>/dev/null || true
+docker run --rm -e POSTGRES_PASSWORD=tmp -p 55432:5432 -d --name mycar-restore-drill postgres:16
+
+# Esperar readiness
+until docker exec mycar-restore-drill pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
+
+# Restaurar el dump TAL CUAL (el SQL trae CREATE SCHEMA / objetos).
+# ON_ERROR_STOP=1: cualquier error SQL = FAIL del drill.
+psql "postgresql://postgres:tmp@localhost:55432/postgres" \
+  -v ON_ERROR_STOP=1 \
+  -f restore.sql
+
+# Verificación mínima (ajustar nombres si el dump no tiene estas tablas)
+psql "postgresql://postgres:tmp@localhost:55432/postgres" -v ON_ERROR_STOP=1 -c "\dn mycar"
+psql "postgresql://postgres:tmp@localhost:55432/postgres" -v ON_ERROR_STOP=1 -c \
+  "SELECT COUNT(*) AS tablas FROM information_schema.tables WHERE table_schema = 'mycar';"
+# Opcional: COUNT de una tabla conocida del MVP, p. ej. mycar.vehiculo
+
+# Limpieza: destruir contenedor y borrar SQL descifrado
+docker rm -f mycar-restore-drill
+shred -u restore.sql 2>/dev/null || rm -f restore.sql
+```
+
+Criterio de éxito del drill: `psql` sale 0 con `ON_ERROR_STOP=1` **y** las verificaciones (`\dn` / `COUNT`) confirman objetos/datos. Si falla un statement, el drill es **FAIL** aunque el contenedor siga en pie.
+
+6. Archivar `.sql.age` según `BACKUP_RETENCION.md` (4 semanales + 1 mensual).
+7. Solo después de un drill exitoso considerar descomentar `schedule` (otra autorización).
+
+## Validación sin dump
+
+- PR / Actions job `validate-workflow`, o local:
+
+```powershell
+pwsh scripts/ops/validar_workflow_backup.ps1
+```
+
+Default de `workflow_dispatch`: `destino=skip` → no ejecuta job `backup`.
