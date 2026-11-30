@@ -1,5 +1,7 @@
-# Backup Neon — DESACTIVADO en schedule hasta autorización humana.
-# Solo workflow_dispatch. No subir dumps al repositorio.
+# Backup Neon — schedule PREPARADO pero COMENTADO (no activo).
+# Solo workflow_dispatch hasta autorización humana.
+# No subir dumps al repositorio. Retención propuesta: artifact privado 7–14 días.
+# Ver docs/ops/BACKUP_SCHEDULE_PREPARADO.md
 name: mycar-backup-neon
 on:
   workflow_dispatch:
@@ -8,8 +10,9 @@ on:
         description: "Escribir AUTORIZADO para ejecutar (requiere secrets configurados)"
         required: true
         default: ""
+  # --- SCHEDULE PREPARADO (NO ACTIVAR SIN AUTORIZACIÓN) ---
   # schedule:
-  #   - cron: "0 6 * * 0"   # Domingo 06:00 UTC — HABILITAR SOLO CON AUTORIZACIÓN
+  #   - cron: "0 6 * * 0"   # Domingo 06:00 UTC ≈ 01:00 America/Lima
 
 jobs:
   backup:
@@ -18,12 +21,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Aviso
+      - name: Aviso seguro
         run: |
-          echo "Este job requiere secrets Neon y debe escribir el dump fuera de git."
-          echo "Implementación del dump: usar pg_dump en el runner con secrets."
-          echo "PENDIENTE: completar steps de dump + upload artifact privado tras autorización."
-      - name: Placeholder seguro
+          echo "Secrets requeridos (nombres): NEON_PGHOST NEON_PGPORT NEON_PGDATABASE NEON_PGUSER NEON_PGPASSWORD"
+          echo "Destino: artifact privado o storage autorizado — NUNCA commit de .sql"
+          echo "Retención propuesta: 7-14 dias; no modificar Neon."
+          echo "PENDIENTE AUTORIZACION: steps pg_dump reales + descomentar schedule."
+      - name: Placeholder (sin pg_dump todavía)
         run: |
-          echo "No se ejecutó pg_dump: falta configuración de secrets y autorización de schedule."
+          echo "No se ejecutó pg_dump ni se activó schedule."
           exit 0
