@@ -1,4 +1,4 @@
-# Activación de backups Neon (PENDIENTE DE AUTORIZACIÓN)
+# Activación de backups Neon
 
 Workflow: `.github/workflows/mycar-backup-neon.yml`  
 Retención: `docs/ops/BACKUP_RETENCION.md`
@@ -9,7 +9,8 @@ Retención: `docs/ops/BACKUP_RETENCION.md`
 |---|---|
 | `pg_dump` solo schema `mycar` (lectura) | Modificar datos en Neon |
 | Cifrar con **age** → artifact `.sql.age` | Subir `.sql` en claro |
-| Exigir `confirm=AUTORIZADO` + `destino=neon` | Schedule automático (comentado) |
+| Manual: `confirm=AUTORIZADO` + `destino=neon` | Dispatch sin autorización |
+| Schedule semanal: domingo **01:17** America/Lima (`cron: "17 6 * * 0"` UTC) | Crons distintos no autorizados |
 | Evidencia de metadatos sin secretos | Imprimir passwords/tokens |
 
 ## Seguridad (repo público)
@@ -55,10 +56,13 @@ Windows (PowerShell), si tienes `age.exe` en PATH:
 age-keygen -o $env:USERPROFILE\Secure\mycar-neon-backup-age.key
 ```
 
-## Limitación Actions `schedule`
+## Schedule semanal (tras merge a `main`)
 
-El `schedule:` **solo corre desde la rama default** del repo.  
-Hasta autorizar: dejar schedule **comentado** y usar `workflow_dispatch`.
+- Cron: `17 6 * * 0` → domingo **01:17** America/Lima (UTC−5).
+- GitHub Actions **solo ejecuta `schedule` desde la rama default** (`main`).
+- El job `backup` corre en `schedule` **sin** inputs; el dispatch manual sigue exigiendo `AUTORIZADO` + `neon`.
+- Concurrency group `prod` evita solapes; no cancela corridas en curso (`cancel-in-progress: false`).
+- Tras el merge: verificar en Actions la próxima ventana domingo, o forzar una prueba manual (`AUTORIZADO`/`neon`) si hace falta.
 
 ## Primer backup manual cifrado (cuando autorices)
 
