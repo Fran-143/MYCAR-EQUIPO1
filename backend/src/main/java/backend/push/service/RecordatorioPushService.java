@@ -27,8 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
  * MANTENIMIENTO — PROXIMA 1×; PENDIENTE 1× + cada 3d; VENCIDA 1× + diario.
  * SOAT — hitos −30/−7/−1/+1 y semanal si VENCIDA.
  * KILOMETRAJE — según RF43 (no kilometraje_on); agrupación por categoría.
- * LICENCIA — PROXIMA/PENDIENTE 1× entrada; VENCIDA 1× + diario; todos los usuarios
- *   con licencia ACTUAL y recordatorio_activo (renovada → deja de encolar).
+ * LICENCIA — PROXIMA/PENDIENTE solo entrada de estado; VENCIDA entrada + diario;
+ *   máximo 1 push/día; sin cadencia PENDIENTE cada 3d (eso es solo MANTENIMIENTO).
+ *   Todos los usuarios con licencia ACTUAL y recordatorio_activo (renovada → no encola).
  * Encolado: puede ocurrir tras RF23 / sync (sin depender solo del cron 05:00).
  * Despacho FCM: solo dentro de 05:00–21:59 Lima (salvo forzar-ventana).
  * Agrupación: usuario + categoría + fecha Lima → 1 push si ≥2 avisos.
@@ -411,12 +412,45 @@ public class RecordatorioPushService {
     }
 
     /**
-     * LICENCIA (todos los usuarios): misma cadencia que mantenimiento —
-     * entrada a PROXIMA/PENDIENTE/VENCIDA 1×; PENDIENTE cada 3d; VENCIDA diario.
+     * Política push LICENCIA (aprobada / distinta de mantenimiento):
+     * PROXIMA y PENDIENTE → solo entrada de estado (sin recordatorio cada 3d).
+     * VENCIDA → entrada + recordatorio diario; tope 1 envío/día Lima.
      * Renovada/ANULADA no llega aquí (listado + vigencia outbox).
      */
     Elegibilidad evaluarLicencia(AlertaActiva a, Control c, LocalDate hoy) {
-        return evaluarMantenimiento(a, c, hoy);
+        String estado = a.estado();
+        String ciclo = c == null ? null : c.estadoCiclo();
+        LocalDate ultimo = c == null ? null : c.fechaUltimoEnvioLima();
+        boolean yaHoy = ultimo != null && ultimo.equals(hoy);
+
+        return switch (estado) {
+            case "PROXIMA" -> {
+                if (ciclo == null || !"PROXIMA".equals(ciclo)) {
+                    yield new Elegibilidad(Motivo.ENTRADA_ESTADO);
+                }
+                yield null;
+            }
+            case "PENDIENTE" -> {
+                if (ciclo == null || !"PENDIENTE".equals(ciclo)) {
+                    yield new Elegibilidad(Motivo.ENTRADA_ESTADO);
+                }
+                // Sin cadencia cada 3 días (eso es mantenimiento).
+                yield null;
+            }
+            case "VENCIDA" -> {
+                if (ciclo == null || !"VENCIDA".equals(ciclo)) {
+                    yield new Elegibilidad(Motivo.ENTRADA_ESTADO);
+                }
+                if (yaHoy) {
+                    yield null;
+                }
+                if (ultimo != null && ChronoUnit.DAYS.between(ultimo, hoy) >= 1) {
+                    yield new Elegibilidad(Motivo.RECORDATORIO);
+                }
+                yield null;
+            }
+            default -> null;
+        };
     }
 
     /**

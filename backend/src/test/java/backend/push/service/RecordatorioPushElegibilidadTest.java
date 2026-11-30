@@ -99,6 +99,10 @@ class RecordatorioPushElegibilidadTest {
         Control yaProxima = new Control(130L, "PROXIMA", hoy.minusDays(1), "ENTRADA_ESTADO", null);
         assertNull(svc.evaluarLicencia(licencia("PROXIMA"), yaProxima, hoy));
 
+        // PENDIENTE: solo entrada; NO hereda cadencia cada 3d de mantenimiento.
+        Control pendienteHace3 = new Control(130L, "PENDIENTE", hoy.minusDays(3), "ENTRADA_ESTADO", null);
+        assertNull(svc.evaluarLicencia(licencia("PENDIENTE"), pendienteHace3, hoy));
+
         Control ayerVencida = new Control(130L, "VENCIDA", hoy.minusDays(1), "ENTRADA_ESTADO", null);
         assertEquals(Motivo.RECORDATORIO,
                 svc.evaluarLicencia(licencia("VENCIDA"), ayerVencida, hoy).motivo());
@@ -111,6 +115,14 @@ class RecordatorioPushElegibilidadTest {
     void licenciaVencidaSinDuplicarMismoDia() {
         Control yaHoy = new Control(130L, "VENCIDA", hoy, "ENTRADA_ESTADO", null);
         assertNull(svc.evaluarLicencia(licencia("VENCIDA"), yaHoy, hoy));
+    }
+
+    @Test
+    void mantenimientoPendienteSigueCada3DiasSinAfectarLicencia() {
+        Control d3 = new Control(1L, "PENDIENTE", hoy.minusDays(3), "ENTRADA_ESTADO", null);
+        assertEquals(Motivo.RECORDATORIO, svc.evaluar(alerta("PENDIENTE"), d3, hoy).motivo());
+        Control licD3 = new Control(130L, "PENDIENTE", hoy.minusDays(3), "ENTRADA_ESTADO", null);
+        assertNull(svc.evaluarLicencia(licencia("PENDIENTE"), licD3, hoy));
     }
 
     @Test
