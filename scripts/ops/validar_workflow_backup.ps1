@@ -5,8 +5,18 @@ $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $wf = Join-Path $root ".github\workflows\mycar-backup-neon.yml"
 $docs = @(
     (Join-Path $root "docs\ops\BACKUP_ACTIVACION.md"),
-    (Join-Path $root "docs\ops\BACKUP_RETENCION.md")
+    (Join-Path $root "docs\ops\BACKUP_RETENCION.md"),
+    (Join-Path $root "docs\ops\BACKUP_R2_SETUP.md"),
+    (Join-Path $root "docs\ops\BACKUP_SUPABASE_PLAN.md")
 )
+$vaultScript = Join-Path $root "scripts\ops\backup_vault_retention.py"
+$watchdogEval = Join-Path $root "scripts\ops\backup_watchdog_eval.py"
+$vaultTest = Join-Path $root "scripts\ops\test_backup_vault_retention.py"
+$watchdogWf = Join-Path $root ".github\workflows\mycar-backup-watchdog.yml"
+if (!(Test-Path -LiteralPath $vaultScript)) { throw "Falta $vaultScript" }
+if (!(Test-Path -LiteralPath $watchdogEval)) { throw "Falta $watchdogEval" }
+if (!(Test-Path -LiteralPath $vaultTest)) { throw "Falta $vaultTest" }
+if (!(Test-Path -LiteralPath $watchdogWf)) { throw "Falta $watchdogWf" }
 
 if (!(Test-Path -LiteralPath $wf)) { throw "No existe $wf" }
 foreach ($d in $docs) {
@@ -41,6 +51,12 @@ if ($raw -notmatch '\*\.sql\.age') { throw "FAIL: artifact debe incluir *.sql.ag
 if ($raw -match '(?m)^\s+out/\*\.sql\s*$') { throw "FAIL: artifact incluye out/*.sql en claro" }
 if ($raw -notmatch 'shred|rm -f "\$SRC"') { throw "FAIL: falta borrado del SQL en claro tras cifrar" }
 if ($raw -notmatch 'sha256sum -c') { throw "FAIL: falta verificación checksum de age" }
+if ($raw -notmatch 'MYCAR_BACKUP_R2_ENABLED') { throw "FAIL: falta gate MYCAR_BACKUP_R2_ENABLED" }
+if ($raw -notmatch 'backup_vault_retention\.py') { throw "FAIL: falta step vault retention" }
+# R2 no debe estar hard-coded activo
+if ($raw -match '(?m)MYCAR_BACKUP_R2_ENABLED:\s*[''"]?true[''"]?\s*$') {
+    throw "FAIL: R2 no debe hardcodearse enabled=true en el YAML"
+}
 
-Write-Host "VALIDATE_OK: workflow + docs; cron $cronAuth; puerta AUTORIZADO; artifact solo .age"
+Write-Host "VALIDATE_OK: workflow + docs; cron $cronAuth; puerta AUTORIZADO; artifact solo .age; R2 opcional off"
 exit 0

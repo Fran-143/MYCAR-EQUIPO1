@@ -5,74 +5,79 @@
 Conservar de forma sostenible:
 
 - **4 copias semanales** (las más recientes)
-- **1 copia mensual** adicional
-- Evidencias: fecha, tamaño, resultado, SHA del artifact/cifrado
+- **1 copia mensual** adicional (primer backup satisfactorio del mes más reciente)
+- Evidencias: fecha, tamaño, SHA-256, resultado
 
-Sin dejar SQL en claro en GitHub ni en el repo.
+Sin dejar SQL en claro en GitHub ni en el repo. Clave privada age **fuera** de GitHub y Cloudflare.
 
-## Estado actual (implementado en Actions)
+## Estado
 
-| Capa | Qué hay hoy | Limitación |
-|---|---|---|
-| Artifact GH Actions | `retention-days: 35`, solo `.sql.age` + evidence | **No** garantiza copia mensual ni vault offline |
-| Schedule semanal | Propuesto en PR (`17 6 * * 0`) | Genera artifact; no archiva fuera de GH |
-| Vault 4+1 automático | **NO implementado** | Requiere autorización (bucket/credenciales) |
+| Capa | Estado |
+|---|---|
+| Artifact GH Actions | `retention-days: 35`, solo `.sql.age` + evidence — **activo** |
+| Schedule semanal | `17 6 * * 0` (domingo 01:17 America/Lima) — **activo en main** |
+| Vault 4+1 (script + workflow) | **Implementado, R2 DESACTIVADO** hasta `MYCAR_BACKUP_R2_ENABLED=true` |
+| Bucket R2 real | **No creado** (ver `BACKUP_R2_SETUP.md`) |
+| Watchdog ausencia semanal | `mycar-backup-watchdog.yml` (lunes 12:00 UTC) |
 
-**Declaración explícita:** la retención automática 4+1 en almacenamiento privado queda **documentada, no implementada**, hasta que autorices Fase B.
+## Política 4+1 (cuando R2 esté activo)
 
-## Fase A — operativa inmediata (sin servicios pagos nuevos)
+Orden obligatorio:
 
-1. Cada domingo (o tras dispatch autorizado) descargar el artifact `mycar-neon-backup-age-<stamp>`.
-2. Guardar en carpeta cifrada local (ya usada: `Downloads\MyCarSecure\Backups\` o equivalente BitLocker):
+1. Subir nuevo `.sql.age` + evidence/manifest a `weekly/` / `evidence/`.
+2. Verificar existencia, tamaño y SHA-256 del weekly **antes** de cualquier borrado.
+3. Si no existe monthly del `YYYYMM` actual → crear `monthly/…_monthly.sql.age` **y** copiar evidence/manifest dedicados bajo `monthly/`; verificar SHA-256.
+4. Solo tras monthly nueva verificada → eliminar monthly del mes anterior (y sus metadatos `monthly/*`).
+5. Podar `weekly/`: conservar 4 más recientes; **nunca** dejar 0 copias age recuperables; **no** borrar evidence de stamps protegidos por weekly retenidos o por el monthly activo.
+6. Si falla creación/verificación monthly → **no** borrar la monthly anterior.
+7. Borrados solo sobre claves administradas (`weekly/neon_mycar_full_*`, `evidence/*`, `monthly/neon_mycar_full_*_monthly*`).
+8. `dry-run`: puede subir/verificar; **sin eliminaciones**. Un `destino=neon` sigue siendo pg_dump real (ver `BACKUP_R2_SETUP.md`).
+
+Script: `scripts/ops/backup_vault_retention.py`  
+Pruebas locales (sin Neon/R2): `python scripts/ops/test_backup_vault_retention.py`
+
+## Fase A — sin R2 (operativa actual)
+
+1. Descargar artifact `mycar-neon-backup-age-<stamp>` tras cada domingo.
+2. Guardar en vault cifrado local:
 
 ```text
 mycar-neon-backups/
-  weekly/     # máximo 4 archivos .sql.age
-  monthly/    # 1 archivo .sql.age del mes
-  evidence/   # backup_evidence_*.txt + registro SHA-256 del ZIP
+  weekly/
+  monthly/
+  evidence/
 ```
 
-3. Rotación (manual o script local futuro):
-   - `weekly/`: conservar solo los **4** más recientes; no borrar si quedaría 0.
-   - `monthly/`: el primer backup del mes → copiar/renombrar a `monthly/`; conservar **1**.
-4. Clave privada age **fuera** de esa carpeta compartida.
-5. Alerta simple Fase A: si el workflow falla, GitHub envía mail al usuario que tiene notifications de Actions; revisar Actions → `mycar-backup-neon` tras cada domingo.
+3. Rotación manual o:
 
-## Fase B — propuesta Cloudflare R2 (pendiente de autorización)
+```powershell
+python scripts/ops/backup_vault_retention.py --backend local --local-root "$env:USERPROFILE\MyCarSecure\vault" --source-dir <carpeta_con_age>
+```
 
-**No crear bucket ni credenciales sin OK explícito.**
+## Fase B — R2 (activación controlada)
 
-### Diseño
+Ver **`docs/ops/BACKUP_R2_SETUP.md`**: costos free tier, pasos Cloudflare, nombres de secrets, activación.
 
-- Bucket **privado** (acceso público = deshabilitado).
-- Prefijos: `weekly/`, `monthly/`, `evidence/`.
-- Objetos: únicamente `.sql.age` + `backup_evidence_*.txt` (ya cifrados / sin secretos).
-- Lifecycle:
-  - `weekly/`: borrar objetos con antigüedad > 28 días (≈ 4 semanales).
-  - `monthly/`: retener ≥ 400 días (o política del curso); nunca borrar el único objeto del mes en la misma corrida que sube el reemplazo (subir primero, borrar después).
-- Upload: job opcional post-cifrado con token R2 de mínimo privilegio (put/list/delete solo en ese bucket) **o** sync manual desde el vault local.
-- Alerta: fallo del workflow → notificación GitHub; opcional webhook Slack/email en fase posterior.
+Con R2 off, el job omite el vault y declara `r2_status=skipped_disabled`. El backup Neon+artifact sigue siendo éxito.
 
-### Credenciales necesarias (cuando se autorice)
+Con R2 on, fallo de vault → **job fallido** (artifact GH ya existe; no éxito integral).
 
-| Secret propuesto | Uso |
+## Alertas
+
+| Evento | Mecanismo |
 |---|---|
-| `R2_ACCOUNT_ID` | Cuenta Cloudflare |
-| `R2_ACCESS_KEY_ID` | API token S3-compatible |
-| `R2_SECRET_ACCESS_KEY` | Secreto (nunca en logs) |
-| `R2_BUCKET` | Nombre del bucket privado |
-| `R2_ENDPOINT` | `https://<accountid>.r2.cloudflarestorage.com` |
+| Fallo pg_dump / age / secrets | Fallo del job `backup` → notificación Actions (email GitHub del watcher) |
+| Fallo upload/integridad/rotación R2 | Step vault falla el job |
+| Ausencia/fallo del **schedule** dominical | Workflow `mycar-backup-watchdog` (lunes); un manual exitoso **no** oculta el fallo del cron |
+| Espacio/permisos R2 | Error boto3/S3 → job fallido |
+| Correo/webhook externo | **No configurado** (requiere tu autorización) |
 
-### Costos orientativos (orden de magnitud, verificar en Cloudflare)
+### Cómo comprobar estado desde GitHub
 
-- Almacenamiento R2: ~USD 0.015/GB-mes; un dump cifrado MyCar (~1 MB) es **centavos/año**.
-- Operaciones Clase A/B: irrelevantes a 4–8 objetos/mes en plan free típico de R2 (10 GB storage gratis según plan vigente — confirmar en dashboard).
-- Sin egreso a Internet cobrado en muchos escenarios R2; aun así mantener bucket privado.
-
-### Alternativas
-
-- **S3** / **GCS**: similar; suele haber free tier menor o tarjeta requerida.
-- **Solo vault local + calendario**: 0 costo; riesgo = un solo disco.
+1. Actions → `mycar-backup-neon` → última corrida `schedule` o `workflow_dispatch`.
+2. Artifact `mycar-neon-backup-age-*` presente.
+3. Step “Vault privado R2…”: `skipped_disabled` | `ok` | `failed_*`.
+4. Actions → `mycar-backup-watchdog` tras cada lunes.
 
 ## Convención de nombres
 
@@ -80,22 +85,19 @@ mycar-neon-backups/
 neon_mycar_full_YYYYMMDD_HHMMSS.sql.age
 neon_mycar_full_YYYYMM_monthly.sql.age
 backup_evidence_YYYYMMDD_HHMMSS.txt
-mycar-neon-backup-age-YYYYMMDD_HHMMSS.zip   # artifact descargado
+evidence/manifest_YYYYMMDD_HHMMSS.json
 ```
 
-Registro local sugerido (sin PII): `fecha_utc, zip_sha256, age_bytes, plain_bytes, workflow_sha, resultado_restore`.
+## Recuperación
 
-## Recuperación (resumen)
-
-1. Elegir `.sql.age` (weekly o monthly) del vault.
+1. Elegir `.sql.age` (GH artifact, vault local o R2 weekly/monthly).
 2. `age -d -i <clave_privada> -o restore.sql archivo.sql.age`
-3. Restaurar en Postgres **desechable vacío** con `ON_ERROR_STOP=1` (ver `BACKUP_ACTIVACION.md`).
-4. Verificar esquema `mycar`, tablas/secuencias y conteos.
-5. Borrar `restore.sql`; no tocar Neon prod.
+3. Restaurar en Postgres **desechable** (`BACKUP_ACTIVACION.md`).
+4. Borrar `restore.sql`; no tocar Neon prod.
 
 ## Qué no hacer
 
-- No subir dumps a Issues/PRs/Drive público.
-- No declarar “retención 4+1 automática ACTIVADA” hasta existir bucket + lifecycle + al menos una corrida verificada.
+- No activar `MYCAR_BACKUP_R2_ENABLED` sin bucket + token + prueba dry-run.
+- No subir SQL en claro ni la clave privada age.
 - No restaurar drills sobre Neon producción.
-- No introducir servicios pagos / R2 en el workflow sin autorización.
+- No alterar el cron `17 6 * * 0` sin autorización.

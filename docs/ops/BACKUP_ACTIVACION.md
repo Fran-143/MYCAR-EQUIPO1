@@ -1,7 +1,10 @@
 # Activación de backups Neon
 
 Workflow: `.github/workflows/mycar-backup-neon.yml`  
-Retención: `docs/ops/BACKUP_RETENCION.md`
+Retención: `docs/ops/BACKUP_RETENCION.md`  
+R2 (off por defecto): `docs/ops/BACKUP_R2_SETUP.md`  
+Archivos Supabase (plan aparte): `docs/ops/BACKUP_SUPABASE_PLAN.md`  
+Watchdog: `.github/workflows/mycar-backup-watchdog.yml`
 
 ## Qué hace / qué no hace
 
@@ -11,6 +14,7 @@ Retención: `docs/ops/BACKUP_RETENCION.md`
 | Cifrar con **age** → artifact `.sql.age` | Subir `.sql` en claro |
 | Manual: `confirm=AUTORIZADO` + `destino=neon` | Dispatch sin autorización |
 | Schedule semanal: domingo **01:17** America/Lima (`cron: "17 6 * * 0"` UTC) | Crons distintos no autorizados |
+| Vault R2 4+1 solo si `MYCAR_BACKUP_R2_ENABLED=true` | Activar R2 / crear bucket sin autorización |
 | Evidencia de metadatos sin secretos | Imprimir passwords/tokens |
 
 ## Seguridad (repo público)
@@ -69,7 +73,8 @@ age-keygen -o $env:USERPROFILE\Secure\mycar-neon-backup-age.key
 1. Confirmar secrets Neon + `AGE_RECIPIENT` cargados.
 2. Actions → **mycar-backup-neon** → Run workflow:
    - `confirm` = `AUTORIZADO`
-   - `destino` = `neon`
+   - `destino` = `neon`  ← **pg_dump real** (también si `r2_mode=dry-run`)
+   - `r2_mode` = `off` | `auto` | `dry-run` (dry-run R2: puede subir/verificar; no borra; ver `BACKUP_R2_SETUP.md`)
 3. Descargar artifact `mycar-neon-backup-age-<stamp>` (solo `.sql.age` + evidence).
 4. En máquina segura:
 
