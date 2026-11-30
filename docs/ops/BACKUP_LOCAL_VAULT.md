@@ -57,6 +57,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ops/register_local_v
 4. Task log: `vault\registry\task_scheduler.log` termina en `OK`.
 5. `icacls C:\Proyectos\MyCarSecure` solo muestra tu usuario, SYSTEM y Administrators.
 
+## Task Scheduler
+
+- Tarea: `MyCar-LocalBackupVault-Sync` — domingo **10:00** local, `StartWhenAvailable=true`.
+- Auth: wrapper obtiene `GH_TOKEN` efímero desde Git Credential Manager (sin guardar token en disco).
+- Log: `C:\Proyectos\MyCarSecure\vault\registry\task_scheduler.log`.
+- Re-registrar: `scripts/ops/register_local_vault_task.ps1`.
+
 ## Restore
 
 Usar la clave en `C:\Users\3795f\MyCarSecure\mycar-neon-backup-age.key`.  
