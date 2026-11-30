@@ -1,17 +1,10 @@
 package com.mycar.app.features.historial.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,11 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,35 +83,11 @@ fun HistorialMantenimientoScreen(
     LaunchedEffect(shellVisible) {
         onFormularioTallerAbierto(!shellVisible)
     }
-    val pestanaState = rememberUpdatedState(pestana)
-    val deltaFiltro = remember { mutableFloatStateOf(0f) }
     val estadoLista = rememberLazyListState()
-    val mostrarCriterios by remember {
-        derivedStateOf {
-            val enTope = !estadoLista.canScrollBackward
-            enTope || deltaFiltro.floatValue > -24f
+    LaunchedEffect(estado.ordenRecientes, estado.filtroCodigoTipo, pestana, estado.seleccionado?.id) {
+        if (estadoLista.firstVisibleItemIndex > 0 || estadoLista.firstVisibleItemScrollOffset > 0) {
+            estadoLista.scrollToItem(0)
         }
-    }
-    val scrollFiltros = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (pestanaState.value != PestanaHistorial.MANTENIMIENTOS) return Offset.Zero
-                val dy = consumed.y
-                when {
-                    dy > 0.5f -> deltaFiltro.floatValue = 0f
-                    dy < -0.5f -> deltaFiltro.floatValue =
-                        (deltaFiltro.floatValue + dy).coerceAtLeast(-80f)
-                }
-                return Offset.Zero
-            }
-        }
-    }
-    LaunchedEffect(pestana) {
-        if (pestana == PestanaHistorial.MANTENIMIENTOS) deltaFiltro.floatValue = 0f
     }
 
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("rf18.pantalla")) {
@@ -182,18 +147,14 @@ fun HistorialMantenimientoScreen(
             }
             when (pestana) {
                 PestanaHistorial.MANTENIMIENTOS -> {
-                    AnimatedVisibility(
-                        visible = estado.vehiculos.isNotEmpty() && mostrarCriterios,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
+                    if (estado.vehiculos.isNotEmpty()) {
                         CriteriosFiltradoMantenimientos(
                             estado = estado,
                             tiposCatalogo = tiposCatalogo,
                             onFiltrarTipo = onFiltrarTipo,
                             onOrdenar = onOrdenar,
                             onExportar = onExportar,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }
                 }
@@ -202,7 +163,7 @@ fun HistorialMantenimientoScreen(
                         OrdenHistorial(
                             recientes = estado.ordenRecientes,
                             onOrdenar = onOrdenar,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }
                 }
@@ -234,10 +195,10 @@ fun HistorialMantenimientoScreen(
                 }
             }
             else -> LazyColumn(
-            Modifier.weight(1f).nestedScroll(scrollFiltros),
+            Modifier.weight(1f),
             state = estadoLista,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             estado.aviso?.let { item { MensajeHistorial("Vehículo no disponible", it) } }
             when (pestana) {
@@ -441,20 +402,26 @@ private fun CriteriosFiltradoMantenimientos(
     val etiquetaTipo = estado.filtroCodigoTipo?.let { codigo ->
         opciones.firstOrNull { it.first == codigo }?.second ?: codigo
     } ?: "Todos"
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Tipo de mantenimiento", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "Tipo de mantenimiento",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold
+        )
         Box {
             OutlinedButton(
                 onClick = { menuTipo = true },
-                modifier = Modifier.fillMaxWidth().testTag("rf18.filtro.tipo"),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).testTag("rf18.filtro.tipo"),
+                shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     etiquetaTipo,
                     Modifier.weight(1f),
                     color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -476,29 +443,12 @@ private fun CriteriosFiltradoMantenimientos(
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            OrdenHistorial(
-                recientes = estado.ordenRecientes,
-                onOrdenar = onOrdenar,
-                modifier = Modifier.weight(1f)
-            )
-            if (onExportar != null && estado.seleccionado != null) {
-                OutlinedButton(
-                    onClick = onExportar,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    modifier = Modifier.testTag("rf26.exportar")
-                ) {
-                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Exportar", fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
+        OrdenHistorial(
+            recientes = estado.ordenRecientes,
+            onOrdenar = onOrdenar,
+            onExportar = if (onExportar != null && estado.seleccionado != null) onExportar else null,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -506,46 +456,87 @@ private fun CriteriosFiltradoMantenimientos(
 private fun OrdenHistorial(
     recientes: Boolean,
     onOrdenar: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onExportar: (() -> Unit)? = null
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Orden", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotonOrden(
-                texto = "Más reciente",
-                seleccionado = recientes,
-                onClick = { onOrdenar(true) },
-                tag = "rf18.orden.reciente"
-            )
-            BotonOrden(
-                texto = "Más antiguo",
-                seleccionado = !recientes,
-                onClick = { onOrdenar(false) },
-                tag = "rf18.orden.antiguo"
-            )
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "Orden",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+        BotonOrden(
+            texto = "Recientes",
+            seleccionado = recientes,
+            onClick = { onOrdenar(true) },
+            tag = "rf18.orden.reciente",
+            modifier = Modifier.weight(1f)
+        )
+        BotonOrden(
+            texto = "Antiguos",
+            seleccionado = !recientes,
+            onClick = { onOrdenar(false) },
+            tag = "rf18.orden.antiguo",
+            modifier = Modifier.weight(1f)
+        )
+        if (onExportar != null) {
+            OutlinedButton(
+                onClick = onExportar,
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 32.dp).widthIn(min = 52.dp).testTag("rf26.exportar")
+            ) {
+                Icon(
+                    Icons.Outlined.PictureAsPdf,
+                    contentDescription = "Exportar PDF",
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(2.dp))
+                Text("PDF", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
 
 @Composable
-private fun BotonOrden(texto: String, seleccionado: Boolean, onClick: () -> Unit, tag: String) {
-    val forma = RoundedCornerShape(10.dp)
-    val padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+private fun BotonOrden(
+    texto: String,
+    seleccionado: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier
+) {
+    val forma = RoundedCornerShape(8.dp)
+    val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
     if (seleccionado) {
         Button(
             onClick = onClick,
-            modifier = Modifier.heightIn(min = 40.dp).testTag(tag),
+            modifier = modifier.heightIn(min = 32.dp).testTag(tag),
             shape = forma,
             contentPadding = padding,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.secondary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
-        ) { Text(texto, fontWeight = FontWeight.Bold) }
+        ) {
+            Text(
+                texto,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     } else {
         OutlinedButton(
             onClick = onClick,
-            modifier = Modifier.heightIn(min = 40.dp).testTag(tag),
+            modifier = modifier.heightIn(min = 32.dp).testTag(tag),
             shape = forma,
             contentPadding = padding,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -553,7 +544,15 @@ private fun BotonOrden(texto: String, seleccionado: Boolean, onClick: () -> Unit
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface
             )
-        ) { Text(texto, fontWeight = FontWeight.Medium) }
+        ) {
+            Text(
+                texto,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -653,52 +652,72 @@ private fun TarjetaMantenimientoHistorial(
     onVerDetalle: ((Long) -> Unit)? = null
 ) {
     val realizado = m.estado == "REALIZADO"
+    val puedeDetalle = onVerDetalle != null
     Card(
         Modifier.fillMaxWidth().testTag("rf18.registro.${m.id}"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(2.dp)
+        elevation = CardDefaults.cardElevation(1.dp)
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(
-                m.titulo,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = if (realizado) Color(0xFFDBF8E7) else Color(0xFFFCE4E4)
                 ) {
                     Text(
                         if (realizado) "Realizado" else "Anulado",
-                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         color = if (realizado) Color(0xFF146943) else Color(0xFF943535),
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-                if (m.codigoTipo == "OTRO") Text("Otro", style = MaterialTheme.typography.labelSmall)
+                Text(
+                    m.titulo,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Text(
                 "${m.fecha.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))} · ${kilometrajeHistorial(m.kmServicio)} km",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(
-                if (m.costo == null) "Costo: No registrado"
-                else "Costo: S/ ${m.costo.setScale(2, RoundingMode.UNNECESSARY).toPlainString()}",
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            m.taller?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            val puedeDetalle = onVerDetalle != null
-            TextButton(
-                onClick = { onVerDetalle?.invoke(m.id) },
-                enabled = puedeDetalle,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.testTag("rf18.detalle.${m.id}")
-            ) { Text(if (puedeDetalle) "Ver detalle" else "Ver detalle · Próximamente") }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    if (m.costo == null) "Costo: —"
+                    else "Costo: S/ ${m.costo.setScale(2, RoundingMode.UNNECESSARY).toPlainString()}",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(
+                    onClick = { onVerDetalle?.invoke(m.id) },
+                    enabled = puedeDetalle,
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 28.dp).testTag("rf18.detalle.${m.id}")
+                ) {
+                    Text(
+                        if (puedeDetalle) "Detalle" else "Detalle · Próx.",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+            m.taller?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

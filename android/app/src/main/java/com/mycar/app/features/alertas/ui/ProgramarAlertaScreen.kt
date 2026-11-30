@@ -651,7 +651,7 @@ private fun PantallaFormularioAlerta(
                                 Text(
                                     estado.errores["kmObjetivo"]
                                         ?: estado.errores["intervaloKm"]
-                                        ?: "Como en mantenimiento: km absoluto mayor al de la base."
+                                        ?: "Escríbelo tú. Debe ser mayor al kilometraje de la base."
                                 )
                             },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -659,12 +659,12 @@ private fun PantallaFormularioAlerta(
                             shape = RoundedCornerShape(12.dp),
                             colors = coloresCampo(),
                             placeholder = {
-                                Text("Máximo ${ValidacionFormularioMantenimiento.MAX_KM_ENTERO} km")
+                                Text("Ej. ${(estado.preview?.kmBase ?: estado.contexto?.kmActual)?.let { it + 5000 } ?: 25000}")
                             }
                         )
                         if (b.intervaloKm.isNotBlank()) {
                             Text(
-                                "Intervalo derivado: ${b.intervaloKm} km desde la base",
+                                "Intervalo: ${b.intervaloKm} km desde la base",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant
                             )

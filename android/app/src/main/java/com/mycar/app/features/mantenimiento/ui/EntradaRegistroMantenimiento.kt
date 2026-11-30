@@ -24,7 +24,9 @@ fun EntradaRegistroMantenimiento(
     recargaToken: Int = 0,
     onProgramarAlerta: ((OfertaProgramarAlerta) -> Unit)? = null,
     talleresRepository: com.mycar.app.features.talleres.domain.TalleresRepository? = null,
-    retrocesoHabilitado: Boolean = true
+    alertasRepository: com.mycar.app.features.alertas.domain.AlertasRepository? = null,
+    retrocesoHabilitado: Boolean = true,
+    onVerMisAlertas: ((idVehiculo: Long) -> Unit)? = null
 ) {
     if (repository != null && !claveCuentaBorrador.isNullOrBlank()) {
         RegistrarMantenimientoRoute(
@@ -36,7 +38,9 @@ fun EntradaRegistroMantenimiento(
             recargaToken = recargaToken,
             onProgramarAlerta = onProgramarAlerta,
             talleresRepository = talleresRepository,
-            retrocesoHabilitado = retrocesoHabilitado
+            alertasRepository = alertasRepository,
+            retrocesoHabilitado = retrocesoHabilitado,
+            onVerMisAlertas = onVerMisAlertas
         )
     } else {
         BackHandler(onBack = onCerrar)

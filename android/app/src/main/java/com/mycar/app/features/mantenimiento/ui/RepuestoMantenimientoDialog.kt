@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.mycar.app.features.mantenimiento.domain.ValidacionFormularioMantenimiento
 import com.mycar.app.features.mantenimiento.viewmodel.MantenimientoUiState
 
 @Composable
@@ -74,10 +75,15 @@ internal fun RepuestoMantenimientoDialog(s: MantenimientoUiState, acciones: Acci
                 CampoMantenimiento(
                     "Precio unitario (opcional)", p.precio, true,
                     s.erroresEditor["precio"], KeyboardType.Decimal,
-                    icono = Icons.Outlined.Payments
-                ) { v -> acciones.cambiarEditor { it.copy(precio = v) } }
+                    icono = Icons.Outlined.Payments,
+                    placeholder = "Ej. 12.50"
+                ) { v ->
+                    acciones.cambiarEditor {
+                        it.copy(precio = ValidacionFormularioMantenimiento.filtrarImporte(v))
+                    }
+                }
                 Text(
-                    "Usa hasta dos decimales. El precio puede quedar vacío o ser 0.",
+                    "Usa hasta dos decimales (ej. 12.50). Puede quedar vacío o ser 0.00.",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )

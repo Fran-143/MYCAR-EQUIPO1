@@ -45,7 +45,7 @@ class LocalPrivacyPolicyTest {
         val text = requireNotNull(javaClass.classLoader?.getResourceAsStream("mycar_privacy_1_0.txt"))
             .use { it.reader(Charsets.UTF_8).readText().replace("\r\n", "\n").toByteArray(Charsets.UTF_8) }
         val actual = MessageDigest.getInstance("SHA-256").digest(text).joinToString("") { "%02x".format(it) }
-        assertEquals("c85fb340c7bd4e6e22fd30bc4db9dc932260d0767fce4fbd8a3daf679cfb7713", actual)
+        assertEquals("6c9af0c0526f92214e6d805b217aa41da51fe85668ace10ce1f477c36fcdf35d", actual)
     }
     @Test fun openingAndReturningNeverAutomaticallyAccepts() {
         val vm = vm()

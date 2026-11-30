@@ -78,15 +78,32 @@ fun ReactivarCuentaRoute(
     val installation = remember { UUID.randomUUID() }
     val scroll = rememberScrollState()
 
-    fun parseError(raw: String?): String = try {
-        val o = JSONObject(raw ?: "{}")
-        val campos = o.optJSONObject("erroresPorCampo")
-        val campo = campos?.optString("credenciales")?.takeIf { it.isNotBlank() }
-            ?: campos?.optString("correo")?.takeIf { it.isNotBlank() }
-            ?: campos?.optString("codigo")?.takeIf { it.isNotBlank() }
-        campo ?: o.optString("mensaje").ifBlank { "No se pudo completar." }
-    } catch (_: Exception) {
-        raw?.take(180) ?: "No se pudo completar."
+    fun parseError(raw: String?): String {
+        return try {
+            val o = JSONObject(raw ?: "{}")
+            if (o.optString("codigo") == "BLOQUEO_RECUPERACION") {
+                val base = o.optString("mensaje").takeIf { it.isNotBlank() }
+                if (base != null) return base
+                val mins = o.optLong("minutosRestantes", -1L)
+                if (mins > 0L) {
+                    return "Tu cuenta está bloqueada temporalmente por intentos fallidos. Se desbloqueará en aproximadamente $mins minutos."
+                }
+                val hasta = o.optString("bloqueadoHastaUtc").takeIf { it.isNotBlank() }
+                if (hasta != null) {
+                    "Tu cuenta está bloqueada temporalmente por intentos fallidos. Podrás intentarlo de nuevo a partir de: $hasta"
+                } else {
+                    "Tu cuenta está bloqueada temporalmente por intentos fallidos."
+                }
+            } else {
+                val campos = o.optJSONObject("erroresPorCampo")
+                val campo = campos?.optString("credenciales")?.takeIf { it.isNotBlank() }
+                    ?: campos?.optString("correo")?.takeIf { it.isNotBlank() }
+                    ?: campos?.optString("codigo")?.takeIf { it.isNotBlank() }
+                campo ?: o.optString("mensaje").ifBlank { "No se pudo completar." }
+            }
+        } catch (_: Exception) {
+            raw?.take(180) ?: "No se pudo completar."
+        }
     }
 
     fun iniciarRecuperacion() {

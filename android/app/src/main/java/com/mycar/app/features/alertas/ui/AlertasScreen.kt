@@ -1,11 +1,6 @@
 package com.mycar.app.features.alertas.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -29,15 +24,17 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.*
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -107,6 +104,9 @@ fun AlertasRoute(
     recargaToken: Int = 0,
     reiniciarFiltroTodas: Boolean = false,
     onReinicioFiltroConsumido: () -> Unit = {},
+    /** Tras crear alerta desde mantenimiento: orden Recientes para verla arriba. */
+    aplicarOrdenRecientes: Boolean = false,
+    onOrdenRecientesConsumido: () -> Unit = {},
     talleresRepository: com.mycar.app.features.talleres.domain.TalleresRepository? = null,
     onNotificaciones: (() -> Unit)? = null,
     onPerfil: (() -> Unit)? = null,
@@ -147,7 +147,18 @@ fun AlertasRoute(
         val id = idVehiculoInicial ?: vehiculos.firstOrNull()?.first ?: return@LaunchedEffect
         if (vm.estado.value.vehiculoId != id) vm.seleccionar(id)
     }
-    LaunchedEffect(recargaToken, reiniciarFiltroTodas) {
+    // Al cambiar Orden (prioridad/recientes/antiguos) o chip de estado, subir al tope de la lista.
+    LaunchedEffect(estado.ordenRecientes, estado.filtro, estado.vehiculoId) {
+        if (estado.ambito == AmbitoAlertas.VEHICULOS && estado.visibles.isNotEmpty()) {
+            listaVehiculos.scrollToItem(0)
+        }
+    }
+    LaunchedEffect(recargaToken, reiniciarFiltroTodas, aplicarOrdenRecientes) {
+        // Primero el orden: la recarga usará ordenRecientes=true y pondrá la nueva arriba.
+        if (aplicarOrdenRecientes) {
+            vm.ordenar(true)
+            onOrdenRecientesConsumido()
+        }
         if (recargaToken > 0) {
             if (reiniciarFiltroTodas) {
                 vm.reiniciarFiltroTodasYRecargar()
@@ -237,6 +248,7 @@ fun AlertasRoute(
                 onAmbito = vm::cambiarAmbito,
                 onSeleccionar = vm::seleccionar,
                 onFiltro = vm::cambiarFiltro,
+                onOrdenar = vm::ordenar,
                 onRecargar = vm::recargar,
                 onProgramar = onProgramar,
                 onAtenderDesdeFormulario = { idAlerta, codigo, servicio ->
@@ -264,6 +276,7 @@ fun AlertasScreen(
     onAmbito: (AmbitoAlertas) -> Unit,
     onSeleccionar: (Long) -> Unit,
     onFiltro: (FiltroAlertas) -> Unit,
+    onOrdenar: (Boolean?) -> Unit = {},
     onRecargar: () -> Unit,
     onProgramar: (Long) -> Unit,
     onAtenderDesdeFormulario: (Long, String, String?) -> Unit = { _, _, _ -> },
@@ -329,6 +342,7 @@ fun AlertasScreen(
                 vehiculos = vehiculos,
                 onSeleccionar = onSeleccionar,
                 onFiltro = onFiltro,
+                onOrdenar = onOrdenar,
                 onRecargar = onRecargar,
                 onAtenderDesdeFormulario = onAtenderDesdeFormulario,
                 onAnular = onAnular,
@@ -387,6 +401,7 @@ private fun ColumnScope.ContenidoVehiculos(
     vehiculos: List<Pair<Long, String>>,
     onSeleccionar: (Long) -> Unit,
     onFiltro: (FiltroAlertas) -> Unit,
+    onOrdenar: (Boolean?) -> Unit,
     onRecargar: () -> Unit,
     onAtenderDesdeFormulario: (Long, String, String?) -> Unit,
     onAnular: (Long, String) -> Unit,
@@ -394,30 +409,6 @@ private fun ColumnScope.ContenidoVehiculos(
     listaState: LazyListState
 ) {
     val p = paletaAlertas()
-    val deltaFiltro = remember { mutableFloatStateOf(0f) }
-    val mostrarFiltros by remember {
-        derivedStateOf {
-            val enTope = !listaState.canScrollBackward
-            enTope || deltaFiltro.floatValue > -24f
-        }
-    }
-    val conexionFiltros = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                val dy = consumed.y
-                when {
-                    dy > 0.5f -> deltaFiltro.floatValue = 0f
-                    dy < -0.5f -> deltaFiltro.floatValue =
-                        (deltaFiltro.floatValue + dy).coerceAtLeast(-80f)
-                }
-                return Offset.Zero
-            }
-        }
-    }
     if (vehiculos.isEmpty()) {
         EstadoVacioCard(
             titulo = EstadoAlertas.TITULO_SIN_VEHICULOS,
@@ -476,40 +467,40 @@ private fun ColumnScope.ContenidoVehiculos(
         }
     }
 
-    AnimatedVisibility(
-        visible = mostrarFiltros,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically()
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FiltroAlertas.entries.forEach { f ->
-                FilterChip(
-                    selected = estado.filtro == f,
-                    onClick = { onFiltro(f) },
-                    enabled = estado.fase != FaseAlertas.CARGANDO,
-                    label = { Text(f.etiqueta) },
-                    leadingIcon = {
-                        Icon(
-                            iconoFiltroAlerta(f),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = p.azul,
-                        selectedLabelColor = p.sobrePrimario,
-                        selectedLeadingIconColor = p.sobrePrimario,
-                        containerColor = p.superficie,
-                        labelColor = p.azul,
-                        iconColor = p.azul
+        FiltroAlertas.entries.forEach { f ->
+            FilterChip(
+                selected = estado.filtro == f,
+                onClick = { onFiltro(f) },
+                enabled = estado.fase != FaseAlertas.CARGANDO,
+                label = { Text(f.etiqueta) },
+                leadingIcon = {
+                    Icon(
+                        iconoFiltroAlerta(f),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = p.azul,
+                    selectedLabelColor = p.sobrePrimario,
+                    selectedLeadingIconColor = p.sobrePrimario,
+                    containerColor = p.superficie,
+                    labelColor = p.azul,
+                    iconColor = p.azul
                 )
-            }
+            )
         }
     }
+
+    OrdenAlertasFila(
+        recientes = estado.ordenRecientes,
+        onOrdenar = onOrdenar,
+        enabled = estado.fase != FaseAlertas.CARGANDO
+    )
 
     when (estado.fase) {
         FaseAlertas.CARGANDO -> {
@@ -549,7 +540,7 @@ private fun ColumnScope.ContenidoVehiculos(
         LazyColumn(
             state = listaState,
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f, fill = true).nestedScroll(conexionFiltros)
+            modifier = Modifier.weight(1f, fill = true)
         ) {
             items(estado.visibles, key = { it.id }) { a ->
                 TarjetaAlerta(
@@ -818,6 +809,58 @@ private fun etiquetaCriterio(criterio: String): String = when (criterio) {
     "POR_KILOMETRAJE" -> "Por kilometraje"
     "AMBOS" -> "Por tiempo y kilometraje"
     else -> criterio
+}
+
+@Composable
+private fun OrdenAlertasFila(
+    recientes: Boolean?,
+    onOrdenar: (Boolean?) -> Unit,
+    enabled: Boolean
+) {
+    val p = paletaAlertas()
+    var abierto by remember { mutableStateOf(false) }
+    val etiqueta = when (recientes) {
+        true -> "Recientes"
+        false -> "Antiguos"
+        null -> "Por prioridad"
+    }
+    Box(Modifier.fillMaxWidth().testTag("rf23.orden")) {
+        OutlinedButton(
+            onClick = { if (enabled) abierto = true },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).testTag("rf23.orden.menu"),
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Text("Orden", color = p.muted, style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                etiqueta,
+                Modifier.weight(1f),
+                color = p.azul,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            Text("▾", color = p.azul)
+        }
+        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+            DropdownMenuItem(
+                text = { Text("Por prioridad (vencidas primero)") },
+                onClick = { abierto = false; onOrdenar(null) },
+                modifier = Modifier.testTag("rf23.orden.prioridad")
+            )
+            DropdownMenuItem(
+                text = { Text("Recientes") },
+                onClick = { abierto = false; onOrdenar(true) },
+                modifier = Modifier.testTag("rf23.orden.recientes")
+            )
+            DropdownMenuItem(
+                text = { Text("Antiguos") },
+                onClick = { abierto = false; onOrdenar(false) },
+                modifier = Modifier.testTag("rf23.orden.antiguos")
+            )
+        }
+    }
 }
 
 private fun iconoFiltroAlerta(filtro: FiltroAlertas): ImageVector = when (filtro) {

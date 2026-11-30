@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- DEBUG USB/Wi‑Fi local: HTTP claro hacia el backend de desarrollo. -->
-    <base-config cleartextTrafficPermitted="true" />
+    <!-- RELEASE: solo HTTPS; sin cleartext. Debug usa debug_network_security_config. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>

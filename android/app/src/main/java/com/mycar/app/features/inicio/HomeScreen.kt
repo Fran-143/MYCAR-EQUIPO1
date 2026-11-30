@@ -41,6 +41,7 @@ import com.mycar.app.features.notificaciones.domain.NotificacionesBadgeStore
 import com.mycar.app.ui.AvatarCabecera
 import com.mycar.app.ui.BadgeNoLeidas
 import com.mycar.app.ui.theme.MyCarMuted
+import com.mycar.app.ui.theme.MyCarStatusPendiente
 import com.mycar.app.ui.theme.MyCarStatusProxima
 import com.mycar.app.ui.theme.MyCarStatusVencida
 import java.time.ZoneId
@@ -189,55 +190,66 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
                             bAlertas.alertasDisponibilidad == DisponibilidadInicio.NO_DISPONIBLE ->
                                 EstadoBloqueInicio("No se pudieron cargar las alertas.")
                             bAlertas.alertas.isEmpty() ->
-                                EstadoBloqueInicio("No tienes alertas próximas o vencidas.")
+                                EstadoBloqueInicio("No tienes alertas que requieran atención.")
                             else -> {
-                                bAlertas.alertas.forEach { a ->
-                                    val tono = colorEstadoInicio(a.estado)
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(a.titulo, color = tinta, fontWeight = FontWeight.SemiBold)
-                                            Surface(shape = RoundedCornerShape(50), color = tono.copy(alpha = 0.15f)) {
-                                                Text(
-                                                    etiquetaEstadoInicio(a.estado),
-                                                    Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                                    color = tono,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    bAlertas.alertas.forEach { a ->
+                                        val tono = colorEstadoInicio(a.estado)
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(a.titulo, color = tinta, fontWeight = FontWeight.SemiBold)
+                                                Surface(shape = RoundedCornerShape(50), color = tono.copy(alpha = 0.15f)) {
+                                                    Text(
+                                                        etiquetaEstadoInicio(a.estado),
+                                                        Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                        color = tono,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
                                             }
+                                            TextButton(onClick = { onVerDetalleAlerta(a.id) }) { Text("Ver detalle") }
                                         }
-                                        TextButton(onClick = { onVerDetalleAlerta(a.id) }) { Text("Ver detalle") }
                                     }
                                 }
                             }
                         }
-                        TextButton(onClick = onAlertas, modifier = Modifier.align(Alignment.End)) { Text("Ver alertas") }
+                        TextButton(onClick = onAlertas, modifier = Modifier.align(Alignment.End)) { Text("Ver todas") }
                     }
                     TarjetaInicio(acento = true) {
                         EncabezadoBloqueInicio("Talleres", Icons.Outlined.Storefront)
                         val bTaller = estado.bloques
-                        val taller = bTaller?.ultimoTaller
+                        val listaTalleres = bTaller?.talleresRecientes.orEmpty()
+                            .ifEmpty { listOfNotNull(bTaller?.ultimoTaller) }
                         when {
                             bTaller == null || bTaller.talleresDisponibilidad == DisponibilidadInicio.CARGANDO ->
                                 EstadoBloqueInicio("Consultando talleres…", cargando = true)
                             bTaller.talleresDisponibilidad == DisponibilidadInicio.NO_DISPONIBLE ->
                                 EstadoBloqueInicio("No se pudieron cargar los talleres.")
-                            taller == null ->
+                            listaTalleres.isEmpty() ->
                                 EstadoBloqueInicio("Aún no tienes talleres registrados.")
                             else -> {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    IconoAcento(Icons.Outlined.Storefront)
-                                    Column(Modifier.weight(1f)) {
-                                        Text(taller.nombre, color = tinta, fontWeight = FontWeight.SemiBold)
-                                        val detalle = listOfNotNull(
-                                            etiquetaOrigenTaller(taller.origen),
-                                            taller.direccion?.takeIf { it.isNotBlank() }
-                                        )
-                                        if (detalle.isNotEmpty()) {
-                                            Text(detalle.joinToString(" · "), color = muted, style = MaterialTheme.typography.bodySmall)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listaTalleres.forEach { taller ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            IconoAcento(Icons.Outlined.Storefront)
+                                            Column(Modifier.weight(1f)) {
+                                                Text(taller.nombre, color = tinta, fontWeight = FontWeight.SemiBold)
+                                                val detalle = listOfNotNull(
+                                                    etiquetaOrigenTaller(taller.origen),
+                                                    taller.direccion?.takeIf { it.isNotBlank() }
+                                                )
+                                                if (detalle.isNotEmpty()) {
+                                                    Text(
+                                                        detalle.joinToString(" · "),
+                                                        color = muted,
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -250,27 +262,39 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
                     TarjetaInicio(acento = true) {
                         EncabezadoBloqueInicio("Mantenimientos", Icons.Outlined.Handyman)
                         val b = estado.bloques
-                        val m = b?.ultimoMantenimiento
+                        val listaMant = b?.mantenimientosRecientes.orEmpty()
+                            .ifEmpty { listOfNotNull(b?.ultimoMantenimiento) }
                         when {
                             b == null || b.historial == DisponibilidadInicio.CARGANDO ->
-                                EstadoBloqueInicio("Consultando último servicio…", cargando = true)
+                                EstadoBloqueInicio("Consultando mantenimientos…", cargando = true)
                             b.historial == DisponibilidadInicio.NO_DISPONIBLE ->
-                                EstadoBloqueInicio("No se pudo consultar el último mantenimiento.")
-                            m == null ->
+                                EstadoBloqueInicio("No se pudieron consultar los mantenimientos.")
+                            listaMant.isEmpty() ->
                                 EstadoBloqueInicio("Aún no tienes mantenimientos registrados.")
-                            else -> Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                IconoAcento(Icons.Outlined.Build)
-                                Column(Modifier.weight(1f)) {
-                                    Text(m.titulo, color = tinta, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        m.fecha.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-PE"))) +
-                                            " · " + String.format(Locale.US, "%,d", m.kmServicio).replace(',', ' ') + " km",
-                                        color = muted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
+                            else -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listaMant.forEach { m ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            IconoAcento(Icons.Outlined.Build)
+                                            Column(Modifier.weight(1f)) {
+                                                Text(m.titulo, color = tinta, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    m.fecha.format(
+                                                        DateTimeFormatter.ofPattern(
+                                                            "d MMM yyyy",
+                                                            Locale.forLanguageTag("es-PE")
+                                                        )
+                                                    ) + " · " + String.format(Locale.US, "%,d", m.kmServicio)
+                                                        .replace(',', ' ') + " km",
+                                                    color = muted,
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -289,12 +313,14 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
 private fun etiquetaEstadoInicio(estado: String): String = when (estado.uppercase()) {
     "PROXIMA" -> "Próxima"
     "VENCIDA" -> "Vencida"
+    "PENDIENTE" -> "Pendiente"
     else -> estado
 }
 
 private fun colorEstadoInicio(estado: String) = when (estado.uppercase()) {
     "PROXIMA" -> MyCarStatusProxima
     "VENCIDA" -> MyCarStatusVencida
+    "PENDIENTE" -> MyCarStatusPendiente
     else -> MyCarMuted
 }
 

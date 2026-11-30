@@ -1,15 +1,544 @@
-Política de Privacidad — MyCar
+POLÍTICA DE PRIVACIDAD DE MYCAR
 
-Versión interna: 1.0
+Versión: 1.0
+Fecha de elaboración: 25 de noviembre de 2026
+Tipo de aplicación: Proyecto académico de desarrollo de software
+Ámbito de aplicación: República del Perú
+Estado: Versión informativa para evaluación académica
 
-1. Recopilación de datos: MyCar recopila nombres, correo electrónico, fecha de nacimiento, información de vehículos, kilometraje e historial de mantenimiento necesarios para el funcionamiento de la aplicación.
+────────────────────────
 
-2. Uso y protección: Los datos se utilizan para administrar cuentas, vehículos y mantenimientos. Se aplican medidas de seguridad para proteger la información.
+1. INTRODUCCIÓN
 
-3. Eliminación de cuenta: El usuario puede solicitar la eliminación de su cuenta. Una vez completado el proceso, perderá definitivamente el acceso a su cuenta y a la información registrada. Los datos personales serán eliminados conforme al procedimiento establecido, salvo conservación legalmente justificada.
+MyCar es una aplicación móvil desarrollada como parte de un proyecto académico por estudiantes de la Universidad Tecnológica del Perú (UTP).
 
-4. Derechos del usuario: Puede solicitar acceso, rectificación o cancelación de sus datos personales conforme a la legislación peruana.
+La aplicación tiene como finalidad facilitar la administración de vehículos, el registro de mantenimientos preventivos, el control de kilometraje, la gestión de documentos vehiculares y la programación de alertas y recordatorios.
 
-5. Legislación: Ley N.º 29733, Ley de Protección de Datos Personales del Perú, y su Reglamento aprobado por Decreto Supremo N.º 016-2024-JUS.
+Asimismo, proporciona funcionalidades relacionadas con fotografías, soporte técnico, historial de servicios, notificaciones y planes de suscripción en evaluación.
 
-6. Aceptación: El usuario debe consultar la política y aceptarla expresamente mediante una casilla inicialmente desmarcada.
+El equipo desarrollador considera importante informar a los usuarios sobre el tratamiento de sus datos personales y las medidas adoptadas para proteger su información.
+
+Esta Política de Privacidad explica qué datos recopila MyCar, cómo se utilizan, dónde pueden almacenarse, con qué servicios tecnológicos se procesan y qué opciones tienen los usuarios para gestionar su información.
+
+MyCar se encuentra en una etapa académica de desarrollo, evaluación y mejora continua. Actualmente no se presenta como una empresa comercial constituida.
+
+El tratamiento de los datos personales se encuentra sujeto a la Ley N.º 29733, Ley de Protección de Datos Personales, su Reglamento aprobado mediante el Decreto Supremo N.º 016-2024-JUS y las demás disposiciones aplicables en el Perú.
+
+────────────────────────
+
+2. IDENTIFICACIÓN DEL EQUIPO DESARROLLADOR
+
+MyCar es un proyecto académico desarrollado por los siguientes integrantes:
+
+• Elsa Perez Vaszquez: coordinación de privacidad y atención de solicitudes.
+
+• Nayu Valencia Gamboa: elaboración, revisión y actualización de documentación.
+
+• Sebastian Huamaní Huallpa: supervisión técnica de infraestructura y seguridad.
+
+• Francesca Urbina Santiago: implementación de funcionalidades y mecanismos de aceptación de la política.
+
+La coordinación de consultas relacionadas con privacidad estará a cargo de Elsa Perez Vaszquez y el equipo desarrollador de MyCar.
+
+Correo electrónico de contacto: mycargrupo1@gmail.com.
+
+El proyecto no cuenta actualmente con una empresa constituida como titular comercial de la aplicación.
+
+La determinación formal del responsable del tratamiento de los datos personales se realizará conforme a las obligaciones legales aplicables.
+
+La Universidad Tecnológica del Perú constituye el entorno académico del proyecto. Su participación educativa no implica automáticamente que sea responsable de los datos recopilados mediante MyCar.
+
+────────────────────────
+
+3. DATOS PERSONALES RECOPILADOS
+
+MyCar recopila información necesaria para ofrecer las funcionalidades disponibles, dependiendo de las características que el usuario decida utilizar.
+
+3.1. Información personal y de registro
+
+• Nombres y apellidos.
+• Correo electrónico.
+• Fecha de nacimiento, cuando corresponda.
+• Identificador de usuario.
+• Información necesaria para la autenticación.
+• Contraseñas almacenadas mediante mecanismos de protección criptográfica.
+• Fecha de creación de cuenta.
+• Registros de verificación y recuperación.
+• Fotografía de perfil, cuando sea proporcionada.
+• Información relacionada con la aceptación de la política.
+
+3.2. Información vehicular
+
+• Marca y modelo.
+• Placa.
+• Año de fabricación.
+• Color.
+• VIN.
+• Características técnicas.
+• Tipo de combustible.
+• Tipo de aceite.
+• Kilometraje.
+• Estado operativo del vehículo.
+• Fotografías.
+• Historial de actualizaciones.
+
+3.3. Información de mantenimiento
+
+• Tipos de mantenimiento.
+• Fechas de servicios.
+• Kilometraje registrado.
+• Talleres.
+• Repuestos.
+• Marcas de repuestos.
+• Costos.
+• Observaciones.
+• Historial de servicios.
+• Alertas programadas.
+
+3.4. Información documental
+
+Cuando el usuario utiliza estas funcionalidades, MyCar puede almacenar información relacionada con:
+
+• SOAT.
+• Número de póliza.
+• Aseguradora.
+• Fechas de emisión y vencimiento.
+• TIVE.
+• Número de título.
+• Código de verificación.
+• Licencia de conducir.
+• Historial de renovaciones.
+• Fotografías y evidencias adjuntas.
+
+3.5. Información de notificaciones
+
+• Preferencias de notificación.
+• Alertas por mantenimiento.
+• Recordatorios de kilometraje.
+• Avisos de SOAT.
+• Alertas de licencia.
+• Tokens FCM.
+• Identificadores técnicos de instalación.
+• Historial de notificaciones internas.
+
+3.6. Soporte e incidencias
+
+• Asunto de la solicitud.
+• Categoría de incidencia.
+• Descripción.
+• Motivo.
+• Evidencias opcionales.
+• Fecha de registro.
+• Código de solicitud.
+• Estado de atención.
+• Respuestas administrativas.
+
+3.7. Planes y suscripciones
+
+Cuando corresponda, MyCar podrá recopilar:
+
+• Plan Free o Premium.
+• Solicitudes de prueba gratuita.
+• Solicitudes de suscripción.
+• Modalidad de suscripción.
+• Fecha de activación.
+• Fecha de vencimiento.
+• Estado de aprobación.
+• Historial de solicitudes.
+• Información técnica necesaria para comprobar operaciones sandbox.
+
+Las operaciones sandbox corresponden a pruebas y no deben interpretarse automáticamente como pagos reales.
+
+3.8. Información técnica y de seguridad
+
+MyCar puede registrar información necesaria para proteger las cuentas y mantener el funcionamiento del servicio, como eventos de autenticación, intentos fallidos, identificadores de sesión, registros técnicos y eventos de auditoría.
+
+────────────────────────
+
+4. FINALIDADES DEL TRATAMIENTO
+
+MyCar utiliza la información recopilada para:
+
+a) Crear y administrar cuentas de usuario.
+
+b) Verificar identidades y proteger sesiones.
+
+c) Registrar y gestionar vehículos.
+
+d) Actualizar y consultar kilometrajes.
+
+e) Registrar mantenimientos y conservar historiales.
+
+f) Administrar talleres y repuestos.
+
+g) Gestionar documentos vehiculares.
+
+h) Generar recordatorios y alertas preventivas.
+
+i) Enviar notificaciones cuando corresponda.
+
+j) Permitir la exportación de información mediante PDF.
+
+k) Gestionar solicitudes de soporte e incidencias.
+
+l) Administrar planes y pruebas de suscripción.
+
+m) Prevenir accesos no autorizados.
+
+n) Registrar eventos necesarios para la seguridad y auditoría.
+
+o) Atender consultas y solicitudes relacionadas con los datos personales.
+
+p) Cumplir las obligaciones legales que correspondan.
+
+MyCar no tiene como finalidad vender ni comercializar los datos personales de sus usuarios.
+
+La incorporación futura de finalidades adicionales será informada y, cuando corresponda, requerirá consentimiento.
+
+────────────────────────
+
+5. CONSENTIMIENTO Y ACEPTACIÓN
+
+Antes de completar el registro, el usuario deberá tener acceso a la Política de Privacidad vigente.
+
+Cuando el tratamiento requiera consentimiento, MyCar solicitará una manifestación libre, previa, informada, expresa e inequívoca.
+
+La aplicación utilizará los mecanismos de aceptación disponibles para registrar el consentimiento correspondiente.
+
+El sistema deberá conservar información suficiente para identificar la versión aceptada y la fecha de aceptación.
+
+La aceptación de la Política de Privacidad no representa una autorización ilimitada para cualquier tratamiento futuro.
+
+Cuando una nueva finalidad requiera consentimiento adicional, este deberá solicitarse conforme a las normas aplicables.
+
+El usuario podrá solicitar la revocación del consentimiento cuando corresponda legalmente.
+
+────────────────────────
+
+6. DATOS OBLIGATORIOS Y OPCIONALES
+
+Los datos obligatorios son aquellos necesarios para crear una cuenta, proteger el acceso o utilizar determinadas funcionalidades.
+
+La negativa a proporcionar información obligatoria puede impedir el registro o limitar algunas funciones.
+
+Los datos opcionales pueden comprender fotografías, evidencias, observaciones u otros elementos cuya incorporación no sea indispensable para utilizar una función.
+
+Cuando corresponda, el usuario podrá decidir si proporciona esos datos.
+
+MyCar procurará solicitar únicamente la información necesaria para las finalidades informadas.
+
+────────────────────────
+
+7. ALMACENAMIENTO Y CONSERVACIÓN
+
+7.1. Infraestructura tecnológica
+
+MyCar utiliza servicios tecnológicos externos para el funcionamiento de la aplicación.
+
+Los principales servicios son:
+
+Render: alojamiento del backend y procesamiento de solicitudes de la aplicación.
+
+Neon: almacenamiento de información estructurada mediante PostgreSQL.
+
+Supabase: almacenamiento privado de fotografías y determinados documentos.
+
+Firebase Cloud Messaging: procesamiento de mensajes destinados a notificaciones push.
+
+Cloudflare: ejecución programada de tareas relacionadas con alertas y recordatorios.
+
+Brevo: procesamiento y envío de correos electrónicos relacionados con el funcionamiento y la seguridad de MyCar.
+
+Parte de la infraestructura reportada utiliza la región de Virginia, Estados Unidos.
+
+Las ubicaciones de tratamiento de los demás proveedores pueden variar según sus configuraciones y servicios.
+
+7.2. Conservación de información
+
+Los datos se conservarán mientras sean necesarios para las funcionalidades de MyCar y las finalidades informadas.
+
+Se utilizarán los siguientes criterios:
+
+Cuenta activa: se conservará la información necesaria mientras la cuenta permanezca activa y se utilicen las funcionalidades correspondientes.
+
+Cuenta pendiente de eliminación: MyCar contempla un período de recuperación de 30 días calendario.
+
+Cuenta después del período de recuperación: los datos deberán someterse al procedimiento de eliminación o anonimización que corresponda, respetando las obligaciones legales y las capacidades técnicas del sistema.
+
+Información vehicular y mantenimientos: se conservará mientras resulte necesaria para los registros e historiales del usuario.
+
+Fotografías y documentos: permanecerán sujetos a los controles de almacenamiento privado y a los procedimientos de eliminación aplicables.
+
+Registros de seguridad: se conservarán por un período limitado y justificado por las necesidades de seguridad y auditoría.
+
+Copias de respaldo: estarán sujetas a los ciclos de retención y eliminación de los servicios tecnológicos utilizados.
+
+Solicitudes de soporte: se conservarán durante el período necesario para gestionar la incidencia y las obligaciones relacionadas.
+
+Los períodos técnicos específicos que todavía no estén verificados no se considerarán compromisos de eliminación automática.
+
+El equipo deberá revisar periódicamente la información conservada y aplicar mecanismos de eliminación o anonimización cuando corresponda.
+
+────────────────────────
+
+8. SEGURIDAD Y CONFIDENCIALIDAD
+
+MyCar incorpora mecanismos destinados a reducir el riesgo de accesos no autorizados, pérdida, modificación o divulgación indebida de información.
+
+Entre estos mecanismos se encuentran:
+
+• Protección criptográfica de contraseñas.
+• Autenticación de usuarios.
+• Control de sesiones.
+• Restricciones de acceso según usuario y rol.
+• Autenticación multifactor para determinadas funciones administrativas.
+• Verificación mediante códigos de seguridad.
+• Restricciones frente a intentos reiterados de acceso.
+• Comunicación HTTPS en la versión release.
+• Almacenamiento privado de fotografías.
+• Protección de determinados datos documentales.
+• Registros de auditoría.
+• Validaciones de titularidad y permisos.
+
+La información de cada usuario se encuentra sujeta a controles de acceso para impedir su consulta o modificación por personas no autorizadas.
+
+Las funciones administrativas deben limitarse a las operaciones necesarias para gestionar el sistema.
+
+MyCar no puede garantizar una seguridad absoluta, pero el equipo procura mantener y mejorar los mecanismos de protección.
+
+Cuando se detecten incidentes de seguridad, se aplicarán las acciones de evaluación, contención y comunicación que correspondan.
+
+────────────────────────
+
+9. SERVICIOS DE TERCEROS
+
+MyCar utiliza servicios externos para determinadas operaciones técnicas.
+
+Estos servicios pueden tratar información necesaria para:
+
+• Alojar la aplicación.
+• Almacenar datos.
+• Almacenar fotografías y documentos.
+• Enviar correos.
+• Enviar notificaciones.
+• Ejecutar procesos programados.
+
+Los principales proveedores identificados son Render, Neon, Supabase, Firebase, Cloudflare y Brevo.
+
+La utilización de estos servicios no implica que MyCar comercialice los datos de sus usuarios.
+
+9.1. Compartir documentos mediante WhatsApp
+
+El usuario puede decidir compartir determinados documentos PDF mediante WhatsApp.
+
+La acción de compartir se realiza voluntariamente y permite seleccionar el destinatario correspondiente.
+
+Una vez compartido el archivo, su tratamiento por parte de WhatsApp y del destinatario estará sujeto a las condiciones aplicables a dichos servicios y personas.
+
+MyCar no debe publicar automáticamente los documentos privados del usuario.
+
+────────────────────────
+
+10. TRATAMIENTO INTERNACIONAL DE INFORMACIÓN
+
+Debido al uso de proveedores tecnológicos externos, parte de los datos personales puede almacenarse o procesarse fuera del Perú.
+
+Entre las ubicaciones reportadas para parte de la infraestructura se encuentra Virginia, Estados Unidos.
+
+Otros proveedores pueden utilizar ubicaciones diferentes.
+
+El tratamiento internacional deberá realizarse conforme a las condiciones y garantías exigidas por la legislación aplicable.
+
+MyCar procurará utilizar servicios tecnológicos que ofrezcan mecanismos adecuados de seguridad y protección de información.
+
+La identificación de los países y destinatarios efectivos deberá mantenerse actualizada según la infraestructura utilizada.
+
+────────────────────────
+
+11. PERMISOS DEL DISPOSITIVO Y NOTIFICACIONES
+
+MyCar puede solicitar permisos del dispositivo cuando sean necesarios para utilizar determinadas funciones.
+
+11.1. Cámara y fotografías
+
+El usuario puede seleccionar fotografías desde su dispositivo o utilizar la cámara mediante las funciones disponibles.
+
+Las imágenes seleccionadas se utilizarán para los registros correspondientes.
+
+11.2. Notificaciones
+
+MyCar dispone de una bandeja interna y de mecanismos de notificación externa.
+
+Las notificaciones pueden comprender:
+
+• Mantenimientos próximos o vencidos.
+• Recordatorios de kilometraje.
+• Avisos relacionados con SOAT.
+• Alertas de licencia dentro de la aplicación.
+• Comunicaciones del funcionamiento del servicio.
+
+Las notificaciones externas dependen de las categorías habilitadas y de la configuración del dispositivo.
+
+11.3. Firebase Cloud Messaging
+
+MyCar utiliza Firebase Cloud Messaging para enviar notificaciones push.
+
+Este servicio puede utilizar identificadores técnicos de instalación y tokens de dispositivo para dirigir los mensajes al destinatario correspondiente.
+
+11.4. Administración de permisos
+
+El usuario puede modificar los permisos de notificaciones desde Android y las preferencias disponibles en MyCar.
+
+Desactivar las notificaciones externas no implica necesariamente eliminar los registros de la bandeja interna.
+
+────────────────────────
+
+12. DERECHOS DE LOS USUARIOS
+
+Los usuarios podrán ejercer los derechos reconocidos por la legislación peruana.
+
+12.1. Derecho de información
+
+Conocer las condiciones en las que se recopilan y tratan sus datos personales.
+
+12.2. Derecho de acceso
+
+Solicitar información sobre los datos personales que se mantienen registrados.
+
+12.3. Derecho de rectificación
+
+Solicitar la corrección o actualización de información incorrecta o desactualizada.
+
+12.4. Derecho de cancelación o supresión
+
+Solicitar la eliminación de datos personales cuando corresponda legalmente.
+
+12.5. Derecho de oposición
+
+Oponerse a determinados tratamientos en los casos previstos por la legislación.
+
+12.6. Revocación del consentimiento
+
+Solicitar retirar el consentimiento cuando resulte legalmente aplicable.
+
+12.7. Portabilidad
+
+Ejercer este derecho en los supuestos reconocidos por la normativa vigente.
+
+12.8. Canal de atención
+
+Los usuarios podrán comunicarse mediante:
+
+mycargrupo1@gmail.com
+
+Para atender solicitudes relacionadas con datos personales, MyCar podrá requerir la información necesaria para verificar la identidad del solicitante.
+
+No se solicitarán contraseñas ni códigos OTP por correo como mecanismo ordinario de verificación.
+
+Las solicitudes serán atendidas conforme a los procedimientos y plazos legales aplicables.
+
+Los usuarios también podrán presentar reclamaciones ante la Autoridad Nacional de Protección de Datos Personales del Perú.
+
+────────────────────────
+
+13. ELIMINACIÓN Y RECUPERACIÓN DE CUENTAS
+
+MyCar permite solicitar la eliminación de una cuenta mediante las funcionalidades habilitadas.
+
+13.1. Solicitud de eliminación
+
+La operación puede requerir autenticación y verificación mediante un código de seguridad.
+
+Después de registrar la solicitud, la cuenta puede ingresar en estado pendiente de eliminación.
+
+13.2. Período de recuperación
+
+MyCar contempla un período de recuperación de 30 días calendario.
+
+Durante ese período, el titular puede solicitar la recuperación de su cuenta mediante los procedimientos de verificación establecidos.
+
+13.3. Eliminación definitiva
+
+Finalizado el período de recuperación, se aplicará el procedimiento de eliminación definitiva correspondiente.
+
+La supresión efectiva de los datos personales deberá ajustarse a las obligaciones legales, a las operaciones implementadas y a los períodos de conservación justificados.
+
+13.4. Eliminación de vehículos
+
+La aplicación también contempla la eliminación lógica de vehículos.
+
+Esta operación retira el vehículo de las funcionalidades normales, pero puede conservar registros históricos vinculados para mantener la integridad de la información.
+
+La eliminación lógica de un vehículo no sustituye una solicitud de supresión de datos personales.
+
+13.5. Desinstalación
+
+Desinstalar MyCar o cerrar sesión no implica automáticamente solicitar la eliminación de una cuenta.
+
+────────────────────────
+
+14. PROTECCIÓN DE MENORES DE EDAD
+
+MyCar está orientada principalmente a usuarios adultos que administran información vehicular.
+
+La aplicación no ha sido diseñada específicamente para ofrecer servicios dirigidos a niños.
+
+Cuando el tratamiento involucre datos personales de menores de edad, deberán aplicarse las condiciones y garantías exigidas por la legislación peruana.
+
+Si se detecta un tratamiento indebido de información perteneciente a menores, el equipo deberá evaluar y adoptar las medidas correspondientes.
+
+────────────────────────
+
+15. MODIFICACIONES DE LA POLÍTICA DE PRIVACIDAD
+
+MyCar puede actualizar esta política cuando existan cambios relacionados con:
+
+• Funcionalidades.
+• Infraestructura tecnológica.
+• Categorías de datos.
+• Finalidades del tratamiento.
+• Medidas de seguridad.
+• Proveedores.
+• Procedimientos de conservación.
+• Legislación aplicable.
+
+Cada actualización deberá contar con un número de versión y una fecha de vigencia.
+
+Los cambios relevantes se comunicarán mediante los canales disponibles en la aplicación.
+
+Cuando corresponda solicitar nuevamente el consentimiento, se utilizarán los mecanismos establecidos para ello.
+
+La versión vigente deberá estar disponible para su consulta.
+
+────────────────────────
+
+16. CONTACTO Y ATENCIÓN DE CONSULTAS
+
+Para consultas, solicitudes o comunicaciones relacionadas con el tratamiento de datos personales:
+
+Aplicación: MyCar.
+
+Naturaleza: Proyecto académico de desarrollo de software.
+
+Equipo desarrollador:
+
+• Elsa Perez Vaszquez.
+• Nayu Valencia Gamboa.
+• Sebastian Huamaní Huallpa.
+• Francesca Urbina Santiago.
+
+Coordinación de privacidad: Elsa Perez Vaszquez y equipo MyCar.
+
+Correo de contacto: mycargrupo1@gmail.com.
+
+El equipo atenderá las comunicaciones relacionadas con privacidad utilizando los canales disponibles y de acuerdo con las obligaciones que correspondan.
+
+────────────────────────
+
+MYCAR
+
+Gestión y mantenimiento preventivo vehicular.
+
+Política de Privacidad — Versión 1.0
+
+Documento informativo elaborado para la evaluación académica de MyCar. Su contenido deberá actualizarse cuando se formalicen las responsabilidades del tratamiento o se modifiquen las funcionalidades y condiciones de operación.

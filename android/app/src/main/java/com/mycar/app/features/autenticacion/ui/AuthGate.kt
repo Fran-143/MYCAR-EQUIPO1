@@ -293,9 +293,15 @@ private fun LoginScreen(state: LoginState, onBack: () -> Unit,
     val context = LocalContext.current
     DisposableEffect(context) {
         val window = (context as? Activity)?.window
-        val protegidaAntes = window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
-        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { if (!protegidaAntes) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        // Solo hotfix bloquea capturas en login; APK general las permite.
+        if (com.mycar.app.BuildConfig.APPLICATION_ID.endsWith(".hotfix")) {
+            val protegidaAntes = window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
+            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            onDispose { if (!protegidaAntes) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            onDispose { }
+        }
     }
     BackHandler { if (!state.busy) onBack() }
     val submit = { keyboard?.hide(); onSubmit(email, password) }

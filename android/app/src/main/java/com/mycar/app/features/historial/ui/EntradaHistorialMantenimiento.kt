@@ -44,6 +44,7 @@ fun FlujoHistorialMantenimiento(
     recargaRegistroToken: Int = 0,
     onProgramarAlerta: ((OfertaProgramarAlerta) -> Unit)? = null,
     talleresRepository: com.mycar.app.features.talleres.domain.TalleresRepository? = null,
+    alertasRepository: com.mycar.app.features.alertas.domain.AlertasRepository? = null,
     onNotificaciones: (() -> Unit)? = null,
     onPerfil: (() -> Unit)? = null,
     abrirEnTalleres: Boolean = false,
@@ -53,6 +54,7 @@ fun FlujoHistorialMantenimiento(
     exportarRepository: com.mycar.app.features.historial.export.ExportarHistorialRepository? = null,
     fotosRepository: com.mycar.app.features.fotos.domain.FotoPersonalizadaRepository? = null,
     onVerPlanes: (() -> Unit)? = null,
+    onVerMisAlertas: ((idVehiculo: Long) -> Unit)? = null,
 ) {
     key(claveCuenta) {
         var registrando by rememberSaveable { mutableStateOf(false) }
@@ -91,7 +93,9 @@ fun FlujoHistorialMantenimiento(
                         registrando = false
                         onProgramarAlerta?.invoke(oferta)
                     },
-                    talleresRepository = talleresRepository)
+                    talleresRepository = talleresRepository,
+                    alertasRepository = alertasRepository,
+                    onVerMisAlertas = onVerMisAlertas)
             }
         } else {
             AmbitoHistorial {
