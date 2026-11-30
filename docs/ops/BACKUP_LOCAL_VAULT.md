@@ -1,71 +1,70 @@
 # Vault local de backups Neon (costo $0)
 
-Alternativa **gratuita e independiente de almacenamiento cloud de pago**.  
-Cloudflare R2 queda **permanentemente desactivado** hasta nueva autorización explícita (política infraestructura $0).
+Alternativa **gratuita**. Cloudflare R2 permanece **desactivado** (`BACKUP_COSTO_CERO.md`, `BACKUP_R2_SETUP.md`).
 
-## Qué hace
+## Rutas MyCarSecure (estructura existente)
 
-1. Descarga el artifact cifrado más reciente de Actions (`mycar-backup-neon`).
-2. Conserva solo `.sql.age` + evidencias (nunca SQL en claro).
-3. Aplica retención **4 weekly + 1 monthly** en disco local.
-4. Verifica SHA-256 / tamaño **antes** de eliminar copias antiguas administradas.
+| Rol | Ruta exacta | Política |
+|---|---|---|
+| Raíz | `C:\Users\<USER>\Downloads\MyCarSecure` | Reutilizar; no duplicar árbol paralelo |
+| Originales descargados | `...\MyCarSecure\Backups\` | **Solo lectura** para el sync (no borrar / no sobrescribir) |
+| Vault 4+1 gestionado | `...\MyCarSecure\vault\` | weekly / monthly / evidence / registry |
+| Clave privada age | `C:\Users\<USER>\MyCarSecure\mycar-neon-backup-age.key` (u otro offline) | **Fuera** de `Backups\` y `vault\` |
 
-Script: `scripts/ops/sync_local_backup_vault.ps1`  
-Motor de retención: `scripts/ops/backup_vault_retention.py --backend local`
+En este equipo (operador actual):
 
-## Requisitos
+- Backups: `C:\Users\3795f\Downloads\MyCarSecure\Backups`
+- Vault: `C:\Users\3795f\Downloads\MyCarSecure\vault`
+- Age key: `C:\Users\3795f\MyCarSecure\mycar-neon-backup-age.key`
 
-- GitHub CLI (`gh`) autenticado con acceso de lectura al repo.
-- Python 3.
-- Espacio en disco local (orden de MB; dumps MyCar cifrados son pequeños).
-- Clave privada age **offline** (solo para restore drills; el sync no la usa).
+## Scripts
+
+| Script | Función |
+|---|---|
+| `scripts/ops/sync_local_backup_vault.ps1` | Seed local y/o sync desde Actions |
+| `scripts/ops/register_local_vault_task.ps1` | Task Scheduler semanal + `StartWhenAvailable` |
+| `scripts/ops/backup_vault_retention.py` | 4+1 + SHA-256 antes de borrar |
 
 ## Uso
 
 ```powershell
-# Ver corridas disponibles (sin descargar)
+# 1) Importar ZIP ya descargado (no modifica Backups\)
+powershell -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1 -SeedFromLocal
+
+# 2) Listar corridas main con backup
 powershell -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1 -ListOnly
 
-# Primera sync con dry-run (no elimina en el vault local)
+# 3) Sync desde GitHub (elige la 1ª corrida main schedule/dispatch con .sql.age)
 powershell -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1 -DryRun
-
-# Sync real 4+1
 powershell -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1
 
-# Vault en otra ruta
-powershell -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1 -VaultRoot "$env:USERPROFILE\MyCarSecure\vault"
+# 4) Registrar tarea domingo 10:00 local (recupera si el PC estaba apagado)
+powershell -ExecutionPolicy Bypass -File scripts/ops/register_local_vault_task.ps1
 ```
 
-Estructura resultante:
+### Garantías del sync
 
-```text
-MyCarSecure/vault/
-  weekly/*.sql.age
-  monthly/*_monthly.sql.age
-  evidence/...
-  registry/sync_log.csv   # fecha, run id, sha256 (sin secretos)
-```
+- Solo branch **main**, eventos `schedule` | `workflow_dispatch`.
+- Si un run no trae `.sql.age`, prueba el siguiente.
+- Compara `age_bytes` / `age_sha256` (si están en evidence) y `zip_sha256` vs `RESTORE_DRILL_*.txt` en seed.
+- Re-sync del mismo stamp+SHA → **idempotent skip** (sin duplicados).
+- Dry-run: sin eliminaciones en retención.
+- Fallo → no deja `status=ok` en `registry/sync_log.csv`.
 
-## Relación con GitHub Artifacts
+## Cómo comprobar que el respaldo se descargó bien
 
-| Capa | Rol |
-|---|---|
-| Artifact GH (35 días) | Buffer temporal automático del cron |
-| Vault local 4+1 | Copia recuperable **fuera** de Actions |
-| R2 | Código presente pero **off**; no activar sin OK y sin política $0 |
+1. Existe `vault\weekly\neon_mycar_full_STAMP.sql.age`.
+2. `registry\sync_log.csv` tiene línea `status=ok` o `idempotent_skip` con `sha256=...`.
+3. (Opcional) `Get-FileHash vault\weekly\....sql.age -Algorithm SHA256` coincide con el log.
+4. Tras Task Scheduler: `vault\registry\task_scheduler.log` termina en `OK`.
+5. Originales en `Backups\` siguen con mismo tamaño/fecha.
 
-Recomendación: ejecutar el sync **después de cada domingo** (o tras un dispatch autorizado), antes de que caduque el artifact.
+## Task Scheduler
 
-## Restore (local)
+- `StartWhenAvailable=true`: si el PC estaba apagado el domingo, Windows ejecuta la tarea al volver.
+- `RunOnlyIfNetworkAvailable=true`: necesita red para `gh run download`.
+- Log: `Downloads\MyCarSecure\vault\registry\task_scheduler.log`.
 
-1. Elegir `.sql.age` del vault.
-2. `age -d -i <clave_privada_local> -o restore.sql archivo.sql.age`
-3. Restaurar en Postgres desechable (`BACKUP_ACTIVACION.md`).
-4. Borrar `restore.sql`. Nunca Neon prod.
+## Restore
 
-## Qué no hace
-
-- No conecta a Neon.
-- No activa R2 ni crea buckets.
-- No imprime passwords ni AGE-SECRET-KEY.
-- No sustituye el backup de fotos/docs en Supabase (`BACKUP_SUPABASE_PLAN.md`).
+Clave age **solo local** (ruta fuera del vault). Ver `BACKUP_ACTIVACION.md`. Nunca Neon prod.

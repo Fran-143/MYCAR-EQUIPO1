@@ -1,24 +1,40 @@
-﻿# Descarga el último artifact cifrado de mycar-backup-neon y aplica retención 4+1
-# en un vault LOCAL (filesystem). Costo $0: sin R2, sin cloud de pago.
+﻿# Descarga/importa backups Neon cifrados (.sql.age) al vault LOCAL 4+1 bajo MyCarSecure.
+# Política costo $0: sin R2. No usa Neon ni la clave privada age.
 #
-# Requisitos: gh autenticado; Python 3. NO necesita Neon ni clave privada age.
+# Rutas por defecto (estructura existente):
+#   Backups (originales, SOLO LECTURA):  %USERPROFILE%\Downloads\MyCarSecure\Backups
+#   Vault gestionado 4+1:                %USERPROFILE%\Downloads\MyCarSecure\vault
+#   Clave age (NO tocar aquí):           %USERPROFILE%\MyCarSecure\*.key  (fuera de Backups/vault)
 #
 # Uso:
-#   powershell -ExecutionPolicy Bypass -File scripts/ops/sync_local_backup_vault.ps1
-#   ... -DryRun
-#   ... -VaultRoot "D:\MyCarSecure\vault"
-#   ... -ListOnly
+#   -ListOnly
+#   -SeedFromLocal          # importa ZIP/age ya descargado en Backups\ (sin borrar originales)
+#   -DryRun                 # retención sin eliminaciones
+#   -VaultRoot / -BackupsDir
 param(
     [string]$Repo = "Fran-143/MYCAR-EQUIPO1",
-    [string]$VaultRoot = $(Join-Path $env:USERPROFILE "MyCarSecure\vault"),
+    [string]$MyCarSecureRoot = $(Join-Path $env:USERPROFILE "Downloads\MyCarSecure"),
+    [string]$VaultRoot = "",
+    [string]$BackupsDir = "",
     [string]$Workflow = "mycar-backup-neon.yml",
     [int]$KeepWeekly = 4,
+    [int]$MaxRunsToScan = 20,
     [switch]$DryRun,
-    [switch]$ListOnly
+    [switch]$ListOnly,
+    [switch]$SeedFromLocal,
+    [string]$LocalZipOrDir = ""
 )
 
 $ErrorActionPreference = "Stop"
 
+if ([string]::IsNullOrWhiteSpace($VaultRoot)) {
+    $VaultRoot = Join-Path $MyCarSecureRoot "vault"
+}
+if ([string]::IsNullOrWhiteSpace($BackupsDir)) {
+    $BackupsDir = Join-Path $MyCarSecureRoot "Backups"
+}
+
+$script:SyncOk = $false
 $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $retentionPy = Join-Path $root "scripts\ops\backup_vault_retention.py"
 if (!(Test-Path -LiteralPath $retentionPy)) { throw "Falta $retentionPy" }
@@ -34,9 +50,192 @@ function Get-PythonCmd {
             if ($LASTEXITCODE -eq 0) { return @{ Exe = $c; Prefix = @() } }
         } catch {}
     }
-    throw "Python 3 no encontrado (py -3 / python / python3)"
+    throw "Python 3 no encontrado"
 }
 
+function Write-Registry([string]$line) {
+    $regDir = Join-Path $VaultRoot "registry"
+    New-Item -ItemType Directory -Path $regDir -Force | Out-Null
+    Add-Content -LiteralPath (Join-Path $regDir "sync_log.csv") -Value $line -Encoding utf8
+}
+
+function Get-Sha256([string]$path) {
+    return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Test-AgeAlreadyInVault([string]$ageName, [string]$sha) {
+    $dest = Join-Path $VaultRoot "weekly\$ageName"
+    if (!(Test-Path -LiteralPath $dest)) { return $false }
+    $existing = Get-Sha256 $dest
+    if ($existing -ne $sha.ToLowerInvariant()) {
+        throw "CONFLICTO: $ageName ya existe en vault con SHA distinto (no se sobrescribe)."
+    }
+    return $true
+}
+
+function Invoke-Retention([string]$sourceDir) {
+    $py = Get-PythonCmd
+    $jsonOut = Join-Path ([System.IO.Path]::GetTempPath()) ("mycar-ret-" + [guid]::NewGuid().ToString("N") + ".json")
+    $argList = @()
+    $argList += $py.Prefix
+    $argList += @(
+        $retentionPy,
+        "--backend", "local",
+        "--local-root", $VaultRoot,
+        "--source-dir", $sourceDir,
+        "--keep-weekly", "$KeepWeekly",
+        "--json-out", $jsonOut
+    )
+    if ($DryRun) { $argList += "--dry-run" }
+    & $py.Exe @argList
+    if ($LASTEXITCODE -ne 0) {
+        throw "backup_vault_retention.py falló (exit $LASTEXITCODE) — sync NO exitoso"
+    }
+    $result = Get-Content -LiteralPath $jsonOut -Raw -ErrorAction SilentlyContinue
+    if ($result) { Write-Host $result }
+    Remove-Item -LiteralPath $jsonOut -Force -ErrorAction SilentlyContinue
+    return $true
+}
+
+function Find-AgeAndEvidence([string]$dir) {
+    $ages = @(Get-ChildItem -Path $dir -Recurse -Filter "*.sql.age" -File -ErrorAction SilentlyContinue)
+    if ($ages.Count -ne 1) {
+        return $null
+    }
+    $age = $ages[0]
+    $stamp = if ($age.Name -match "(\d{8}_\d{6})") { $Matches[1] } else { $null }
+    $ev = $null
+    if ($stamp) {
+        $cand = Join-Path $age.Directory.FullName "backup_evidence_$stamp.txt"
+        if (Test-Path -LiteralPath $cand) { $ev = Get-Item -LiteralPath $cand }
+    }
+    if (-not $ev) {
+        $evs = @(Get-ChildItem -Path $dir -Recurse -Filter "backup_evidence_*.txt" -File -ErrorAction SilentlyContinue)
+        if ($evs.Count -eq 1) { $ev = $evs[0] }
+    }
+    return @{ Age = $age; Evidence = $ev; Stamp = $stamp; SourceDir = $age.Directory.FullName }
+}
+
+function Assert-EvidenceMatchesAge($bundle) {
+    $age = $bundle.Age
+    $sha = Get-Sha256 $age.FullName
+    $bytes = $age.Length
+    if ($bytes -lt 32) { throw "age demasiado pequeño: $bytes" }
+    if ($bundle.Evidence) {
+        $txt = Get-Content -LiteralPath $bundle.Evidence.FullName -Raw
+        if ($txt -match "(?im)^age_bytes=(\d+)") {
+            $exp = [int64]$Matches[1]
+            if ($exp -ne $bytes) {
+                throw "INTEGRITY: age_bytes evidencia=$exp pero archivo=$bytes"
+            }
+        }
+        if ($txt -match "(?im)^age_sha256=([A-Fa-f0-9]{64})") {
+            $expSha = $Matches[1].ToLowerInvariant()
+            if ($expSha -ne $sha) {
+                throw "INTEGRITY: age_sha256 evidencia=$expSha descargado=$sha"
+            }
+        }
+        Write-Host "Evidence OK (age_bytes/sha coherentes con archivo)."
+    } else {
+        Write-Host "WARN: sin backup_evidence_*.txt; se usará solo SHA del .age"
+    }
+    return $sha
+}
+
+function Import-AgeBundle($bundle, [string]$sourceLabel) {
+    $sha = Assert-EvidenceMatchesAge $bundle
+    $age = $bundle.Age
+    if (Test-AgeAlreadyInVault $age.Name $sha) {
+        Write-Host "IDEMPOTENT: $($age.Name) ya está en vault con mismo SHA — skip retención (sin duplicar)."
+        Write-Registry ("{0:u},source={1},file={2},bytes={3},sha256={4},status=idempotent_skip,dry_run={5}" -f (Get-Date).ToUniversalTime(), $sourceLabel, $age.Name, $age.Length, $sha, [bool]$DryRun)
+        $script:SyncOk = $true
+        return
+    }
+    # Staging copy so vault nunca apunta a Backups\ originales
+    $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("mycar-stage-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    try {
+        Copy-Item -LiteralPath $age.FullName -Destination (Join-Path $stage $age.Name)
+        if ($bundle.Evidence) {
+            Copy-Item -LiteralPath $bundle.Evidence.FullName -Destination (Join-Path $stage $bundle.Evidence.Name)
+        }
+        $null = Invoke-Retention $stage
+        Write-Registry ("{0:u},source={1},file={2},bytes={3},sha256={4},status=ok,dry_run={5}" -f (Get-Date).ToUniversalTime(), $sourceLabel, $age.Name, $age.Length, $sha, [bool]$DryRun)
+        $script:SyncOk = $true
+        Write-Host "IMPORT_OK file=$($age.Name) sha256=$sha"
+    }
+    finally {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Import-FromZip([string]$zipPath, [string]$sourceLabel) {
+    if (!(Test-Path -LiteralPath $zipPath)) { throw "No existe ZIP: $zipPath" }
+    $zipSha = Get-Sha256 $zipPath
+    Write-Host "ZIP=$zipPath sha256=$zipSha bytes=$((Get-Item $zipPath).Length)"
+
+    # Si hay RESTORE_DRILL_* junto al zip, comparar zip_sha256
+    $dir = Split-Path -Parent $zipPath
+    $drills = @(Get-ChildItem -Path $dir -Filter "RESTORE_DRILL_*.txt" -File -ErrorAction SilentlyContinue)
+    foreach ($d in $drills) {
+        $t = Get-Content -LiteralPath $d.FullName -Raw
+        if ($t -match "(?im)^zip_sha256=([A-Fa-f0-9]{64})") {
+            $exp = $Matches[1].ToUpperInvariant()
+            if ($exp -ne $zipSha.ToUpperInvariant()) {
+                throw "INTEGRITY FAIL: zip_sha256 drill=$exp actual=$zipSha ($($d.Name))"
+            }
+            Write-Host "ZIP SHA coincide con $($d.Name)"
+        }
+    }
+
+    $extract = Join-Path ([System.IO.Path]::GetTempPath()) ("mycar-zip-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $extract | Out-Null
+    try {
+        Expand-Archive -LiteralPath $zipPath -DestinationPath $extract -Force
+        $bundle = Find-AgeAndEvidence $extract
+        if (-not $bundle) { throw "ZIP sin exactamente 1 *.sql.age válido" }
+        Import-AgeBundle $bundle "$sourceLabel;zip_sha=$zipSha"
+    }
+    finally {
+        Remove-Item -LiteralPath $extract -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host "=== MyCar local vault sync (costo `$0) ==="
+Write-Host "MyCarSecureRoot=$MyCarSecureRoot"
+Write-Host "BackupsDir(read-only)=$BackupsDir"
+Write-Host "VaultRoot=$VaultRoot DryRun=$DryRun SeedFromLocal=$SeedFromLocal"
+
+New-Item -ItemType Directory -Path $VaultRoot -Force | Out-Null
+
+# --- Seed desde backups locales existentes (no modifica originales) ---
+if ($SeedFromLocal) {
+    $target = $LocalZipOrDir
+    if ([string]::IsNullOrWhiteSpace($target)) {
+        $zips = @(Get-ChildItem -Path $BackupsDir -Filter "mycar-neon-backup-age-*.zip" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+        if ($zips.Count -eq 0) {
+            $ages = @(Get-ChildItem -Path $BackupsDir -Filter "*.sql.age" -File -ErrorAction SilentlyContinue)
+            if ($ages.Count -eq 1) { $target = $ages[0].Directory.FullName }
+            else { throw "SeedFromLocal: no hay ZIP/age en $BackupsDir" }
+        } else {
+            $target = $zips[0].FullName
+        }
+    }
+    Write-Host "SEED desde (solo lectura): $target"
+    if ((Test-Path -LiteralPath $target) -and ((Get-Item $target).PSIsContainer)) {
+        $bundle = Find-AgeAndEvidence $target
+        if (-not $bundle) { throw "Directorio seed sin .sql.age válido" }
+        Import-AgeBundle $bundle "local_dir:$target"
+    } else {
+        Import-FromZip $target "local_zip:$target"
+    }
+    if (-not $script:SyncOk) { throw "Seed incompleto — no se registra éxito" }
+    Write-Host "OK seed. Originales en Backups\ intactos."
+    Write-Host "Clave age: NO usada (mantener fuera de Backups/vault)."
+    exit 0
+}
+
+# --- GitHub Actions: buscar corrida main con artifact .sql.age válido ---
 $ghCmd = $null
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 if ($gh) { $ghCmd = $gh.Source }
@@ -44,84 +243,66 @@ else {
     $cand = Join-Path ${env:ProgramFiles} "GitHub CLI\gh.exe"
     if (Test-Path $cand) { $ghCmd = $cand }
 }
-if (-not $ghCmd) { throw "gh CLI no encontrado. Instala GitHub CLI y autentica (gh auth login)." }
+if (-not $ghCmd) { throw "gh CLI no encontrado" }
 
-Write-Host "=== MyCar local vault sync (costo `$0) ==="
-Write-Host "Repo=$Repo Workflow=$Workflow VaultRoot=$VaultRoot DryRun=$DryRun"
-
-$runsJson = & $ghCmd -R $Repo run list --workflow=$Workflow --status success --limit 15 --json databaseId,event,displayTitle,createdAt,url,headBranch
+$runsJson = & $ghCmd -R $Repo run list --workflow=$Workflow --status success --limit $MaxRunsToScan --json databaseId,event,displayTitle,createdAt,url,headBranch,headSha
 if ($LASTEXITCODE -ne 0) { throw "gh run list falló" }
 $runs = $runsJson | ConvertFrom-Json
-$candidates = @($runs | Where-Object { $_.event -in @("schedule", "workflow_dispatch") -and $_.headBranch -eq "main" })
+$candidates = @($runs | Where-Object {
+    $_.event -in @("schedule", "workflow_dispatch") -and $_.headBranch -eq "main"
+})
 if ($candidates.Count -eq 0) {
-    $candidates = @($runs | Where-Object { $_.event -in @("schedule", "workflow_dispatch") })
+    throw "No hay corridas success schedule/dispatch en branch main"
 }
-if ($candidates.Count -eq 0) { throw "No hay corridas success schedule/dispatch de $Workflow" }
 
-Write-Host "Corridas candidatas:"
-$candidates | Select-Object -First 5 | ForEach-Object {
-    Write-Host ("  id={0} event={1} at={2} {3}" -f $_.databaseId, $_.event, $_.createdAt, $_.url)
+Write-Host "Corridas main candidatas (se probará hasta hallar .sql.age):"
+$candidates | Select-Object -First 8 | ForEach-Object {
+    Write-Host ("  id={0} event={1} at={2}" -f $_.databaseId, $_.event, $_.createdAt)
 }
 
 if ($ListOnly) {
-    Write-Host "ListOnly: fin (sin descarga)."
+    Write-Host "ListOnly: fin."
     exit 0
 }
 
-$runId = $candidates[0].databaseId
-$work = Join-Path ([System.IO.Path]::GetTempPath()) ("mycar-vault-sync-" + [guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $work | Out-Null
-$dl = Join-Path $work "download"
-New-Item -ItemType Directory -Path $dl | Out-Null
-
-try {
-    Write-Host "Descargando artifacts del run $runId ..."
-    & $ghCmd -R $Repo run download $runId -D $dl
-    if ($LASTEXITCODE -ne 0) { throw "gh run download falló (exit $LASTEXITCODE)" }
-
-    $ages = @(Get-ChildItem -Path $dl -Recurse -Filter "*.sql.age" -File)
-    if ($ages.Count -ne 1) {
-        throw "Se esperaba 1 archivo .sql.age en artifacts; hay $($ages.Count). Revisa el run $runId."
+$imported = $false
+foreach ($run in $candidates) {
+    $runId = $run.databaseId
+    $work = Join-Path ([System.IO.Path]::GetTempPath()) ("mycar-dl-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $work | Out-Null
+    try {
+        Write-Host "Probando run $runId ($($run.event)) ..."
+        & $ghCmd -R $Repo run download $runId -D $work 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "  skip: sin artifacts descargables"
+            continue
+        }
+        $bundle = Find-AgeAndEvidence $work
+        if (-not $bundle) {
+            Write-Host "  skip: no hay exactamente 1 *.sql.age (validate-only u otro)"
+            continue
+        }
+        Import-AgeBundle $bundle "gh_run:$runId;$($run.event)"
+        $imported = $true
+        break
     }
-    $age = $ages[0]
-    $srcDir = $age.Directory.FullName
-
-    $sha = (Get-FileHash -LiteralPath $age.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-    $bytes = $age.Length
-    Write-Host "Downloaded age=$($age.Name) bytes=$bytes sha256=$sha"
-
-    $regDir = Join-Path $VaultRoot "registry"
-    New-Item -ItemType Directory -Path $regDir -Force | Out-Null
-    $regLine = "{0:u},run={1},file={2},bytes={3},sha256={4},dry_run={5}" -f (Get-Date).ToUniversalTime(), $runId, $age.Name, $bytes, $sha, [bool]$DryRun
-    Add-Content -LiteralPath (Join-Path $regDir "sync_log.csv") -Value $regLine -Encoding utf8
-
-    $py = Get-PythonCmd
-    $jsonOut = Join-Path $work "retention_result.json"
-    $argList = @()
-    $argList += $py.Prefix
-    $argList += @(
-        $retentionPy,
-        "--backend", "local",
-        "--local-root", $VaultRoot,
-        "--source-dir", $srcDir,
-        "--keep-weekly", "$KeepWeekly",
-        "--json-out", $jsonOut
-    )
-    if ($DryRun) { $argList += "--dry-run" }
-
-    Write-Host "Aplicando retención 4+1 en vault local (verify SHA antes de borrar)..."
-    & $py.Exe @argList
-    if ($LASTEXITCODE -ne 0) { throw "backup_vault_retention.py falló (exit $LASTEXITCODE)" }
-
-    if (Test-Path $jsonOut) {
-        Write-Host "--- retention result ---"
-        Get-Content -LiteralPath $jsonOut -Raw
+    catch {
+        Write-Host "  fail run $runId : $($_.Exception.Message)"
+        # No registrar éxito; probar siguiente
+        $script:SyncOk = $false
+        continue
     }
+    finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 
-    Write-Host "OK: vault local actualizado en $VaultRoot"
-    Write-Host "Clave privada age: NO se usa en este script (permanece offline)."
-    Write-Host "R2: no usado (política costo `$0)."
+if (-not $imported -or -not $script:SyncOk) {
+    Write-Registry ("{0:u},status=failed_no_valid_artifact,dry_run={1}" -f (Get-Date).ToUniversalTime(), [bool]$DryRun)
+    throw "No se encontró corrida main con backup .sql.age válido — sync NO exitoso"
 }
-finally {
-    if (Test-Path $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
-}
+
+Write-Host "OK: vault local=$VaultRoot"
+Write-Host "Backups originales intactos en $BackupsDir"
+Write-Host "R2 desactivado. Clave age fuera de este flujo."
+exit 0
