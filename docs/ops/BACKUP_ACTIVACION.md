@@ -73,17 +73,35 @@ Hasta autorizar: dejar schedule **comentado** y usar `workflow_dispatch`.
 age -d -i mycar-neon-backup-age.key -o restore.sql neon_mycar_full_STAMP.sql.age
 ```
 
-5. Restore drill en Postgres **desechable** (Docker local / Neon branch efímero), **nunca** overwrite prod:
+5. Restore drill en Postgres **desechable y vacío** (Docker local), **nunca** overwrite Neon prod.  
+   No crear a mano `SCHEMA`/`TABLE` que el `pg_dump` ya incluye. Un `psql` que “termina” sin `ON_ERROR_STOP` **no** implica recuperación exitosa.
 
 ```bash
+# Base vacía desechable
+docker rm -f mycar-restore-drill 2>/dev/null || true
 docker run --rm -e POSTGRES_PASSWORD=tmp -p 55432:5432 -d --name mycar-restore-drill postgres:16
-# esperar ready…
-psql "postgresql://postgres:tmp@localhost:55432/postgres" -c "CREATE SCHEMA mycar;"
-psql "postgresql://postgres:tmp@localhost:55432/postgres" -f restore.sql
-# verificar conteos básicos; luego:
+
+# Esperar readiness
+until docker exec mycar-restore-drill pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
+
+# Restaurar el dump TAL CUAL (el SQL trae CREATE SCHEMA / objetos).
+# ON_ERROR_STOP=1: cualquier error SQL = FAIL del drill.
+psql "postgresql://postgres:tmp@localhost:55432/postgres" \
+  -v ON_ERROR_STOP=1 \
+  -f restore.sql
+
+# Verificación mínima (ajustar nombres si el dump no tiene estas tablas)
+psql "postgresql://postgres:tmp@localhost:55432/postgres" -v ON_ERROR_STOP=1 -c "\dn mycar"
+psql "postgresql://postgres:tmp@localhost:55432/postgres" -v ON_ERROR_STOP=1 -c \
+  "SELECT COUNT(*) AS tablas FROM information_schema.tables WHERE table_schema = 'mycar';"
+# Opcional: COUNT de una tabla conocida del MVP, p. ej. mycar.vehiculo
+
+# Limpieza: destruir contenedor y borrar SQL descifrado
 docker rm -f mycar-restore-drill
 shred -u restore.sql 2>/dev/null || rm -f restore.sql
 ```
+
+Criterio de éxito del drill: `psql` sale 0 con `ON_ERROR_STOP=1` **y** las verificaciones (`\dn` / `COUNT`) confirman objetos/datos. Si falla un statement, el drill es **FAIL** aunque el contenedor siga en pie.
 
 6. Archivar `.sql.age` según `BACKUP_RETENCION.md` (4 semanales + 1 mensual).
 7. Solo después de un drill exitoso considerar descomentar `schedule` (otra autorización).

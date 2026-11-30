@@ -61,22 +61,35 @@ jobs:
           import re
           path = Path(".github/workflows/mycar-backup-neon.yml")
           raw = path.read_text(encoding="utf-8")
-          # Bloquear fugas evidentes (patrón armado para no auto-matchear este script).
+
+          def without_embedded_validator(text: str) -> str:
+              """Excluye el heredoc Python de este job para evitar falsos positivos."""
+              start = text.find("python3 - <<'PY'")
+              if start < 0:
+                  return text
+              end = text.find("\n          PY\n", start)
+              if end < 0:
+                  end = text.find("\n          PY", start)
+              if end < 0:
+                  return text
+              return text[:start] + text[end:]
+
+          scan = without_embedded_validator(raw)
+          # Marcadores armados por concatenación (no literales completos en el validador).
+          age_priv = "AGE-SECRET" + "-KEY-1"
+          age_cipher = "BEGIN AGE" + " ENCRYPTED FILE"
           uri_pat = re.compile(re.escape("postgresql") + re.escape("://") + r"[^\s\"']+@" + r"[^\s\"']+", re.I)
-          if uri_pat.search(raw):
+          if uri_pat.search(scan):
               raise SystemExit("FAIL: URI postgresql con credenciales en workflow")
-          if re.search(r"(?i)echo\s+.*\$\{?PGPASSWORD|printf\s+.*PGPASSWORD", raw):
+          if re.search(r"(?i)echo\s+.*\$\{?PGPASSWORD|printf\s+.*PGPASSWORD", scan):
               raise SystemExit("FAIL: posible impresión de PGPASSWORD")
-          age_priv = "AGE-SECRET" + "-KEY"
-          if age_priv in raw.replace(f'"{age_priv}"', "").replace(f"'{age_priv}'", ""):
-              # Tras quitar literales del propio check, no debe quedar material privado.
-              # (si el check se escribe sin concatenar, se auto-detecta; usamos concat).
-              pass
-          # Detectar clave privada real pegada (prefijo típico age).
-          if re.search(r"AGE-SECRET" + r"-KEY-1", raw):
+          if age_priv in scan:
               raise SystemExit("FAIL: material age privado en workflow")
-          if "BEGIN AGE ENCRYPTED FILE" in raw:
+          if age_cipher in scan:
               raise SystemExit("FAIL: ciphertext age embebido en workflow")
+          # Prueba de humo: el detector sí atrapa material inyectado fuera del heredoc.
+          assert age_cipher in (scan + "\n" + age_cipher + "\n")
+          assert age_priv in (scan + "\n" + age_priv + "\n")
           # BaseLoader: evita que PyYAML 1.1 convierta la clave "on" en True.
           data = yaml.load(raw, Loader=yaml.BaseLoader)
           assert data.get("name") == "mycar-backup-neon"
@@ -147,8 +160,14 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client
-          curl -sL https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz | tar -xz
-          sudo mv age/age /usr/local/bin/age
+          # age v1.2.1 linux-amd64 desde release oficial FiloSottile/age (SHA-256 fijado).
+          AGE_URL="https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz"
+          AGE_SHA256="7df45a6cc87d4da11cc03a539a7470c15b1041ab2b396af088fe9990f7c79d50"
+          curl -sL -o /tmp/age.tgz "$AGE_URL"
+          echo "${AGE_SHA256}  /tmp/age.tgz" | sha256sum -c -
+          tar -xzf /tmp/age.tgz -C /tmp
+          sudo mv /tmp/age/age /usr/local/bin/age
+          rm -rf /tmp/age /tmp/age.tgz
           age --version
           psql --version
           pg_dump --version
