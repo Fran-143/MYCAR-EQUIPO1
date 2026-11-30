@@ -7,8 +7,12 @@ $docs = @(
     (Join-Path $root "docs\ops\BACKUP_ACTIVACION.md"),
     (Join-Path $root "docs\ops\BACKUP_RETENCION.md"),
     (Join-Path $root "docs\ops\BACKUP_R2_SETUP.md"),
-    (Join-Path $root "docs\ops\BACKUP_SUPABASE_PLAN.md")
+    (Join-Path $root "docs\ops\BACKUP_SUPABASE_PLAN.md"),
+    (Join-Path $root "docs\ops\BACKUP_LOCAL_VAULT.md"),
+    (Join-Path $root "docs\ops\BACKUP_COSTO_CERO.md")
 )
+$syncLocal = Join-Path $root "scripts\ops\sync_local_backup_vault.ps1"
+if (!(Test-Path -LiteralPath $syncLocal)) { throw "Falta $syncLocal" }
 $vaultScript = Join-Path $root "scripts\ops\backup_vault_retention.py"
 $watchdogEval = Join-Path $root "scripts\ops\backup_watchdog_eval.py"
 $vaultTest = Join-Path $root "scripts\ops\test_backup_vault_retention.py"
