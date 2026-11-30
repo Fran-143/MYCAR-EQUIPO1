@@ -33,6 +33,14 @@ Thumbs.db
 # Respaldos / extractos locales (pueden contener PII; nunca en Git)
 _tmp_rf_extract/
 **/neon-backups/
+**/mycar-neon-backups/
+*.sql.age
+!docs/**/*.md
+# Dumps locales en claro (nunca commitear)
+**/restore.sql
+**/neon_mycar_full_*.sql
+AGE-SECRET-KEY*
+**/mycar-neon-backup-age.key
 
 
 # Logs locales de instalación Android
