@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IHistorialVehiculo as I_HistorialVehiculo
+  participant IInicio as I_Inicio
+  participant CControlTaller as C_ControlTaller
+  participant CControlValidacion as C_ControlValidacion
+  participant CNavegacion as C_Navegacion
+  participant ETaller as E_Taller
+  U->>IConfirmacionOperaci: inicia RF36
+  IConfirmacionOperaci->>CControlTaller: solicita
+  CControlTaller->>ETaller: persiste/consulta
+  ETaller-->>CControlTaller: resultado
+  CControlTaller-->>IConfirmacionOperaci: respuesta
+  IConfirmacionOperaci-->>U: UI actualizada

@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IBienvenida as I_Bienvenida
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IInicioSesion as I_InicioSesion
+  participant CControlSuscripcion as C_ControlSuscripcion
+  participant CControlValidacion as C_ControlValidacion
+  participant CRegistroUsuario as C_RegistroUsuario
+  participant CValidacionRegistroU as C_ValidacionRegistroUsuarios
+  participant EConfigRecordatorioK as E_ConfigRecordatorioKmUsuario
+  participant EPreferenciaNotifica as E_PreferenciaNotificacion
+  participant ESuscripcion as E_Suscripcion
+  participant EUsuario as E_Usuario
+  U->>IBienvenida: inicia RF01
+  IBienvenida->>CControlSuscripcion: solicita
+  CControlSuscripcion->>EConfigRecordatorioK: persiste/consulta
+  EConfigRecordatorioK-->>CControlSuscripcion: resultado
+  CControlSuscripcion-->>IBienvenida: respuesta
+  IBienvenida-->>U: UI actualizada

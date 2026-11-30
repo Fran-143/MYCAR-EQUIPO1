@@ -1,0 +1,1 @@
+correo=usuario.pruebas.mycar@example.com

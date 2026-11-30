@@ -1,0 +1,23 @@
+﻿{
+    "idVehiculo":  15,
+    "placa":  "QAC303",
+    "marca":  "Kia",
+    "modelo":  "Rio",
+    "estadoVehiculo":  "ACTIVO",
+    "principal":  false,
+    "versionRegistro":  0,
+    "quedaraSinPrincipal":  false,
+    "idPrincipalCandidato":  13,
+    "placaPrincipalCandidato":  "QAA101",
+    "marcaPrincipalCandidato":  "Toyota",
+    "modeloPrincipalCandidato":  "Corolla",
+    "dependencias":  {
+                         "mantenimientos":  1,
+                         "lecturasKm":  1,
+                         "alertas":  3,
+                         "soat":  1,
+                         "tive":  0,
+                         "tieneFoto":  false
+                     },
+    "mensajeConsecuenciaPrincipal":  null
+}

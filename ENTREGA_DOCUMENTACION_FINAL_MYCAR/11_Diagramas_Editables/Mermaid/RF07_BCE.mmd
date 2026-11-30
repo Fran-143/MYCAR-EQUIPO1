@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IInformacionEliminac as I_InformacionEliminacionCuenta
+  participant IInicio as I_Inicio
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlNotificacion as C_ControlNotificacion
+  participant CControlValidacion as C_ControlValidacion
+  participant CEliminarCuenta as C_EliminarCuenta
+  participant ECodigoRecuperacion as E_CodigoRecuperacion
+  participant ECorreoPendiente as E_CorreoPendiente
+  participant ESesion as E_Sesion
+  participant ESolicitudEliminacio as E_SolicitudEliminacion
+  U->>IConfirmacionOperaci: inicia RF07
+  IConfirmacionOperaci->>CControlAlerta: solicita
+  CControlAlerta->>ECodigoRecuperacion: persiste/consulta
+  ECodigoRecuperacion-->>CControlAlerta: resultado
+  CControlAlerta-->>IConfirmacionOperaci: respuesta
+  IConfirmacionOperaci-->>U: UI actualizada

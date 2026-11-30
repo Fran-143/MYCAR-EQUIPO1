@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IDetalleTIVE as I_DetalleTIVE
+  participant IMisIncidencias as I_MisIncidencias
+  participant ISolicitudCorreccion as I_SolicitudCorreccionTIVE
+  participant CControlValidacion as C_ControlValidacion
+  participant CSolicitudCorreccion as C_SolicitudCorreccionVIN
+  participant CSoporte as C_Soporte
+  participant EEvidenciaSolicitud as E_EvidenciaSolicitud
+  participant EIncidencia as E_Incidencia
+  participant ETIVE as E_TIVE
+  participant EVehiculo as E_Vehiculo
+  U->>IDetalleTIVE: inicia RF66
+  IDetalleTIVE->>CControlValidacion: solicita
+  CControlValidacion->>EEvidenciaSolicitud: persiste/consulta
+  EEvidenciaSolicitud-->>CControlValidacion: resultado
+  CControlValidacion-->>IDetalleTIVE: respuesta
+  IDetalleTIVE-->>U: UI actualizada

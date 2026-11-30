@@ -1,0 +1,6 @@
+sequenceDiagram
+  Usuario->>App: login
+  App->>API: POST auth
+  API->>DB: validar
+  API-->>App: token
+  Note over Usuario,API: Admin puede requerir MFA TOTP

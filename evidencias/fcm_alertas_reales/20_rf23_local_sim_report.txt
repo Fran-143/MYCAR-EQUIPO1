@@ -1,0 +1,76 @@
+=== Recordatorios push aislados 2026-11-25T02:18:42.2911623-05:00 ===
+postgres_ready
+migrate V1__esquema_mvp.sql
+migrate V2__tablas_mvp.sql
+migrate V3__catalogos_mvp.sql
+migrate V4__funciones_y_triggers_mvp.sql
+migrate V5__validacion_identificadores_vehiculo.sql
+migrate V6__rf22_tiempo_sin_lectura.sql
+migrate V7__placa_dos_formatos.sql
+migrate V8__rf01_verificacion_correo.sql
+migrate V9__rf22_origen_calculo.sql
+migrate V10__rf01_verificacion_aislada.sql
+migrate V11__rf23_sin_anulacion_30_dias.sql
+migrate V12__rf20_rf24_columnas.sql
+migrate V13__rf03_codigo_recuperacion.sql
+migrate V14__plan_premium_temporal.sql
+migrate V15__premium_cupo_temporal.sql
+migrate V16__cupo_ampliado_temporal.sql
+migrate V17__km_decimal_max.sql
+migrate V18__rf16_corregir_kilometraje.sql
+migrate V19__rf21_anulado_utc.sql
+migrate V20__rf34_talleres.sql
+migrate V21__taller_nombre_unico_activo.sql
+migrate V22__rf24_anular_operacion.sql
+migrate V23__rf46_notificacion_interna.sql
+migrate V24__dispositivo_push_outbox.sql
+migrate V25__alerta_push_recordatorios.sql
+migrate V26__rf33_taller_asociado_contacto.sql
+migrate V27__rf30_rf64_rf31_rf32_soat.sql
+migrate V28__soat_cifrado_campos.sql
+migrate V29__licencia_conducir.sql
+migrate V30__sincronizar_alertas_licencia.sql
+migrate V31__admin_mfa_totp.sql
+migrate V32__tive.sql
+migrate V33__soporte_correccion_vin.sql
+migrate V34__soporte_evidencia_opcional.sql
+migrate V35__tive_documental_sin_motor_serie.sql
+migrate V36__fotos_privadas_perfil_vehiculo.sql
+migrate V37__rf43_recordatorios_km.sql
+migrate V38__politica_alertas_soat_push.sql
+migrate V39__rf55_rf56_rf07_rf51_rf03_cuentas.sql
+migrate V40__rf51_verificacion_reactivacion_asistida.sql
+migrate V41__rf51_finalidad_verif_asistida_len.sql
+migrate V42__correo_simulado_local_test.sql
+migrate V43__rf59_catalogos_tipos_auditoria.sql
+migrate V44__catalogo_aseguradora_soat.sql
+migrate V45__rf60_incidencia_general.sql
+migrate V46__rf27_rf28_planes_sandbox.sql
+migrate V47__rf27_solicitud_aprobacion_admin.sql
+migrate V48__rf27_prueba_gratuita_unica_por_cuenta.sql
+migrate V49__cupo_free_uno_premium_amplio.sql
+migrate V50__rf62_baja_logica_vehiculo.sql
+migrations_ok_incl_V25
+seed_ok
+backend_pid=9008
+backend_up
+eval1={"ok":true,"omitidoEnCurso":false,"modo":"COMPLETO","vehiculos":1,"cambiosEstado":0,"erroresVehiculo":0}
+outbox_nuevos_after_eval=0
+legacy_pendiente_antes=1
+push1={"ok":true,"omitidoEnCurso":false,"alertasEvaluadas":4,"encolados":1,"enviados":2,"omitidosRf48":0}
+stats1_outbox|enviados|ctrl_hoy|resumen|vinc|legacy_estado=2|2|4|0|4|ENVIADO
+push2={"ok":true,"omitidoEnCurso":false,"alertasEvaluadas":4,"encolados":0,"enviados":0,"omitidosRf48":0}
+push3={"ok":true,"omitidoEnCurso":false,"alertasEvaluadas":4,"encolados":1,"enviados":1,"omitidosRf48":0}
+outbox_total=3
+claves=LEGACY:ensayo-rec,MANTENIMIENTO:USR:1:2026-11-25,MANT:2:2026-11-25:RECORDATORIO
+PASS eval_no_encola_push
+PASS legacy_pendiente_conservada
+FAIL bootstrap_encola_ge3
+FAIL bootstrap_simula_envio
+PASS mismo_dia_sin_duplicados
+FAIL pendiente_3d_y_vencida_diaria
+PASS resumen_vincula_alertas
+PASS legacy_drenada_a_enviado
+PASS control_tras_envio
+FAIL worker_prod_SIMULAR
+RESULTADO=FAIL

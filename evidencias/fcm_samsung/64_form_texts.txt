@@ -1,0 +1,9 @@
+Bienvenido de nuevo
+Ingresa tus datos para continuar.
+Correo electrónico
+Contraseña
+Mostrar
+Olvidé mi contraseña
+Recuperar cuenta pendiente de eliminación
+Ingresar
+Iniciar sesión

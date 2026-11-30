@@ -1,0 +1,10 @@
+Bienvenido de nuevo
+Ingresa tus datos para continuar.
+usuario.pruebas.mycar@example.com
+Correo electrónico
+•
+Contraseña
+Mostrar
+Olvidé mi contraseña
+Recuperar cuenta pendiente de eliminación
+Iniciar sesión

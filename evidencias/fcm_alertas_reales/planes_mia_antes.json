@@ -1,0 +1,22 @@
+﻿{
+    "planCodigo":  "FREE",
+    "planNombre":  "Gratis",
+    "modalidad":  "FREE",
+    "estadoSuscripcionUi":  "FREE",
+    "estado":  "ACTIVA",
+    "origen":  "REGISTRO",
+    "inicioUtc":  "2026-11-20T17:19:31.978919Z",
+    "finUtc":  null,
+    "diasRestantes":  null,
+    "maxVehiculosRegistrados":  1,
+    "vehiculosRegistrados":  2,
+    "vehiculosActivos":  2,
+    "etiquetaSandbox":  false,
+    "puedeSolicitarPruebaGratuita":  true,
+    "motivoNoPruebaGratuita":  null,
+    "puedeContratarSandbox":  true,
+    "motivoNoSandbox":  null,
+    "referenciaOperacionUltima":  null,
+    "codigoSolicitudAbierta":  null,
+    "avisoUsuario":  null
+}

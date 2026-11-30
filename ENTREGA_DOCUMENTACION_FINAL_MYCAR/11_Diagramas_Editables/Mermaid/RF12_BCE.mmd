@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IGestionVehiculos as I_GestionVehiculos
+  participant CControlEstadoVehicu as C_ControlEstadoVehiculo
+  participant CControlValidacion as C_ControlValidacion
+  participant ESuscripcion as E_Suscripcion
+  participant EVehiculo as E_Vehiculo
+  U->>IGestionVehiculos: inicia RF12
+  IGestionVehiculos->>CControlEstadoVehicu: solicita
+  CControlEstadoVehicu->>ESuscripcion: persiste/consulta
+  ESuscripcion-->>CControlEstadoVehicu: resultado
+  CControlEstadoVehicu-->>IGestionVehiculos: respuesta
+  IGestionVehiculos-->>U: UI actualizada

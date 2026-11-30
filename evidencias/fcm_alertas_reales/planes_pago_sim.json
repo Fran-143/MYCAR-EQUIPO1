@@ -1,0 +1,14 @@
+﻿{
+    "codigo":  "PSS-0E7143927001",
+    "modalidad":  "PAGO_SANDBOX",
+    "estado":  "APROBADA",
+    "creadoUtc":  "2026-11-25T20:25:19.509247Z",
+    "decididoUtc":  "2026-11-25T20:25:19.712898Z",
+    "motivoRechazo":  null,
+    "observacionAdmin":  "ActivaciÃ³n automÃ¡tica â simulaciÃ³n acadÃ©mica (sin cobro real).",
+    "referenciaOperacion":  null,
+    "proveedorOperacion":  null,
+    "estadoOperacion":  null,
+    "importeOperacion":  null,
+    "monedaOperacion":  null
+}

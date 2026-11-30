@@ -1,0 +1,15 @@
+@startuml
+title BCE — RF21 Anular mantenimiento registrado
+actor Usuario
+boundary "I_AnulacionMantenimiento" as I_AnulacionMantenimiento
+boundary "I_DetalleMantenimiento" as I_DetalleMantenimiento
+boundary "I_HistorialMantenimiento" as I_HistorialMantenimiento
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlHistorial" as C_ControlHistorial
+control "C_ControlMantenimiento" as C_ControlMantenimiento
+control "C_ControlTaller" as C_ControlTaller
+control "C_ControlVehiculo" as C_ControlVehiculo
+entity "E_Mantenimiento" as E_Mantenimiento
+entity "E_Taller" as E_Taller
+entity "E_Vehiculo" as E_Vehiculo
+@enduml

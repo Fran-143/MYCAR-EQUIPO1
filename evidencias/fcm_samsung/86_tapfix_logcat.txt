@@ -1,0 +1,25 @@
+11-25 01:51:21.682  2333  2333 I AODNotificationManager: updateNotification() 
+11-25 01:51:21.904  2333  2514 I PluginActionManager[com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW]: Found 0 plugins
+11-25 01:51:21.906  2333  2514 I PluginActionManager[com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW]: Found 0 plugins
+11-25 01:51:21.907  2333  2514 I PluginActionManager[com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW]: Found 0 plugins
+11-25 01:51:21.907  2333  2514 I PluginActionManager[com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW]: Found 0 plugins
+11-25 01:51:21.908  2333  2514 I PluginActionManager[com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW]: Found 0 plugins
+11-25 01:51:21.909  2333  2514 I PluginActionManager[com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW]: Found 0 plugins
+11-25 01:51:21.913  2333  2333 D SubscreenNotificationListCoordinator: onAfterRenderList() isSubScreen = false, pluginLockMode = 0, doNotShowOnCover = false
+11-25 01:51:21.922  2333  2333 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+11-25 01:51:21.922  2333  2333 I AODNotificationManager: updateNotification() 
+11-25 01:51:21.930  2333  2333 I View    : setRequestedFrameRate frameRate=-2.0, this=StatusBarIconView(slot='com.mycar.app/0x0' alpha=1.0 icon=StatusBarIcon(icon=Icon(typ=RESOURCE pkg=com.mycar.app id=0x7f080000) visible user=0 ) visibleState=ICON iconColor=#0 staticDrawableColor=#0 decorColor=#ff1b6cf7 animationStartColor=#0 currentSetColor=#0 notification=StatusBarNotification(pkg=com.mycar.app user=UserHandle{0} id=0 tag=0|com.mycar.app|g:Aggregate_NormalNotificationSection key=0|com.mycar.app|0|0|com.mycar.app|g:Aggregate_NormalNotificationSection|10473|0|com.mycar.app|g:Aggregate_NormalNotificationSection: Notification(channel=mycar_alertas shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=AUTO_CANCEL|LOCAL_ONLY|GROUP_SUMMARY|AUTOGROUP_SUMMARY color=0x00000000 groupKey=0|com.mycar.app|g:Aggregate_NormalNotificationSection vis=PRIVATE semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0))), caller=com.android.systemui.statusbar.StatusBarIconView.onAttachedToWindow:6 android.view.View.dispatchAttachedToWindow:24715 android.view.ViewGroup.addViewInner:5669 android.view.ViewGroup.addView:5445 android.view.ViewGroup.addView:5385 
+11-25 01:51:21.986  2333  2333 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 203 mTempSmallHeight:0 0|com.mycar.app|0|FCM-Notification:199729600|10473
+11-25 01:51:21.986  2333  2333 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 203 mTempSmallHeight:0 0|com.mycar.app|0|FCM-Notification:199729600|10473
+11-25 01:51:21.986  2333  2333 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 203 mTempSmallHeight:0 0|com.mycar.app|0|FCM-Notification:199729600|10473
+11-25 01:51:21.986  2333  2333 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 203 mTempSmallHeight:0 0|com.mycar.app|0|FCM-Notification:199729600|10473
+11-25 01:51:21.987  2333  2333 D S.S.N.  : entryViewBound parent :0|com.mycar.app|0|FCM-Notification:199729600|10473
+11-25 01:51:22.008  2333  2514 I PluginActionManager[com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW]: Found 0 plugins
+11-25 01:51:22.009  2333  2333 W NotifRow: cancelAppearDrawing childKey: 0|com.mycar.app|0|FCM-Notification:199729600|10473 wasDrawing:false
+11-25 01:51:22.010  2333  2333 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 203 mTempSmallHeight:0 0|com.mycar.app|0|0|com.mycar.app|g:Aggregate_NormalNotificationSection|10473|0|com.mycar.app|g:Aggregate_NormalNotificationSection
+11-25 01:51:22.010  2333  2333 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 203 mTempSmallHeight:0 0|com.mycar.app|0|0|com.mycar.app|g:Aggregate_NormalNotificationSection|10473|0|com.mycar.app|g:Aggregate_NormalNotificationSection
+11-25 01:51:22.012  2333  2333 D SubscreenNotificationListCoordinator: onAfterRenderList() isSubScreen = false, pluginLockMode = 0, doNotShowOnCover = false
+11-25 01:51:22.020  2333  2333 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 203 mTempSmallHeight:0 0|com.mycar.app|0|FCM-Notification:199729600|10473
+11-25 01:51:22.020  2333  2333 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 203 mTempSmallHeight:0 0|com.mycar.app|0|FCM-Notification:199729600|10473
+11-25 01:51:22.020  2333  2333 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+11-25 01:51:22.021  2333  2333 I AODNotificationManager: updateNotification() 

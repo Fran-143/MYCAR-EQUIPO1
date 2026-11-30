@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IPerfil as I_Perfil
+  participant CControlValidacion as C_ControlValidacion
+  participant CPerfil as C_Perfil
+  participant EUsuario as E_Usuario
+  U->>IPerfil: inicia RF04
+  IPerfil->>CControlValidacion: solicita
+  CControlValidacion->>EUsuario: persiste/consulta
+  EUsuario-->>CControlValidacion: resultado
+  CControlValidacion-->>IPerfil: respuesta
+  IPerfil-->>U: UI actualizada

@@ -1,0 +1,47 @@
+{
+    "alertasSincronizadas":  0,
+    "alertas":  [
+                    {
+                        "idAlerta":  41,
+                        "codigoTipo":  "SOAT",
+                        "nombreTipo":  "SOAT",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "VENCIDA",
+                        "fechaObjetivo":  "2026-11-23",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  1
+                    },
+                    {
+                        "idAlerta":  38,
+                        "codigoTipo":  "REVISION_NEUMATICOS",
+                        "nombreTipo":  "Revisión de neumáticos",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "PROXIMA",
+                        "fechaObjetivo":  "2026-12-11",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  0
+                    },
+                    {
+                        "idAlerta":  35,
+                        "codigoTipo":  "REVISION_FRENOS",
+                        "nombreTipo":  "Revisión de frenos",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "PROXIMA",
+                        "fechaObjetivo":  "2026-12-04",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  0
+                    }
+                ]
+}

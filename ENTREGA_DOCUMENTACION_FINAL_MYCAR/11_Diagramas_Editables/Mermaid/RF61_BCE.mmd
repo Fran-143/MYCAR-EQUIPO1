@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAtencionIncidencias as I_AtencionIncidencias
+  participant CControlValidacion as C_ControlValidacion
+  participant CSoporte as C_Soporte
+  participant EAuditoria as E_Auditoria
+  participant EIncidencia as E_Incidencia
+  participant ETIVE as E_TIVE
+  participant EVehiculo as E_Vehiculo
+  U->>IAtencionIncidencias: inicia RF61
+  IAtencionIncidencias->>CControlValidacion: solicita
+  CControlValidacion->>EAuditoria: persiste/consulta
+  EAuditoria-->>CControlValidacion: resultado
+  CControlValidacion-->>IAtencionIncidencias: respuesta
+  IAtencionIncidencias-->>U: UI actualizada

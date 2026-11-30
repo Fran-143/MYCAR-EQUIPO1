@@ -1,0 +1,17 @@
+@startuml
+title BCE — RF44 Configurar recordatorios de kilometraje
+actor Usuario
+boundary "I_ConfigRecordatorioKM" as I_ConfigRecordatorioKM
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_RecordatorioKM" as C_RecordatorioKM
+entity "E_ConfigRecordatorio" as E_ConfigRecordatorio
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_ConfigRecordatorioKM : obtenerConfiguracionesPropias()
+I_ConfigRecordatorioKM -> C_ControlValidacion : retornarConfiguraciones()
+C_ControlValidacion -> C_RecordatorioKM : mostrarConfiguracionEditable()
+C_RecordatorioKM -> E_ConfigRecordatorio : elegirEstadoYFrecuencia()
+E_ConfigRecordatorio -> E_Vehiculo : solicitarGuardarConfiguracion()
+E_Vehiculo -> I_ConfigRecordatorioKM : validarFrecuenciaYCalcularProximo()
+I_ConfigRecordatorioKM -> C_ControlValidacion : guardarEstadoYFrecuencia()
+C_ControlValidacion -> C_RecordatorioKM : retornarConfiguracionGuardada()
+@enduml

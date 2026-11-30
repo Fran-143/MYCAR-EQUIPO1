@@ -1,0 +1,5 @@
+MyCar
+Controla tu vehículo, siempre al día
+Gestiona mantenimientos, kilometraje y alertas preventivas
+Iniciar sesión
+Crear una cuenta

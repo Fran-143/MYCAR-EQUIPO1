@@ -1,0 +1,24 @@
+@startuml
+title BCE — RF43 Actualizar imagen del vehículo
+actor Usuario
+boundary "I_ActualizarImagenVehiculo" as I_ActualizarImagenVehiculo
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_VistaPreviaImagen" as I_VistaPreviaImagen
+control "C_ControlDetalleVehiculo" as C_ControlDetalleVehiculo
+control "C_ControlImagenVehiculo" as C_ControlImagenVehiculo
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ValidacionImagenVehiculo" as C_ValidacionImagenVehiculo
+control "ServicioGaleriaDispositivo" as ServicioGaleriaDispositivo
+entity "E_ImagenVehiculo" as E_ImagenVehiculo
+Usuario -> I_ActualizarImagenVehiculo : consultarImagenPrincipal(idVehiculo)
+I_ActualizarImagenVehiculo -> I_ConfirmacionOperacion : retornarEstadoImagen(PERSONALIZADA,datosImagenActual)
+I_ConfirmacionOperacion -> I_DetalleVehiculo : validarActualizacionImagenDisponible(PERSONALIZADA,vehiculoA
+I_DetalleVehiculo -> I_VistaPreviaImagen : mostrarGestionActualizacion(datosImagenActual)
+I_VistaPreviaImagen -> C_ControlDetalleVehiculo : visualizarGestionActualizacion()
+C_ControlDetalleVehiculo -> C_ControlImagenVehiculo : seleccionarActualizarFoto()
+C_ControlImagenVehiculo -> C_ControlValidacion : solicitarSeleccionNuevaImagen()
+C_ControlValidacion -> C_ValidacionImagenVehiculo : abrirGaleriaImagenes()
+C_ValidacionImagenVehiculo -> ServicioGaleriaDispositivo : retornarImagenSeleccionada(imagenNueva)
+ServicioGaleriaDispositivo -> E_ImagenVehiculo : mostrarVistaPrevia(imagenNueva)
+@enduml

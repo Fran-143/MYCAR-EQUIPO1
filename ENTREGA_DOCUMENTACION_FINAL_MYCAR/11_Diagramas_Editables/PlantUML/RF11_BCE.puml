@@ -1,0 +1,18 @@
+@startuml
+title BCE — RF11 Actualizar datos generales del vehículo
+actor Usuario
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_EditarVehiculo" as I_EditarVehiculo
+control "C_ControlEdicionVehiculo" as C_ControlEdicionVehiculo
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_DetalleVehiculo : consultarVehiculoPropioActivo()
+I_DetalleVehiculo -> I_EditarVehiculo : retornarDatosActuales()
+I_EditarVehiculo -> C_ControlEdicionVehiculo : consultarExistenciaTIVE(idVehiculo)
+C_ControlEdicionVehiculo -> C_ControlValidacion : retornarEstadoTIVE(existe)
+C_ControlValidacion -> E_TIVE : mostrarFormularioConRestricciones()
+E_TIVE -> E_Vehiculo : editarDatosGenerales()
+E_Vehiculo -> I_DetalleVehiculo : validarCambioVinSegunTIVE()
+I_DetalleVehiculo -> I_EditarVehiculo : validarFormatoEstrictoYUnicidadVIN()
+@enduml

@@ -1,0 +1,25 @@
+MyCar
+9
+QA
+Alertas
+Programar alerta
+VEHÍCULOS
+LICENCIA
+Vehículo
+Toyota Corolla · QAA101
+?
+Todas
+Programadas
+Próximas
+SOAT
+PRÓXIMA
+Por tiempo
+Fecha objetivo: 2026-12-10
+Ver detalle
+Cambio de filtros
+PENDIENTE
+Fecha objetivo: 2026-11-27
+Anular
+Inicio
+Vehículos
+Historial

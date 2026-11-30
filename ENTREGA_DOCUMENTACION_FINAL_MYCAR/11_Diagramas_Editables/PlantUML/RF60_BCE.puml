@@ -1,0 +1,26 @@
+@startuml
+title BCE — RF60 Supervisar suscripciones y verificar estado
+actor Usuario
+boundary "I_DetalleSuscripcionAdmin" as I_DetalleSuscripcionAdmin
+boundary "I_HistorialSuscripcion" as I_HistorialSuscripcion
+boundary "I_PanelAdministrador" as I_PanelAdministrador
+boundary "I_ResultadoVerificacion" as I_ResultadoVerificacion
+boundary "I_SuscripcionesAdmin" as I_SuscripcionesAdmin
+control "C_ControlSuscripcion" as C_ControlSuscripcion
+control "C_ControlSuscripcionAdmin" as C_ControlSuscripcionAdmin
+control "C_ControlValidacion" as C_ControlValidacion
+control "ServicioGooglePlay" as ServicioGooglePlay
+entity "E_Pago" as E_Pago
+entity "E_Suscripcion" as E_Suscripcion
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_DetalleSuscripcionAdmin : listarPlanesEfectivos(pagina)
+I_DetalleSuscripcionAdmin -> I_HistorialSuscripcion : retornarListadoSuscripciones(lista)
+I_HistorialSuscripcion -> I_PanelAdministrador : mostrarListadoFiltros(lista)
+I_PanelAdministrador -> I_ResultadoVerificacion : buscarSuscripcion(criterio,tipoPlan)
+I_ResultadoVerificacion -> I_SuscripcionesAdmin : filtrarSuscripciones(criterio,tipoPlan)
+I_SuscripcionesAdmin -> C_ControlSuscripcion : consultarSuscripcionesFiltradas(criterio,tipoPlan)
+C_ControlSuscripcion -> C_ControlSuscripcionAdmin : retornarSuscripciones(lista)
+C_ControlSuscripcionAdmin -> C_ControlValidacion : actualizarResultados(lista)
+C_ControlValidacion -> ServicioGooglePlay : seleccionarVerDetalleSuscripcion(idUsuario)
+ServicioGooglePlay -> E_Pago : consultarDetalle(idUsuario)
+@enduml

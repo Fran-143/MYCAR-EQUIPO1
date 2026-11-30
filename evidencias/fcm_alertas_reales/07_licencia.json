@@ -1,0 +1,24 @@
+{
+    "actual":  {
+                   "idLicencia":  5,
+                   "categoria":  "A-I",
+                   "numero":  "Q87654321",
+                   "fechaEmision":  "2021-11-25",
+                   "fechaVencimiento":  "2026-12-15",
+                   "vigencia":  "ACTUAL",
+                   "estadoVigencia":  "VIGENTE",
+                   "recordatorioActivo":  false,
+                   "tieneFotoFrontal":  true,
+                   "tieneFotoPosterior":  true,
+                   "versionFila":  0
+               },
+    "tieneHistorial":  false,
+    "historial":  [
+
+                  ],
+    "recordatorio":  {
+                         "activo":  false,
+                         "idAlerta":  null,
+                         "estadoAlerta":  null
+                     }
+}

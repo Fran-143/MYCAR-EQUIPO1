@@ -1,0 +1,43 @@
+{
+    "idAlerta":  55,
+    "categoria":  "MANTENIMIENTO",
+    "codigoTipo":  "CAMBIO_ACEITE",
+    "nombreTipo":  "Cambio de aceite",
+    "criterio":  "POR_KILOMETRAJE",
+    "origenCalculo":  "DESDE_HOY",
+    "estado":  "PROGRAMADA",
+    "fechaEstadoUtc":  "2026-11-25T07:30:19.197Z",
+    "fechaObjetivo":  null,
+    "kmObjetivo":  45500,
+    "kmBase":  45000,
+    "intervaloKm":  500,
+    "unidadTiempo":  null,
+    "cantidadTiempo":  null,
+    "fechaBase":  null,
+    "servicioOtro":  null,
+    "idTipoMantenimiento":  1,
+    "idMantenimientoReferencia":  null,
+    "idMantenimientoAtencion":  null,
+    "versionFila":  0,
+    "vehiculo":  {
+                     "idVehiculo":  13,
+                     "placa":  "QAA101",
+                     "marca":  "Toyota",
+                     "modelo":  "Corolla",
+                     "estadoVehiculo":  "ACTIVO"
+                 },
+    "acciones":  {
+                     "atender":  false,
+                     "anular":  true
+                 },
+    "contactoTaller":  {
+                           "idTaller":  10,
+                           "nombre":  "TALLER PRUEBA MYCAR",
+                           "telefono":  "956188469",
+                           "tieneWhatsapp":  true,
+                           "contactoAutorizado":  true,
+                           "origen":  "ASOCIADO",
+                           "origenSugerencia":  "FAVORITO",
+                           "sinContactoDisponible":  false
+                       }
+}

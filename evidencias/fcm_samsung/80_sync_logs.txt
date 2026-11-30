@@ -1,0 +1,2 @@
+11-25 01:44:22.360 20088 20131 I PushTokenSync: registro token OK
+11-25 01:44:22.571 20088 20131 I PushTokenSync: RF48 permiso_dispositivo ? CONCEDIDO (OS)

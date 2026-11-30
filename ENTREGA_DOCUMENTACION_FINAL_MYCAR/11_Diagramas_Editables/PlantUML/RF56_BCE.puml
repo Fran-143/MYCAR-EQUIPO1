@@ -1,0 +1,18 @@
+@startuml
+title BCE — RF56 Actualizar datos documentales permitidos de la TIVE
+actor Usuario
+boundary "I_DetalleTIVE" as I_DetalleTIVE
+boundary "I_EditarTIVE" as I_EditarTIVE
+control "C_ControlTIVE" as C_ControlTIVE
+control "C_ControlValidacion" as C_ControlValidacion
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_DetalleTIVE : comprobarVehiculoPropioActivo()
+I_DetalleTIVE -> I_EditarTIVE : confirmarPropiedadYEstado()
+I_EditarTIVE -> C_ControlTIVE : consultarTIVEPorIdVehiculo()
+C_ControlTIVE -> C_ControlValidacion : retornarDatosDocumentales()
+C_ControlValidacion -> E_TIVE : mostrarCamposDocumentalesYVinBloqueado()
+E_TIVE -> E_Vehiculo : modificarCamposDocumentales()
+E_Vehiculo -> I_DetalleTIVE : validarCamposTiveYPatronesEstrictos()
+I_DetalleTIVE -> I_EditarTIVE : actualizarTIVEPorIdVehiculo()
+@enduml

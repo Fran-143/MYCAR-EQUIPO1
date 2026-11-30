@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAutos as I_Autos
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IDetalleVehiculo as I_DetalleVehiculo
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlAutorizacion as C_ControlAutorizacion
+  participant CControlEliminacionV as C_ControlEliminacionVehiculo
+  participant CControlListadoVehic as C_ControlListadoVehiculos
+  participant EAuditoria as E_Auditoria
+  participant EEventoOutbox as E_EventoOutbox
+  participant EOperacion as E_Operacion
+  participant EUsuario as E_Usuario
+  U->>IAutos: inicia RF65
+  IAutos->>CControlAlerta: solicita
+  CControlAlerta->>EAuditoria: persiste/consulta
+  EAuditoria-->>CControlAlerta: resultado
+  CControlAlerta-->>IAutos: respuesta
+  IAutos-->>U: UI actualizada

@@ -1,0 +1,20 @@
+@startuml
+title BCE — RF48 Configurar preferencias de notificaciones externas
+actor Usuario
+boundary "I_ConfigNotificaciones" as I_ConfigNotificaciones
+boundary "I_Inicio" as I_Inicio
+boundary "I_Perfil" as I_Perfil
+control "C_ControlNotificacion" as C_ControlNotificacion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+control "ServicioPermisosDispositivo" as ServicioPermisosDispositivo
+entity "E_PreferenciaNotificacion" as E_PreferenciaNotificacion
+Usuario -> I_ConfigNotificaciones : mostrarVistaPerfil()
+I_ConfigNotificaciones -> I_Inicio : visualizarVistaPerfil()
+I_Inicio -> I_Perfil : seleccionarNotificacionesExternas()
+I_Perfil -> C_ControlNotificacion : solicitarVistaNotificacionesExternas()
+C_ControlNotificacion -> C_ControlValidacion : mostrarVistaNotificacionesExternas()
+C_ControlValidacion -> C_Navegacion : obtenerPreferenciasEnvioExterno(idUsuario)
+C_Navegacion -> ServicioPermisosDispositivo : consultarPreferenciasEnvioUsuario(idUsuario)
+ServicioPermisosDispositivo -> E_PreferenciaNotificacion : retornarPreferenciasExternas(mantenimiento,soat,kilometraje,
+@enduml

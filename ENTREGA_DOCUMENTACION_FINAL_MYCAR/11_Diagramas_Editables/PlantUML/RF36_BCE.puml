@@ -1,0 +1,20 @@
+@startuml
+title BCE — RF36 Retirar taller del catálogo
+actor Usuario
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_HistorialVehiculo" as I_HistorialVehiculo
+boundary "I_Inicio" as I_Inicio
+boundary "I_Taller" as I_Taller
+control "C_ControlTaller" as C_ControlTaller
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+entity "E_Taller" as E_Taller
+Usuario -> I_ConfirmacionOperacion : mostrarVistaHistorialVehiculo()
+I_ConfirmacionOperacion -> I_HistorialVehiculo : visualizarVistaHistorialVehiculo()
+I_HistorialVehiculo -> I_Inicio : presionarPestanaTalleres()
+I_Inicio -> I_Taller : solicitarListaTalleres(idUsuario)
+I_Taller -> C_ControlTaller : consultarTalleresActivosPorUsuario(idUsuario)
+C_ControlTaller -> C_ControlValidacion : retornarListaTalleres(listaTalleres)
+C_ControlValidacion -> C_Navegacion : mostrarListaTalleres(listaTalleres)
+C_Navegacion -> E_Taller : visualizarListaTalleres()
+@enduml

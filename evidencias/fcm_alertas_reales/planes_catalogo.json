@@ -1,0 +1,40 @@
+﻿{
+    "planes":  [
+                   {
+                       "codigo":  "FREE",
+                       "nombre":  "Gratis",
+                       "maxVehiculosRegistrados":  1,
+                       "precioDemo":  null,
+                       "moneda":  null,
+                       "periodicidad":  null,
+                       "descripcionBeneficios":  null,
+                       "contratacionSandboxHabilitada":  false,
+                       "listoParaContratar":  false,
+                       "motivoNoContratable":  null,
+                       "pruebaGratuitaDisponible":  false,
+                       "motivoNoPruebaGratuita":  null,
+                       "vigenciaPruebaConfigurada":  "P14D",
+                       "vigenciaSandboxConfigurada":  "P30D"
+                   },
+                   {
+                       "codigo":  "PREMIUM",
+                       "nombre":  "Premium",
+                       "maxVehiculosRegistrados":  20,
+                       "precioDemo":  1.00,
+                       "moneda":  "PEN",
+                       "periodicidad":  "MENSUAL",
+                       "descripcionBeneficios":  "Premium simulado â proyecto acadÃ©mico (sin cobro real). Hasta 20 vehÃ­culos registrados.",
+                       "contratacionSandboxHabilitada":  true,
+                       "listoParaContratar":  true,
+                       "motivoNoContratable":  null,
+                       "pruebaGratuitaDisponible":  true,
+                       "motivoNoPruebaGratuita":  null,
+                       "vigenciaPruebaConfigurada":  "P14D",
+                       "vigenciaSandboxConfigurada":  "P30D"
+                   }
+               ],
+    "sandboxLocalDisponible":  true,
+    "mercadoPagoTestDisponible":  false,
+    "pruebaGratuitaHabilitada":  true,
+    "proveedorPreferido":  "SIMULADOR_LOCAL"
+}

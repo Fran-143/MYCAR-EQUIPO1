@@ -1,0 +1,17 @@
+@startuml
+title BCE — RF15 Consultar historial de kilometraje
+actor Usuario
+boundary "I_HistorialKilometraje" as I_HistorialKilometraje
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_HistorialKilometraje" as C_HistorialKilometraje
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_HistorialKilometraje : verificarPertenenciaVehiculo()
+I_HistorialKilometraje -> C_ControlValidacion : retornarPermisoConsulta()
+C_ControlValidacion -> C_HistorialKilometraje : consultarLecturasYCorrecciones()
+C_HistorialKilometraje -> E_Kilometraje : retornarMovimientosCronologicos()
+E_Kilometraje -> E_Vehiculo : mostrarHistorialConOrden()
+E_Vehiculo -> I_HistorialKilometraje : consultarConOrden(orden)
+I_HistorialKilometraje -> C_ControlValidacion : retornarHistorialOrdenado()
+C_ControlValidacion -> C_HistorialKilometraje : mostrarResultadoOrdenado()
+@enduml

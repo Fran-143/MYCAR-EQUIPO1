@@ -1,0 +1,19 @@
+@startuml
+title BCE — RF61 Atender incidencias y solicitudes autorizadas de soporte
+actor Usuario
+boundary "I_AtencionIncidencias" as I_AtencionIncidencias
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Soporte" as C_Soporte
+entity "E_Auditoria" as E_Auditoria
+entity "E_Incidencia" as E_Incidencia
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_AtencionIncidencias : consultarCasoYAutorizacion()
+I_AtencionIncidencias -> C_ControlValidacion : retornarCasoConTipoYEvidencia()
+C_ControlValidacion -> C_Soporte : registrarEnProcesoConEvento()
+C_Soporte -> E_Auditoria : confirmarEstadoEnProceso()
+E_Auditoria -> E_Incidencia : clasificarCasoGeneralOVinTive()
+E_Incidencia -> E_TIVE : verificarTitularidadYVehiculo()
+E_TIVE -> E_Vehiculo : retornarPropiedadYVinActual()
+E_Vehiculo -> I_AtencionIncidencias : registrarDecisionMotivada()
+@enduml

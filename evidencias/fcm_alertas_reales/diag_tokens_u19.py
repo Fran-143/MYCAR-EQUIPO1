@@ -1,0 +1,30 @@
+from pathlib import Path
+import psycopg2
+env={}
+for line in Path(r"C:\Proyectos\MyCarEquipo1-talleres-apk\.env.neon").read_text(encoding="utf-8").splitlines():
+    s=line.strip()
+    if s and not s.startswith("#") and "=" in s:
+        k,v=s.split("=",1); env[k.strip()]=v.strip()
+url=env["SPRING_DATASOURCE_URL"]
+if url.startswith("jdbc:"): url=url[5:]
+c=psycopg2.connect(url,user=env["SPRING_DATASOURCE_USERNAME"],password=env["SPRING_DATASOURCE_PASSWORD"])
+cur=c.cursor()
+cur.execute("""
+SELECT id_dispositivo_push, id_usuario, activo, proveedor,
+       left(token,16)||'…' AS t, length(token) AS len,
+       id_instalacion, actualizado_utc, creado_utc
+FROM mycar.dispositivo_push
+WHERE id_usuario=19
+ORDER BY actualizado_utc DESC NULLS LAST
+""")
+print("=== u19 dispositivos ===")
+for r in cur.fetchall():
+    print(r)
+cur.execute("""
+SELECT id_outbox, estado, intentos, ultimo_error, clave_idempotencia, actualizado_utc
+FROM mycar.outbox_push WHERE id_usuario=19 ORDER BY id_outbox DESC LIMIT 15
+""")
+print("=== u19 outbox ===")
+for r in cur.fetchall():
+    print(r)
+c.close()

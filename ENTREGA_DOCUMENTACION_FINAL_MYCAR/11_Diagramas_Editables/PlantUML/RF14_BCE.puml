@@ -1,0 +1,33 @@
+@startuml
+title BCE — RF14 Actualizar kilometraje
+actor Usuario
+boundary "I_ActualizarKilometraje" as I_ActualizarKilometraje
+boundary "I_ConfirmacionKilometraje" as I_ConfirmacionKilometraje
+boundary "I_DetalleKilometraje" as I_DetalleKilometraje
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_Inicio" as I_Inicio
+boundary "I_VistaPreviaKilometraje" as I_VistaPreviaKilometraje
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlKilometraje" as C_ControlKilometraje
+control "C_ControlNotificacion" as C_ControlNotificacion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ControlVehiculo" as C_ControlVehiculo
+control "C_Navegacion" as C_Navegacion
+control "C_RecordatorioKm" as C_RecordatorioKm
+entity "E_Alerta" as E_Alerta
+entity "E_HistorialAlerta" as E_HistorialAlerta
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_Notificacion" as E_Notificacion
+entity "E_RecordatorioKilometraje" as E_RecordatorioKilometraje
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_ActualizarKilometraje : verificarVehiculoUsuarioActivo(idUsuario,idVehiculo)
+I_ActualizarKilometraje -> I_ConfirmacionKilometraje : consultarVehiculoUsuario(idUsuario,idVehiculo)
+I_ConfirmacionKilometraje -> I_DetalleKilometraje : retornarDatosVehiculo(datosVehiculo)
+I_DetalleKilometraje -> I_DetalleVehiculo : retornarVehiculoValidado(datosVehiculo)
+I_DetalleVehiculo -> I_Inicio : consultarUltimaLecturaEfectiva(idVehiculo)
+I_Inicio -> I_VistaPreviaKilometraje : retornarUltimaLectura(kmPrevio,idLectura,version)
+I_VistaPreviaKilometraje -> C_ControlAlerta : mostrarFormularioKm(kmPrevio)
+C_ControlAlerta -> C_ControlKilometraje : visualizarFormularioKm()
+C_ControlKilometraje -> C_ControlNotificacion : ingresarKmNuevoYContinuar(kmNuevo)
+C_ControlNotificacion -> C_ControlValidacion : solicitarPrevalidacionKm(idVehiculo,kmPrevio,kmNuevo,version
+@enduml

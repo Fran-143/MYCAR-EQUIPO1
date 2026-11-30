@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IBienvenida as I_Bienvenida
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IInicio as I_Inicio
+  participant CCerrarSesion as C_CerrarSesion
+  participant CControlValidacion as C_ControlValidacion
+  participant CNavegacion as C_Navegacion
+  participant CPerfilUsuario as C_PerfilUsuario
+  participant ESesion as E_Sesion
+  participant EUsuario as E_Usuario
+  U->>IBienvenida: inicia RF06
+  IBienvenida->>CCerrarSesion: solicita
+  CCerrarSesion->>ESesion: persiste/consulta
+  ESesion-->>CCerrarSesion: resultado
+  CCerrarSesion-->>IBienvenida: respuesta
+  IBienvenida-->>U: UI actualizada

@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAutos as I_Autos
+  participant IVistaPreviaComparti as I_VistaPreviaCompartirVehiculo
+  participant CControlCompartirVeh as C_ControlCompartirVehiculo
+  participant CControlImagenVehicu as C_ControlImagenVehiculo
+  participant CControlValidacion as C_ControlValidacion
+  participant ServicioCompartirDis as ServicioCompartirDispositivo
+  participant EVehiculo as E_Vehiculo
+  U->>IAutos: inicia RF41
+  IAutos->>CControlCompartirVeh: solicita
+  CControlCompartirVeh->>EVehiculo: persiste/consulta
+  EVehiculo-->>CControlCompartirVeh: resultado
+  CControlCompartirVeh-->>IAutos: respuesta
+  IAutos-->>U: UI actualizada

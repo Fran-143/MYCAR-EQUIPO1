@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IHistorialKilometraj as I_HistorialKilometraje
+  participant CControlValidacion as C_ControlValidacion
+  participant CHistorialKilometraj as C_HistorialKilometraje
+  participant EKilometraje as E_Kilometraje
+  participant EVehiculo as E_Vehiculo
+  U->>IHistorialKilometraj: inicia RF15
+  IHistorialKilometraj->>CControlValidacion: solicita
+  CControlValidacion->>EKilometraje: persiste/consulta
+  EKilometraje-->>CControlValidacion: resultado
+  CControlValidacion-->>IHistorialKilometraj: respuesta
+  IHistorialKilometraj-->>U: UI actualizada

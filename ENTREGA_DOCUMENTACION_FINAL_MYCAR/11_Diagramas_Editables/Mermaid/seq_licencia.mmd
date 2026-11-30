@@ -1,0 +1,5 @@
+sequenceDiagram
+  Usuario->>App: registrar/renovar licencia
+  App->>API: endpoints licencia
+  API->>DB: guardar + sync alertas
+  API-->>App: estados PROXIMA/PENDIENTE/VENCIDA

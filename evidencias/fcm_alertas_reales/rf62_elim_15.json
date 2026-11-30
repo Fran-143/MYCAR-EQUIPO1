@@ -1,0 +1,7 @@
+﻿{
+    "idVehiculo":  15,
+    "estadoRegistro":  "ELIMINADO",
+    "principalResultanteExiste":  false,
+    "idPrincipalResultante":  null,
+    "mensaje":  "El vehÃ­culo y su informaciÃ³n asociada fueron eliminados de tu cuenta."
+}

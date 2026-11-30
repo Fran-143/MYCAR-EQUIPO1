@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IActualizarKilometra as I_ActualizarKilometraje
+  participant IConfirmacionKilomet as I_ConfirmacionKilometraje
+  participant IDetalleKilometraje as I_DetalleKilometraje
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlNotificacion as C_ControlNotificacion
+  participant CControlValidacion as C_ControlValidacion
+  participant EAlerta as E_Alerta
+  participant EHistorialAlerta as E_HistorialAlerta
+  participant EKilometraje as E_Kilometraje
+  participant ENotificacion as E_Notificacion
+  U->>IActualizarKilometra: inicia RF14
+  IActualizarKilometra->>CControlAlerta: solicita
+  CControlAlerta->>EAlerta: persiste/consulta
+  EAlerta-->>CControlAlerta: resultado
+  CControlAlerta-->>IActualizarKilometra: respuesta
+  IActualizarKilometra-->>U: UI actualizada

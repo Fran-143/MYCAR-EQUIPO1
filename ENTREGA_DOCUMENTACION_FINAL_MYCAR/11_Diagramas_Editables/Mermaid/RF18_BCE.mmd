@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IHistorialMantenimie as I_HistorialMantenimiento
+  participant CHistorialMantenimie as C_HistorialMantenimiento
+  participant EMantenimiento as E_Mantenimiento
+  participant EVehiculo as E_Vehiculo
+  U->>IHistorialMantenimie: inicia RF18
+  IHistorialMantenimie->>CHistorialMantenimie: solicita
+  CHistorialMantenimie->>EMantenimiento: persiste/consulta
+  EMantenimiento-->>CHistorialMantenimie: resultado
+  CHistorialMantenimie-->>IHistorialMantenimie: respuesta
+  IHistorialMantenimie-->>U: UI actualizada

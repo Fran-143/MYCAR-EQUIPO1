@@ -1,0 +1,13 @@
+MyCar
+CUENTA
+Cambiar contraseña
+Licencia de conducir
+Soporte
+Planes y suscripción
+VEHÍCULO
+Recordatorios de kilometraje
+Notificaciones externas
+SESIÓN
+Cerrar sesión
+ZONA DE PELIGRO
+Eliminar cuenta

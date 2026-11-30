@@ -1,0 +1,196 @@
+
+>     NotificationRecord(0x0e9ec9d5: pkg=com.mycar.app user=UserHandle{0} id=0 
+tag=0|com.mycar.app|g:Aggregate_NormalNotificationSection importance=3 key=0|com.mycar.app|0|0|com.mycar.app|g:Aggregat
+e_NormalNotificationSection|10473|0|com.mycar.app|g:Aggregate_NormalNotificationSection: 
+Notification(channel=mycar_alertas shortcut=null contentView=null vibrate=null sound=null defaults=0 
+flags=AUTO_CANCEL|LOCAL_ONLY|GROUP_SUMMARY|AUTOGROUP_SUMMARY color=0x00000000 
+groupKey=0|com.mycar.app|g:Aggregate_NormalNotificationSection vis=PRIVATE semFlags=0x0 semPriority=0 semMissedCount=0 
+semScenarioType=0))
+        uid=10473 userId=0
+>             contentIntent=PendingIntent{ad905ea: PendingIntentRecord{3654617 com.mycar.app startActivity}}
+              deleteIntent=null
+>       effectiveNotificationChannel=NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, 
+mDescription=hasDescription , mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, 
+mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, 
+mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, 
+mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION 
+content=CONTENT_TYPE_SONIFICATION flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, 
+mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, 
+mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        mAdjustments=[]
+>     NotificationRecord(0x06824778: pkg=com.mycar.app user=UserHandle{0} id=293324038 tag=null importance=3 
+key=0|com.mycar.app|293324038|null|10473: Notification(channel=mycar_alertas shortcut=null contentView=null 
+vibrate=null sound=null defaults=0 flags=AUTO_CANCEL color=0x00000000 vis=PRIVATE semFlags=0x0 semPriority=0 
+semMissedCount=0 semScenarioType=0))
+        uid=10473 userId=0
+>             contentIntent=PendingIntent{60f2e51: PendingIntentRecord{87a966 com.mycar.app startActivity (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              deleteIntent=null
+>                 android.title=String (MyCar — prueba FCM)
+                  android.reduced.images=Boolean (true)
+>       effectiveNotificationChannel=NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, 
+mDescription=hasDescription , mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, 
+mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, 
+mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, 
+mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION 
+content=CONTENT_TYPE_SONIFICATION flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, 
+mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, 
+mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        mAdjustments=[]
+>     NotificationRecord(0x0334cfb7: pkg=com.mycar.app user=UserHandle{0} id=0 tag=FCM-Notification:199729600 
+importance=3 key=0|com.mycar.app|0|FCM-Notification:199729600|10473: Notification(channel=mycar_alertas shortcut=null 
+contentView=null vibrate=null sound=null defaults=0 flags=AUTO_CANCEL color=0x00000000 vis=PRIVATE semFlags=0x0 
+semPriority=0 semMissedCount=0 semScenarioType=0))
+        uid=10473 userId=0
+>       key=0|com.mycar.app|0|FCM-Notification:199729600|10473
+        seen=true
+>             contentIntent=PendingIntent{3506324: PendingIntentRecord{9098ee7 com.mycar.app startActivity (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              deleteIntent=PendingIntent{9475e8d: PendingIntentRecord{466a94 com.mycar.app broadcastIntent (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+>                 android.title=String (MyCar — prueba FCM)
+                  android.reduced.images=Boolean (true)
+>                 pde_noti_tag=String (FCM-Notification:199729600)
+              }
+>       effectiveNotificationChannel=NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, 
+mDescription=hasDescription , mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, 
+mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, 
+mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, 
+mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION 
+content=CONTENT_TYPE_SONIFICATION flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, 
+mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, 
+mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        mAdjustments=[]
+>     NotificationRecord(0x003cb053: pkg=com.mycar.app user=UserHandle{0} id=0 tag=FCM-Notification:199421845 
+importance=3 key=0|com.mycar.app|0|FCM-Notification:199421845|10473: Notification(channel=mycar_alertas shortcut=null 
+contentView=null vibrate=null sound=null defaults=0 flags=AUTO_CANCEL color=0x00000000 vis=PRIVATE semFlags=0x0 
+semPriority=0 semMissedCount=0 semScenarioType=0))
+        uid=10473 userId=0
+>       key=0|com.mycar.app|0|FCM-Notification:199421845|10473
+        seen=true
+>             contentIntent=PendingIntent{ac28d90: PendingIntentRecord{7e2058a com.mycar.app startActivity (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              deleteIntent=PendingIntent{9585689: PendingIntentRecord{7383f5 com.mycar.app broadcastIntent (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+>                 android.title=String (MyCar — prueba FCM)
+                  android.reduced.images=Boolean (true)
+>                 pde_noti_tag=String (FCM-Notification:199421845)
+              }
+>       effectiveNotificationChannel=NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, 
+mDescription=hasDescription , mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, 
+mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, 
+mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, 
+mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION 
+content=CONTENT_TYPE_SONIFICATION flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, 
+mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, 
+mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        mAdjustments=[]
+>     NotificationRecord(0x01d7feaf: pkg=com.mycar.app user=UserHandle{0} id=0 tag=FCM-Notification:199366750 
+importance=3 key=0|com.mycar.app|0|FCM-Notification:199366750|10473: Notification(channel=mycar_alertas shortcut=null 
+contentView=null vibrate=null sound=null defaults=0 flags=AUTO_CANCEL color=0x00000000 vis=PRIVATE semFlags=0x0 
+semPriority=0 semMissedCount=0 semScenarioType=0))
+        uid=10473 userId=0
+>       key=0|com.mycar.app|0|FCM-Notification:199366750|10473
+        seen=true
+>             contentIntent=PendingIntent{2eaf2bc: PendingIntentRecord{44886ac com.mycar.app startActivity (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              deleteIntent=PendingIntent{d66d245: PendingIntentRecord{f1ef75 com.mycar.app broadcastIntent (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+>                 android.title=String (MyCar — prueba FCM)
+                  android.reduced.images=Boolean (true)
+>                 pde_noti_tag=String (FCM-Notification:199366750)
+              }
+>       effectiveNotificationChannel=NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, 
+mDescription=hasDescription , mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, 
+mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, 
+mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, 
+mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION 
+content=CONTENT_TYPE_SONIFICATION flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, 
+mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, 
+mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        mAdjustments=[]
+>     NotificationRecord(0x072fd6cb: pkg=com.mycar.app user=UserHandle{0} id=0 tag=FCM-Notification:199353792 
+importance=3 key=0|com.mycar.app|0|FCM-Notification:199353792|10473: Notification(channel=mycar_alertas shortcut=null 
+contentView=null vibrate=null sound=null defaults=0 flags=AUTO_CANCEL color=0x00000000 vis=PRIVATE semFlags=0x0 
+semPriority=0 semMissedCount=0 semScenarioType=0))
+        uid=10473 userId=0
+>       key=0|com.mycar.app|0|FCM-Notification:199353792|10473
+        seen=true
+>             contentIntent=PendingIntent{ed27ea8: PendingIntentRecord{97fc93c com.mycar.app startActivity (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              deleteIntent=PendingIntent{274dc1: PendingIntentRecord{b2126c5 com.mycar.app broadcastIntent (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+>                 android.title=String (MyCar — prueba FCM)
+                  android.reduced.images=Boolean (true)
+>                 pde_noti_tag=String (FCM-Notification:199353792)
+              }
+>       effectiveNotificationChannel=NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, 
+mDescription=hasDescription , mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, 
+mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, 
+mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, 
+mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION 
+content=CONTENT_TYPE_SONIFICATION flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, 
+mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, 
+mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        mAdjustments=[]
+>     NotificationRecord(0x0670d4ae: pkg=com.mycar.app user=UserHandle{0} id=292760624 tag=null importance=3 
+key=0|com.mycar.app|292760624|null|10473: Notification(channel=mycar_alertas shortcut=null contentView=null 
+vibrate=null sound=null defaults=0 flags=AUTO_CANCEL color=0x00000000 vis=PRIVATE semFlags=0x0 semPriority=0 
+semMissedCount=0 semScenarioType=0))
+        uid=10473 userId=0
+>             contentIntent=PendingIntent{b6bc24f: PendingIntentRecord{87a966 com.mycar.app startActivity (allowlist: 
+a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              deleteIntent=null
+>                 android.title=String (MyCar — prueba FCM)
+                  android.reduced.images=Boolean (true)
+>       effectiveNotificationChannel=NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, 
+mDescription=hasDescription , mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, 
+mSound=content://settings/system/notification_sound, mLights=false, mLightColor=0, mVibrationPattern=null, 
+mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, 
+mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION 
+content=CONTENT_TYPE_SONIFICATION flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, 
+mAllowBubbles=-1, mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, 
+mConversationId=null, mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        mAdjustments=[]
+>             contentIntent=PendingIntent{eb31966: PendingIntentRecord{46ed0cf com.android.systemui startActivity 
+(allowlist: a08d440:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+              deleteIntent=null
+>     StatusBarNotification(pkg=com.mycar.app user=UserHandle{0} id=0 tag=FCM-Notification:199380760 
+key=0|com.mycar.app|0|FCM-Notification:199380760|10473: Notification(channel=mycar_alertas shortcut=null 
+contentView=null vibrate=null sound=null defaults=0 flags=AUTO_CANCEL color=0x00000000 vis=PRIVATE semFlags=0x0 
+semPriority=0 semMissedCount=0 semScenarioType=0))
+      StatusBarNotification(pkg=com.google.android.googlequicksearchbox user=UserHandle{0} id=0 
+tag=-121479253::a:snotification:[0x394,wx.f,NOTIFICATION] 
+key=0|com.google.android.googlequicksearchbox|0|-121479253::a:snotification:[0x394,wx.f,NOTIFICATION]|10239: 
+Notification(channel=71 shortcut=null contentView=null vibrate=null sound=null tick defaults=0 
+flags=ONLY_ALERT_ONCE|AUTO_CANCEL color=0x00000000 groupKey=-121479253::SUMMARY::wx vis=PRIVATE semFlags=0x0 
+semPriority=0 semMissedCount=0 semScenarioType=0))
+>         NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, mDescription=hasDescription , mImportance=3, 
+mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, 
+mLightColor=0, mVibrationPattern=null, mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, 
+mVibrationEnabled=true, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', 
+mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION 
+flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, 
+mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, mConversationId=null, 
+mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        AppSettings: com.google.android.overlay.modules.documentsui (15010016)
+>         NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, mDescription=hasDescription , mImportance=3, 
+mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, 
+mLightColor=0, mVibrationPattern=null, mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, 
+mVibrationEnabled=true, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', 
+mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION 
+flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, 
+mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, mConversationId=null, 
+mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        AppSettings: com.samsung.android.app.updatecenter (10048) importance=DEFAULT userSet=false permission 
+[pre-grant=true isPreload=true isSigned=true] fixedImportance=true
+>     mKeys [Pair{518940806 0|com.mycar.app|292760624|null|10473}, Pair{518956065 
+0|com.mycar.app|0|FCM-Notification:199353792|10473}, Pair{518969022 
+0|com.mycar.app|0|FCM-Notification:199366750|10473}, Pair{519024119 
+0|com.mycar.app|0|FCM-Notification:199421845|10473}, Pair{519147766 
+-1|com.android.systemui|2114586824|tag_battery_protection|10052}, Pair{519331873 
+0|com.mycar.app|0|FCM-Notification:199729600|10473}, Pair{519504219 0|com.mycar.app|293324038|null|10473}]
+  
+
+
+

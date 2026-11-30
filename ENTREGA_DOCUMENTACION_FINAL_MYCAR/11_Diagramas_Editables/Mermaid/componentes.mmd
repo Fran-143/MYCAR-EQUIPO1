@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph Android
+    UI[Compose UI]
+    VM[ViewModel]
+    Repo[Repository]
+    UI --> VM --> Repo
+  end
+  Repo -->|HTTPS JWT| API[Spring Boot API]
+  API --> SVC[Services]
+  SVC --> DB[(PostgreSQL Neon)]
+  SVC --> SB[(Supabase Storage)]
+  CF[Cloudflare Cron] -->|secreto cron| API
+  API --> FCM[Firebase FCM]

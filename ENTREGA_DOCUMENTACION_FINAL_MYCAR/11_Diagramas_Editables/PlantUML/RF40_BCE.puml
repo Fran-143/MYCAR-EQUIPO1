@@ -1,0 +1,24 @@
+@startuml
+title BCE — RF40 Eliminar foto de perfil
+actor Usuario
+boundary "I_ConfirmacionEliminarFoto" as I_ConfirmacionEliminarFoto
+boundary "I_Inicio" as I_Inicio
+boundary "I_OpcionesFotoPerfil" as I_OpcionesFotoPerfil
+boundary "I_Perfil" as I_Perfil
+boundary "I_ResultadoOperacion" as I_ResultadoOperacion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_FotoPerfil" as C_FotoPerfil
+control "C_Navegacion" as C_Navegacion
+control "C_PerfilUsuario" as C_PerfilUsuario
+entity "E_Usuario" as E_Usuario
+Usuario -> I_ConfirmacionEliminarFoto : solicitarDatosPresentacionPerfil(idUsuario)
+I_ConfirmacionEliminarFoto -> I_Inicio : consultarDatosPresentacionPerfil(idUsuario)
+I_Inicio -> I_OpcionesFotoPerfil : retornarDatosPresentacionPerfil(nombre,correo,fotoPerfil)
+I_OpcionesFotoPerfil -> I_Perfil : determinarAvatarUsuario(nombre,fotoPerfil)
+I_Perfil -> I_ResultadoOperacion : mostrarVistaPerfil(nombre,correo,avatarUsuario)
+I_ResultadoOperacion -> C_ControlValidacion : visualizarVistaPerfil()
+C_ControlValidacion -> C_FotoPerfil : seleccionarIconoFotoPerfil()
+C_FotoPerfil -> C_Navegacion : solicitarOpcionesFotoPerfil()
+C_Navegacion -> C_PerfilUsuario : mostrarOpcionesFotoPerfil()
+C_PerfilUsuario -> E_Usuario : visualizarOpcionesFotoPerfil()
+@enduml

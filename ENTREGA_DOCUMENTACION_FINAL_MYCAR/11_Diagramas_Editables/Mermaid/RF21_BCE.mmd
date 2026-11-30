@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAnulacionMantenimie as I_AnulacionMantenimiento
+  participant IDetalleMantenimient as I_DetalleMantenimiento
+  participant IHistorialMantenimie as I_HistorialMantenimiento
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlHistorial as C_ControlHistorial
+  participant CControlMantenimient as C_ControlMantenimiento
+  participant CControlTaller as C_ControlTaller
+  participant EMantenimiento as E_Mantenimiento
+  participant ETaller as E_Taller
+  participant EVehiculo as E_Vehiculo
+  U->>IAnulacionMantenimie: inicia RF21
+  IAnulacionMantenimie->>CControlAlerta: solicita
+  CControlAlerta->>EMantenimiento: persiste/consulta
+  EMantenimiento-->>CControlAlerta: resultado
+  CControlAlerta-->>IAnulacionMantenimie: respuesta
+  IAnulacionMantenimie-->>U: UI actualizada

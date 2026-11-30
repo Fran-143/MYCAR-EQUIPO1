@@ -1,0 +1,9 @@
+{
+    "estado":  "AUTENTICADO",
+    "idSesion":  207,
+    "accessToken":  "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxOSIsImF1ZCI6Im15Y2FyLXNlc3Npb24iLCJpbnN0YWxsYXRpb24iOiIxMGI1NTdkOC0zYTBjLTRiNDQtYjFlMi1kOTY1MTZlMGEyMjgiLCJpc3MiOiJteWNhci1iYWNrZW5kIiwiZXhwIjoxNzk1NTk5MTk1LCJpYXQiOjE3OTU1OTE5OTUsImp0aSI6IjZlY2E5OTUzLTY3YmMtNDY0Yy1iYmQ0LTFkNmRhZDMwNDExYSIsInNpZCI6IjIwNyJ9.8CQ9FYerw7XfFfHLNIAEm5a0iRDbAv_lH0Y-qN8Y-Po",
+    "accessTokenExpiraUtc":  "2026-11-25T09:33:15Z",
+    "refreshToken":  "3zj6g9L4alcvfpEVGVdRW1gLzeinPS0XDuAVXe2BE8A",
+    "sesionExpiraUtc":  "2026-11-26T07:33:15.299629Z",
+    "alcance":  "USUARIO"
+}

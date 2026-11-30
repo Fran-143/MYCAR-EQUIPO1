@@ -1,0 +1,6 @@
+sequenceDiagram
+  Usuario->>App: registrar vehículo
+  App->>API: POST vehiculos
+  API->>API: validar cupo/placa/VIN
+  API->>DB: insert
+  API-->>App: 201

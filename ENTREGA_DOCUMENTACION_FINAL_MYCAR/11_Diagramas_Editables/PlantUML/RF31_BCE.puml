@@ -1,0 +1,31 @@
+@startuml
+title BCE — RF31 Registrar información del soat del vehículo
+actor Usuario
+boundary "I_AlertasSOAT" as I_AlertasSOAT
+boundary "I_Autos" as I_Autos
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_Inicio" as I_Inicio
+boundary "I_SOAT" as I_SOAT
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlNotificacion" as C_ControlNotificacion
+control "C_ControlSOAT" as C_ControlSOAT
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ControlVehiculo" as C_ControlVehiculo
+control "C_Navegacion" as C_Navegacion
+entity "E_Alerta" as E_Alerta
+entity "E_HistorialAlerta" as E_HistorialAlerta
+entity "E_Notificacion" as E_Notificacion
+entity "E_SOAT" as E_SOAT
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_AlertasSOAT : mostrarVistaAutos()
+I_AlertasSOAT -> I_Autos : visualizarVistaAutos()
+I_Autos -> I_ConfirmacionOperacion : presionarVerDetalles(idVehiculo)
+I_ConfirmacionOperacion -> I_DetalleVehiculo : solicitarDetalleVehiculo(idVehiculo)
+I_DetalleVehiculo -> I_Inicio : consultarVehiculo(idVehiculo)
+I_Inicio -> I_SOAT : retornarDatosVehiculo(datosVehiculo)
+I_SOAT -> C_ControlAlerta : mostrarDetalleVehiculo(datosVehiculo)
+C_ControlAlerta -> C_ControlNotificacion : visualizarDetalleVehiculo()
+C_ControlNotificacion -> C_ControlSOAT : presionarBotonRegistrarSOAT()
+C_ControlSOAT -> C_ControlValidacion : solicitarRegistroSOAT(idUsuario,idVehiculo)
+@enduml

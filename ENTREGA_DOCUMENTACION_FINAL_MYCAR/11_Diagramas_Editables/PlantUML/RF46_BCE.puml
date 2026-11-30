@@ -1,0 +1,16 @@
+@startuml
+title BCE — RF46 Consultar y filtrar notificaciones
+actor Usuario
+boundary "I_BandejaNotificaciones" as I_BandejaNotificaciones
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Notificaciones" as C_Notificaciones
+entity "E_Notificacion" as E_Notificacion
+Usuario -> I_BandejaNotificaciones : obtenerPendientesEHistorial()
+I_BandejaNotificaciones -> C_ControlValidacion : retornarBandejaYContadorGlobal()
+C_ControlValidacion -> C_Notificaciones : mostrarPestanasYCategorias()
+C_Notificaciones -> E_Notificacion : elegirCategoria()
+E_Notificacion -> I_BandejaNotificaciones : consultarPorCategoriaYPestana()
+I_BandejaNotificaciones -> C_ControlValidacion : retornarListaFiltrada()
+C_ControlValidacion -> C_Notificaciones : mostrarFiltroYContadorGlobal()
+C_Notificaciones -> E_Notificacion : cambiarEntrePendientesEHistorial()
+@enduml

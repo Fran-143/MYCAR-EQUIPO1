@@ -1,0 +1,24 @@
+MyCar
+9
+QA
+Hola, QA MyCar
+Tu vehículo, al día
+Mis vehículos
+Toyota Corolla · QAA101
+Toyota Corolla
+Principal
+QAA101
+Ver vehículo ?
+Último kilometraje
+45 000 km
+Registrado el 20 nov. 2026
+Actualizar
+Alertas
+SOAT
+Próxima
+Ver detalle
+Cambio de aceite
+Ver alertas
+Inicio
+Vehículos
+Historial

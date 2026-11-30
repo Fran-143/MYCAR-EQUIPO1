@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAutos as I_Autos
+  participant IDetalleVehiculo as I_DetalleVehiculo
+  participant CControlDetalleVehic as C_ControlDetalleVehiculo
+  participant CControlImagenVehicu as C_ControlImagenVehiculo
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlSOAT as C_ControlSOAT
+  participant EImagenVehiculo as E_ImagenVehiculo
+  participant EKilometraje as E_Kilometraje
+  participant ESOAT as E_SOAT
+  participant ETIVE as E_TIVE
+  U->>IAutos: inicia RF10
+  IAutos->>CControlDetalleVehic: solicita
+  CControlDetalleVehic->>EImagenVehiculo: persiste/consulta
+  EImagenVehiculo-->>CControlDetalleVehic: resultado
+  CControlDetalleVehic-->>IAutos: respuesta
+  IAutos-->>U: UI actualizada

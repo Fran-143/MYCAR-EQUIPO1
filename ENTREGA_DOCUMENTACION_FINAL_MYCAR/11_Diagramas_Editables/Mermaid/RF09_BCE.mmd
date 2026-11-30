@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAutos as I_Autos
+  participant IInicio as I_Inicio
+  participant CControlImagenVehicu as C_ControlImagenVehiculo
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlListadoVehic as C_ControlListadoVehiculos
+  participant CControlSOAT as C_ControlSOAT
+  participant EKilometraje as E_Kilometraje
+  participant ESOAT as E_SOAT
+  participant ETIVE as E_TIVE
+  participant EVehiculo as E_Vehiculo
+  U->>IAutos: inicia RF09
+  IAutos->>CControlImagenVehicu: solicita
+  CControlImagenVehicu->>EKilometraje: persiste/consulta
+  EKilometraje-->>CControlImagenVehicu: resultado
+  CControlImagenVehicu-->>IAutos: respuesta
+  IAutos-->>U: UI actualizada

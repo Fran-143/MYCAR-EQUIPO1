@@ -1,0 +1,27 @@
+@startuml
+title BCE — RF03 Recuperar acceso a la cuenta
+actor Usuario
+boundary "I_Bienvenida" as I_Bienvenida
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_InicioSesion" as I_InicioSesion
+boundary "I_NuevaContrasena" as I_NuevaContrasena
+boundary "I_RecuperacionContrasena" as I_RecuperacionContrasena
+boundary "I_VerificarCodigo" as I_VerificarCodigo
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_EnvioCodigoRecuperacion" as C_EnvioCodigoRecuperacion
+control "C_InicioSesion" as C_InicioSesion
+control "C_RecuperacionCuenta" as C_RecuperacionCuenta
+control "C_ValidacionRecuperacion" as C_ValidacionRecuperacion
+entity "E_CodigoRecuperacion" as E_CodigoRecuperacion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_Bienvenida : inicializarCampoContrasena(OCULTA)
+I_Bienvenida -> I_ConfirmacionOperacion : mostrarFormularioLogin(OCULTA)
+I_ConfirmacionOperacion -> I_InicioSesion : visualizarFormularioLogin()
+I_InicioSesion -> I_NuevaContrasena : seleccionarRecuperarContrasena()
+I_NuevaContrasena -> I_RecuperacionContrasena : solicitarRecuperacionCuenta()
+I_RecuperacionContrasena -> I_VerificarCodigo : mostrarFormularioRecuperacion()
+I_VerificarCodigo -> C_ControlValidacion : mostrarCampoCorreo()
+C_ControlValidacion -> C_EnvioCodigoRecuperacion : ingresarCorreo(correo)
+C_EnvioCodigoRecuperacion -> C_InicioSesion : enviarCorreoRecuperacion(correo)
+C_InicioSesion -> C_RecuperacionCuenta : validarCorreoRecuperacion(correo)
+@enduml

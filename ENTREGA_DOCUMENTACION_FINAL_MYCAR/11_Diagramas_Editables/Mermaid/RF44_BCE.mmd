@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfigRecordatorioK as I_ConfigRecordatorioKM
+  participant CControlValidacion as C_ControlValidacion
+  participant CRecordatorioKM as C_RecordatorioKM
+  participant EConfigRecordatorio as E_ConfigRecordatorio
+  participant EVehiculo as E_Vehiculo
+  U->>IConfigRecordatorioK: inicia RF44
+  IConfigRecordatorioK->>CControlValidacion: solicita
+  CControlValidacion->>EConfigRecordatorio: persiste/consulta
+  EConfigRecordatorio-->>CControlValidacion: resultado
+  CControlValidacion-->>IConfigRecordatorioK: respuesta
+  IConfigRecordatorioK-->>U: UI actualizada

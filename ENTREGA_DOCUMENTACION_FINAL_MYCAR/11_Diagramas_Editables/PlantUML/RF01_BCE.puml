@@ -1,0 +1,26 @@
+@startuml
+title BCE — RF01 Registrar usuario en la aplicación
+actor Usuario
+boundary "I_Bienvenida" as I_Bienvenida
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_InicioSesion" as I_InicioSesion
+boundary "I_RegistroUsuario" as I_RegistroUsuario
+control "C_ControlSuscripcion" as C_ControlSuscripcion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_RegistroUsuario" as C_RegistroUsuario
+control "C_ValidacionRegistroUsuarios" as C_ValidacionRegistroUsuarios
+entity "E_ConfigRecordatorioKmUsuario" as E_ConfigRecordatorioKmUsuario
+entity "E_PreferenciaNotificacion" as E_PreferenciaNotificacion
+entity "E_Suscripcion" as E_Suscripcion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_Bienvenida : inicializarCamposContrasena(oculta)
+I_Bienvenida -> I_ConfirmacionOperacion : mostrarFormularioRegistro(oculta)
+I_ConfirmacionOperacion -> I_InicioSesion : visualizarFormularioRegistro()
+I_InicioSesion -> I_RegistroUsuario : completarFormularioRegistro(nombre,apellido,correo,fechaNaci
+I_RegistroUsuario -> C_ControlSuscripcion : solicitarCambioVisibilidad(campo)
+C_ControlSuscripcion -> C_ControlValidacion : alternarVisibilidadContrasena(campo)
+C_ControlValidacion -> C_RegistroUsuario : actualizarVisibilidadContrasena(campo,estadoVisual)
+C_RegistroUsuario -> C_ValidacionRegistroUsuarios : visualizarContrasena(estadoVisual)
+C_ValidacionRegistroUsuarios -> E_ConfigRecordatorioKmUsuario : seleccionarCrearCuenta()
+E_ConfigRecordatorioKmUsuario -> E_PreferenciaNotificacion : enviarDatosRegistro(datosRegistro)
+@enduml

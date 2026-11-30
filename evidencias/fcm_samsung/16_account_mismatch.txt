@@ -1,0 +1,6 @@
+phone_session=Fran (com.mycar.app v64)
+prod_test_account=pruebas-alertas-prod-v34 (distinct email hash)
+probar_tokens=0 (expected: token belongs to Fran user, not prod test user)
+registro_token_OK=true (logcat PushTokenSync for Fran session)
+RF48=CONCEDIDO on prod prefs endpoint (prod user)
+action_required=owner must login once with authorized TEST account on Samsung (no adb password typing)

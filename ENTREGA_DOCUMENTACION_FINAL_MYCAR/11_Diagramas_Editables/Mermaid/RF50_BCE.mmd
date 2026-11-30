@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IInicio as I_Inicio
+  participant CControlValidacion as C_ControlValidacion
+  participant CResumenInicio as C_ResumenInicio
+  participant EAlerta as E_Alerta
+  participant EKilometraje as E_Kilometraje
+  participant ENotificacion as E_Notificacion
+  participant EUsuario as E_Usuario
+  U->>IInicio: inicia RF50
+  IInicio->>CControlValidacion: solicita
+  CControlValidacion->>EAlerta: persiste/consulta
+  EAlerta-->>CControlValidacion: resultado
+  CControlValidacion-->>IInicio: respuesta
+  IInicio-->>U: UI actualizada

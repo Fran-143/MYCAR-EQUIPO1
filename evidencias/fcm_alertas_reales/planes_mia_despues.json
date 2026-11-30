@@ -1,0 +1,22 @@
+﻿{
+    "planCodigo":  "PREMIUM",
+    "planNombre":  "Premium",
+    "modalidad":  "PAGO_SANDBOX",
+    "estadoSuscripcionUi":  "PREMIUM_SANDBOX_ACTIVA",
+    "estado":  "ACTIVA",
+    "origen":  "SANDBOX_LOCAL",
+    "inicioUtc":  "2026-11-25T20:25:19.707110Z",
+    "finUtc":  "2026-12-25T20:25:19.623406Z",
+    "diasRestantes":  30,
+    "maxVehiculosRegistrados":  20,
+    "vehiculosRegistrados":  2,
+    "vehiculosActivos":  2,
+    "etiquetaSandbox":  true,
+    "puedeSolicitarPruebaGratuita":  false,
+    "motivoNoPruebaGratuita":  "Ya tienes Premium activo.",
+    "puedeContratarSandbox":  false,
+    "motivoNoSandbox":  "Ya tienes Premium activo.",
+    "referenciaOperacionUltima":  null,
+    "codigoSolicitudAbierta":  null,
+    "avisoUsuario":  null
+}

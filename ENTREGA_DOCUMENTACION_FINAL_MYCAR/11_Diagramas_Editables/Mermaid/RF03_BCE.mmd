@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IBienvenida as I_Bienvenida
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IInicioSesion as I_InicioSesion
+  participant CControlValidacion as C_ControlValidacion
+  participant CEnvioCodigoRecupera as C_EnvioCodigoRecuperacion
+  participant CInicioSesion as C_InicioSesion
+  participant CRecuperacionCuenta as C_RecuperacionCuenta
+  participant ECodigoRecuperacion as E_CodigoRecuperacion
+  participant EUsuario as E_Usuario
+  U->>IBienvenida: inicia RF03
+  IBienvenida->>CControlValidacion: solicita
+  CControlValidacion->>ECodigoRecuperacion: persiste/consulta
+  ECodigoRecuperacion-->>CControlValidacion: resultado
+  CControlValidacion-->>IBienvenida: respuesta
+  IBienvenida-->>U: UI actualizada

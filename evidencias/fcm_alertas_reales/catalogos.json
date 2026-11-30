@@ -1,0 +1,71 @@
+{
+    "usos":  [
+                 {
+                     "codigo":  "PARTICULAR",
+                     "nombre":  "Particular"
+                 },
+                 {
+                     "codigo":  "TAXI",
+                     "nombre":  "Taxi"
+                 }
+             ],
+    "tiposMotor":  [
+                       {
+                           "idTipoMotor":  1,
+                           "codigo":  "COMBUSTION",
+                           "nombre":  "Combustión",
+                           "esElectrico":  false
+                       },
+                       {
+                           "idTipoMotor":  2,
+                           "codigo":  "ELECTRICO",
+                           "nombre":  "Eléctrico",
+                           "esElectrico":  true
+                       },
+                       {
+                           "idTipoMotor":  3,
+                           "codigo":  "OTRO",
+                           "nombre":  "Otro",
+                           "esElectrico":  false
+                       }
+                   ],
+    "combustibles":  [
+                         {
+                             "idCombustible":  2,
+                             "codigo":  "DIESEL",
+                             "nombre":  "Diésel"
+                         },
+                         {
+                             "idCombustible":  1,
+                             "codigo":  "GASOLINA",
+                             "nombre":  "Gasolina"
+                         },
+                         {
+                             "idCombustible":  3,
+                             "codigo":  "OTRO",
+                             "nombre":  "Otro"
+                         }
+                     ],
+    "tiposAceite":  [
+                        {
+                            "idTipoAceite":  1,
+                            "codigo":  "MINERAL",
+                            "nombre":  "Mineral"
+                        },
+                        {
+                            "idTipoAceite":  4,
+                            "codigo":  "OTRO",
+                            "nombre":  "Otro"
+                        },
+                        {
+                            "idTipoAceite":  2,
+                            "codigo":  "SEMISINTETICO",
+                            "nombre":  "Semisintético"
+                        },
+                        {
+                            "idTipoAceite":  3,
+                            "codigo":  "SINTETICO",
+                            "nombre":  "Sintético"
+                        }
+                    ]
+}

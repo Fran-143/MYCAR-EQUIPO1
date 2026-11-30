@@ -1,0 +1,27 @@
+MyCar
+QA
+? Volver
+Notificaciones
+Por gestionar: 10
+No leídas: 9
+Leídas: 2
+PENDIENTES (10)
+HISTORIAL
+Lectura
+Todas
+No leídas (9)
+Leídas (2)
+Categoría
+Mantenimiento
+SOAT
+Kilometraje
+No leída
+Por gestionar
+Vencida
+Próximo vencimiento del SOAT
+QAA101 · Toyota Corolla
+Faltan 30 días o menos para el vencimiento del SOAT de QAA101.
+Próxima
+Mantenimiento próximo: Revisión de neumáticos
+QAB202 · Hyundai Accent
+Se acerca el servicio. QAB202 · Revisión de neumáticos

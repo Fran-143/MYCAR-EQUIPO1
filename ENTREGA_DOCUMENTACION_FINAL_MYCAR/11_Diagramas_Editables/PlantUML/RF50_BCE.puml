@@ -1,0 +1,20 @@
+@startuml
+title BCE — RF50 Consultar resumen de Inicio
+actor Usuario
+boundary "I_Inicio" as I_Inicio
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ResumenInicio" as C_ResumenInicio
+entity "E_Alerta" as E_Alerta
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_Notificacion" as E_Notificacion
+entity "E_Usuario" as E_Usuario
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_Inicio : validarSesionYConsultarPerfil()
+I_Inicio -> C_ControlValidacion : retornarDatosBasicos()
+C_ControlValidacion -> C_ResumenInicio : consultarPrincipalActivo()
+C_ResumenInicio -> E_Alerta : retornarVehiculoPrincipal()
+E_Alerta -> E_Kilometraje : consultarUltimaLectura()
+E_Kilometraje -> E_Notificacion : retornarUltimoKilometraje()
+E_Notificacion -> E_Usuario : consultarAlertasYaRegistradas()
+E_Usuario -> E_Vehiculo : retornarResumenAlertas()
+@enduml

@@ -1,0 +1,62 @@
+﻿{
+    "vehiculos":  [
+                      {
+                          "idVehiculo":  13,
+                          "placa":  "QAA101",
+                          "marca":  "Toyota",
+                          "modelo":  "Corolla",
+                          "anioFabricacion":  2020,
+                          "usoVehiculo":  "Particular",
+                          "color":  "Gris",
+                          "tipoMotor":  "CombustiÃ³n",
+                          "combustible":  "Gasolina",
+                          "estadoVehiculo":  "ACTIVO",
+                          "principal":  true,
+                          "kilometrajeActual":  45560.00,
+                          "tieneFoto":  false,
+                          "tieneTive":  false,
+                          "estadoSoat":  "PROXIMA"
+                      },
+                      {
+                          "idVehiculo":  15,
+                          "placa":  "QAC303",
+                          "marca":  "Kia",
+                          "modelo":  "Rio",
+                          "anioFabricacion":  2022,
+                          "usoVehiculo":  "Particular",
+                          "color":  "Gris",
+                          "tipoMotor":  "CombustiÃ³n",
+                          "combustible":  "Gasolina",
+                          "estadoVehiculo":  "ACTIVO",
+                          "principal":  false,
+                          "kilometrajeActual":  32000.00,
+                          "tieneFoto":  false,
+                          "tieneTive":  false,
+                          "estadoSoat":  "VENCIDA"
+                      },
+                      {
+                          "idVehiculo":  14,
+                          "placa":  "QAB202",
+                          "marca":  "Hyundai",
+                          "modelo":  "Accent",
+                          "anioFabricacion":  2021,
+                          "usoVehiculo":  "Particular",
+                          "color":  "Gris",
+                          "tipoMotor":  "CombustiÃ³n",
+                          "combustible":  "Gasolina",
+                          "estadoVehiculo":  "ACTIVO",
+                          "principal":  false,
+                          "kilometrajeActual":  68000.00,
+                          "tieneFoto":  false,
+                          "tieneTive":  false,
+                          "estadoSoat":  "VENCIDA"
+                      }
+                  ],
+    "resumen":  {
+                    "todos":  3,
+                    "activos":  3,
+                    "inactivos":  0
+                },
+    "filtro":  "ACTIVO",
+    "busqueda":  ""
+}

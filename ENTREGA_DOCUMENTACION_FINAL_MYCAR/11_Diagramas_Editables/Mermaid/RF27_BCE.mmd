@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IExportarHistorial as I_ExportarHistorial
+  participant IHistorialVehiculo as I_HistorialVehiculo
+  participant CControlHistorial as C_ControlHistorial
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlRepuesto as C_ControlRepuesto
+  participant CControlSuscripcion as C_ControlSuscripcion
+  participant EKilometraje as E_Kilometraje
+  participant EMantenimiento as E_Mantenimiento
+  participant EMantenimientoRepues as E_MantenimientoRepuesto
+  participant ERepuesto as E_Repuesto
+  U->>IExportarHistorial: inicia RF27
+  IExportarHistorial->>CControlHistorial: solicita
+  CControlHistorial->>EKilometraje: persiste/consulta
+  EKilometraje-->>CControlHistorial: resultado
+  CControlHistorial-->>IExportarHistorial: respuesta
+  IExportarHistorial-->>U: UI actualizada

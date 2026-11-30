@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IDetalleLicencia as I_DetalleLicencia
+  participant IInicio as I_Inicio
+  participant IPerfil as I_Perfil
+  participant CControlLicencia as C_ControlLicencia
+  participant CControlSuscripcion as C_ControlSuscripcion
+  participant CControlValidacion as C_ControlValidacion
+  participant CNavegacion as C_Navegacion
+  participant EAlerta as E_Alerta
+  participant EConductor as E_Conductor
+  participant ELicencia as E_Licencia
+  participant ESuscripcion as E_Suscripcion
+  U->>IDetalleLicencia: inicia RF52
+  IDetalleLicencia->>CControlLicencia: solicita
+  CControlLicencia->>EAlerta: persiste/consulta
+  EAlerta-->>CControlLicencia: resultado
+  CControlLicencia-->>IDetalleLicencia: respuesta
+  IDetalleLicencia-->>U: UI actualizada

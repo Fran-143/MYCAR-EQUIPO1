@@ -1,0 +1,3 @@
+PROBAR Fran: ok=true tokens=11 enviados=1 invalidos=10 errores=0
+RF48=CONCEDIDO
+alcance_login=MFA_CHALLENGE (token acceso emitido; /probar respondio)

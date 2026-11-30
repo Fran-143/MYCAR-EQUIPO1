@@ -1,0 +1,47 @@
+{
+    "alertasSincronizadas":  0,
+    "alertas":  [
+                    {
+                        "idAlerta":  42,
+                        "codigoTipo":  "SOAT",
+                        "nombreTipo":  "SOAT",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "VENCIDA",
+                        "fechaObjetivo":  "2026-11-20",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  1
+                    },
+                    {
+                        "idAlerta":  39,
+                        "codigoTipo":  "ALINEAMIENTO_BALANCEO",
+                        "nombreTipo":  "Alineamiento y balanceo",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "REALIZADA",
+                        "fechaObjetivo":  "2026-11-27",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  1
+                    },
+                    {
+                        "idAlerta":  36,
+                        "codigoTipo":  "MANTENIMIENTO_GENERAL",
+                        "nombreTipo":  "Mantenimiento general",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "PROXIMA",
+                        "fechaObjetivo":  "2026-12-04",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  0
+                    }
+                ]
+}

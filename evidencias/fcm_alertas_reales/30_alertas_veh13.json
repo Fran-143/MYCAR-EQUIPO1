@@ -1,0 +1,47 @@
+{
+    "alertasSincronizadas":  0,
+    "alertas":  [
+                    {
+                        "idAlerta":  40,
+                        "codigoTipo":  "SOAT",
+                        "nombreTipo":  "SOAT",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "PROXIMA",
+                        "fechaObjetivo":  "2026-12-10",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  0
+                    },
+                    {
+                        "idAlerta":  37,
+                        "codigoTipo":  "CAMBIO_FILTROS",
+                        "nombreTipo":  "Cambio de filtros",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "PENDIENTE",
+                        "fechaObjetivo":  "2026-11-27",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  0
+                    },
+                    {
+                        "idAlerta":  34,
+                        "codigoTipo":  "CAMBIO_ACEITE",
+                        "nombreTipo":  "Cambio de aceite",
+                        "criterio":  "POR_TIEMPO",
+                        "origenCalculo":  "DESDE_HOY",
+                        "estado":  "PROXIMA",
+                        "fechaObjetivo":  "2026-12-04",
+                        "kmObjetivo":  null,
+                        "kmBase":  null,
+                        "intervaloKm":  null,
+                        "servicioOtro":  null,
+                        "versionFila":  0
+                    }
+                ]
+}

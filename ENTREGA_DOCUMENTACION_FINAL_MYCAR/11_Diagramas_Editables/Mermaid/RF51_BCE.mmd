@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IConfirmacionOperaci as I_ConfirmacionOperacion
+  participant IConfirmarLicencia as I_ConfirmarLicencia
+  participant IInicio as I_Inicio
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlLicencia as C_ControlLicencia
+  participant CControlSuscripcion as C_ControlSuscripcion
+  participant CControlValidacion as C_ControlValidacion
+  participant EAlerta as E_Alerta
+  participant EConductor as E_Conductor
+  participant EHistorialAlerta as E_HistorialAlerta
+  participant ELicencia as E_Licencia
+  U->>IConfirmacionOperaci: inicia RF51
+  IConfirmacionOperaci->>CControlAlerta: solicita
+  CControlAlerta->>EAlerta: persiste/consulta
+  EAlerta-->>CControlAlerta: resultado
+  CControlAlerta-->>IConfirmacionOperaci: respuesta
+  IConfirmacionOperaci-->>U: UI actualizada

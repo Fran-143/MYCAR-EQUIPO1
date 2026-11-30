@@ -1,0 +1,16 @@
+@startuml
+title BCE — RF19 Consultar detalle de mantenimiento
+actor Usuario
+boundary "I_DetalleMantenimiento" as I_DetalleMantenimiento
+boundary "I_HistorialMantenimiento" as I_HistorialMantenimiento
+control "C_ControlHistorial" as C_ControlHistorial
+control "C_ControlRepuesto" as C_ControlRepuesto
+control "C_ControlTaller" as C_ControlTaller
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ControlVehiculo" as C_ControlVehiculo
+entity "E_Mantenimiento" as E_Mantenimiento
+entity "E_MantenimientoRepuesto" as E_MantenimientoRepuesto
+entity "E_Repuesto" as E_Repuesto
+entity "E_Taller" as E_Taller
+entity "E_Vehiculo" as E_Vehiculo
+@enduml

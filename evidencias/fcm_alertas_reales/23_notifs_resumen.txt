@@ -1,0 +1,12 @@
+|MANTENIMIENTO|Mantenimiento vencido: Cambio de aceite||
+|LICENCIA|Próximo vencimiento de tu licencia||
+|KILOMETRAJE|Actualiza el kilometraje de tu vehículo||
+|KILOMETRAJE|Actualiza el kilometraje de tu vehículo||
+|SOAT|SOAT vencido||
+|SOAT|SOAT vencido||
+|SOAT|Próximo vencimiento del SOAT||
+|MANTENIMIENTO|Mantenimiento próximo: Revisión de neumáticos||
+|MANTENIMIENTO|Mantenimiento pendiente: Cambio de filtros||
+|MANTENIMIENTO|Mantenimiento próximo: Mantenimiento general||
+|MANTENIMIENTO|Mantenimiento próximo: Revisión de frenos||
+|MANTENIMIENTO|Mantenimiento próximo: Cambio de aceite||

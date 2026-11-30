@@ -1,0 +1,25 @@
+MyCar
+QA
+? Volver
+Notificaciones
+Por gestionar: 10
+No leídas: 9
+Leídas: 2
+PENDIENTES (10)
+HISTORIAL
+Lectura
+Todas
+No leídas (9)
+Leídas (2)
+Categoría
+Mantenimiento
+SOAT
+Kilometraje
+Actualiza el kilometraje de tu vehículo
+QAB202 · Hyundai Accent
+Es momento de actualizar el kilometraje de tu Hyundai Accent en MyCar
+No leída
+Por gestionar
+QAA101 · Toyota Corolla
+Es momento de actualizar el kilometraje de tu Toyota Corolla en MyCar
+SOAT vencido

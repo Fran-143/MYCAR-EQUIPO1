@@ -1,0 +1,25 @@
+@startuml
+title BCE — RF16 Corregir kilometraje (modo compartido)
+actor Usuario
+boundary "I_ActualizarKilometraje" as I_ActualizarKilometraje
+boundary "I_VistaPreviaKilometraje" as I_VistaPreviaKilometraje
+control "C_ControlAlerta" as C_ControlAlerta
+control "C_ControlKilometraje" as C_ControlKilometraje
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ControlVehiculo" as C_ControlVehiculo
+entity "E_Alerta" as E_Alerta
+entity "E_CorreccionKilometraje" as E_CorreccionKilometraje
+entity "E_HistorialAlerta" as E_HistorialAlerta
+entity "E_Kilometraje" as E_Kilometraje
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_ActualizarKilometraje : verificarVehiculoUsuarioActivo(idUsuario,idVehiculo)
+I_ActualizarKilometraje -> I_VistaPreviaKilometraje : consultarVehiculoUsuario(idUsuario,idVehiculo)
+I_VistaPreviaKilometraje -> C_ControlAlerta : retornarDatosVehiculo(datosVehiculo)
+C_ControlAlerta -> C_ControlKilometraje : retornarVehiculoValidado(datosVehiculo)
+C_ControlKilometraje -> C_ControlValidacion : consultarUltimaLecturaEfectiva(idVehiculo)
+C_ControlValidacion -> C_ControlVehiculo : retornarUltimaLectura(kmPrevio,idLectura,version)
+C_ControlVehiculo -> E_Alerta : mostrarFormularioKmModoCorreccion(kmPrevio)
+E_Alerta -> E_CorreccionKilometraje : visualizarFormularioCorreccion(kmPrevio)
+E_CorreccionKilometraje -> E_HistorialAlerta : ingresarKmNuevoYContinuar(kmNuevo)
+E_HistorialAlerta -> E_Kilometraje : solicitarPrevalidacionCorreccion(idVehiculo,kmPrevio,kmNuevo
+@enduml

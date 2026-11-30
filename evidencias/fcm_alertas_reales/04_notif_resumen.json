@@ -1,0 +1,92 @@
+[
+    {
+        "cat":  "KILOMETRAJE",
+        "titulo":  "Actualiza el kilometraje de tu vehículo",
+        "cuerpo":  "Es momento de actualizar el kilometraje de tu Hyundai Accent en MyCar",
+        "estado":  null,
+        "idNotif":  552,
+        "idAlerta":  null,
+        "idVeh":  14
+    },
+    {
+        "cat":  "KILOMETRAJE",
+        "titulo":  "Actualiza el kilometraje de tu vehículo",
+        "cuerpo":  "Es momento de actualizar el kilometraje de tu Toyota Corolla en MyCar",
+        "estado":  null,
+        "idNotif":  551,
+        "idAlerta":  null,
+        "idVeh":  13
+    },
+    {
+        "cat":  "SOAT",
+        "titulo":  "SOAT vencido",
+        "cuerpo":  "El SOAT de QAC303 está vencido.",
+        "estado":  "VENCIDA",
+        "idNotif":  365,
+        "idAlerta":  42,
+        "idVeh":  15
+    },
+    {
+        "cat":  "SOAT",
+        "titulo":  "SOAT vencido",
+        "cuerpo":  "El SOAT de QAB202 está vencido.",
+        "estado":  "VENCIDA",
+        "idNotif":  364,
+        "idAlerta":  41,
+        "idVeh":  14
+    },
+    {
+        "cat":  "SOAT",
+        "titulo":  "Próximo vencimiento del SOAT",
+        "cuerpo":  "Faltan 30 días o menos para el vencimiento del SOAT de QAA101.",
+        "estado":  "PROXIMA",
+        "idNotif":  363,
+        "idAlerta":  40,
+        "idVeh":  13
+    },
+    {
+        "cat":  "MANTENIMIENTO",
+        "titulo":  "Mantenimiento próximo: Revisión de neumáticos",
+        "cuerpo":  "Se acerca el servicio. QAB202 · Revisión de neumáticos",
+        "estado":  "PROXIMA",
+        "idNotif":  341,
+        "idAlerta":  38,
+        "idVeh":  14
+    },
+    {
+        "cat":  "MANTENIMIENTO",
+        "titulo":  "Mantenimiento pendiente: Cambio de filtros",
+        "cuerpo":  "Corresponde realizar el servicio. QAA101 · Cambio de filtros",
+        "estado":  "PENDIENTE",
+        "idNotif":  339,
+        "idAlerta":  37,
+        "idVeh":  13
+    },
+    {
+        "cat":  "MANTENIMIENTO",
+        "titulo":  "Mantenimiento próximo: Mantenimiento general",
+        "cuerpo":  "Se acerca el servicio. QAC303 · Mantenimiento general",
+        "estado":  "PROXIMA",
+        "idNotif":  337,
+        "idAlerta":  36,
+        "idVeh":  15
+    },
+    {
+        "cat":  "MANTENIMIENTO",
+        "titulo":  "Mantenimiento próximo: Revisión de frenos",
+        "cuerpo":  "Se acerca el servicio. QAB202 · Revisión de frenos",
+        "estado":  "PROXIMA",
+        "idNotif":  336,
+        "idAlerta":  35,
+        "idVeh":  14
+    },
+    {
+        "cat":  "MANTENIMIENTO",
+        "titulo":  "Mantenimiento próximo: Cambio de aceite",
+        "cuerpo":  "Se acerca el servicio. QAA101 · Cambio de aceite",
+        "estado":  "PROXIMA",
+        "idNotif":  335,
+        "idAlerta":  34,
+        "idVeh":  13
+    }
+]

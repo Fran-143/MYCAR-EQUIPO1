@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IGestionUsuarios as I_GestionUsuarios
+  participant CAdministracionUsuar as C_AdministracionUsuarios
+  participant CControlValidacion as C_ControlValidacion
+  participant ESesion as E_Sesion
+  participant EUsuario as E_Usuario
+  U->>IGestionUsuarios: inicia RF59
+  IGestionUsuarios->>CAdministracionUsuar: solicita
+  CAdministracionUsuar->>ESesion: persiste/consulta
+  ESesion-->>CAdministracionUsuar: resultado
+  CAdministracionUsuar-->>IGestionUsuarios: respuesta
+  IGestionUsuarios-->>U: UI actualizada

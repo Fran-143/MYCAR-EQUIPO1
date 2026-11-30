@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IDetalleVehiculo as I_DetalleVehiculo
+  participant IEditarVehiculo as I_EditarVehiculo
+  participant CControlEdicionVehic as C_ControlEdicionVehiculo
+  participant CControlValidacion as C_ControlValidacion
+  participant ETIVE as E_TIVE
+  participant EVehiculo as E_Vehiculo
+  U->>IDetalleVehiculo: inicia RF11
+  IDetalleVehiculo->>CControlEdicionVehic: solicita
+  CControlEdicionVehic->>ETIVE: persiste/consulta
+  ETIVE-->>CControlEdicionVehic: resultado
+  CControlEdicionVehic-->>IDetalleVehiculo: respuesta
+  IDetalleVehiculo-->>U: UI actualizada

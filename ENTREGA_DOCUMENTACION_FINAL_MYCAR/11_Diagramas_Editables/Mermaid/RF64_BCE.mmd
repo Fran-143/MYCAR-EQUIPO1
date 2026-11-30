@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IMisIncidencias as I_MisIncidencias
+  participant CConsultaSoporte as C_ConsultaSoporte
+  participant CControlValidacion as C_ControlValidacion
+  participant EIncidencia as E_Incidencia
+  U->>IMisIncidencias: inicia RF64
+  IMisIncidencias->>CConsultaSoporte: solicita
+  CConsultaSoporte->>EIncidencia: persiste/consulta
+  EIncidencia-->>CConsultaSoporte: resultado
+  CConsultaSoporte-->>IMisIncidencias: respuesta
+  IMisIncidencias-->>U: UI actualizada

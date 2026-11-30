@@ -1,0 +1,20 @@
+{
+    "service":  "mycar-alertas-cron",
+    "worker":  "mycar-alertas-cron",
+    "accountHint":  "mycargrupo1.workers.dev",
+    "backend":  "https://mycar-backend-1dxi.onrender.com",
+    "evalModoVars":  "COMPLETO",
+    "cronTriggersEsperados":  [
+                                  "10 5 * * *",
+                                  "0 10 * * *"
+                              ],
+    "cronEvalUtc":  "10 5 * * *",
+    "cronPushUtc":  "0 10 * * *",
+    "evalPaths":  [
+                      "/api/v1/interno/alertas/evaluar-programadas",
+                      "/api/v1/interno/recordatorios-km/evaluar"
+                  ],
+    "pushPath":  "/api/v1/interno/push/despachar-recordatorios",
+    "runManualFuerza":  "SIMULAR",
+    "hint":  "POST /run → EVAL SIMULAR (RF23+RF43). POST /run-push → despacho. Crons Dashboard: 10 5 / 0 10 UTC."
+}

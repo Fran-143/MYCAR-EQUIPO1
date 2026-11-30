@@ -1,0 +1,17 @@
+﻿# BLOQUEO — sesión incorrecta en el Samsung
+
+## Hechos (evidencia en esta carpeta)
+- API cuenta prod (pruebas-alertas-prod-v34): perfil nombre = **QA MyCar**
+- Teléfono MyCar general v64 Perfil: **Fran Urbina** + correo Gmail (enmascarado en 28_perfil_texts_masked.txt)
+- Captura: 28_perfil.png
+- PushTokenSync en esa sesión: registro token OK + RF48 CONCEDIDO (25_sync_after_restart.txt)
+- POST /probar con cuenta QA/prod: HTTP 200 **tokens=0** (26_probar.json)
+  → el token del Samsung está asociado a Fran, no a QA MyCar
+
+## Qué necesito (una sola acción)
+1. En MyCar general v64 → Perfil → cerrar sesión
+2. Iniciar sesión con la cuenta de prueba cuyo nombre en perfil sea **QA MyCar** (no la cuenta Gmail personal)
+3. Avisar
+
+No se tecleará la contraseña por ADB.
+Tras el aviso se ejecutan /probar + pruebas FG/BG/recientes/lock/tap + Cloudflare.

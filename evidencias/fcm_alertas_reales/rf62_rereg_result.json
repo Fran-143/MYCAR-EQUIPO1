@@ -1,0 +1,20 @@
+{
+  "cupo": {
+    "plan": "PREMIUM",
+    "limite": 20,
+    "registrados": 2,
+    "puedeRegistrar": true
+  },
+  "status": 201,
+  "reg": {
+    "idOperacion": "61036a2e-b6aa-4f12-9aae-c560316eb088",
+    "idVehiculo": 32,
+    "placa": "QAC303",
+    "principal": false,
+    "kilometrajeActual": 100.0,
+    "idLecturaKm": 65,
+    "fechaLectura": "2026-11-25T19:53:15.542354Z",
+    "versionKm": 0
+  },
+  "idNuevo": 32
+}

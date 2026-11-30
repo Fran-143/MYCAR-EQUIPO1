@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IBandejaNotificacion as I_BandejaNotificaciones
+  participant CControlValidacion as C_ControlValidacion
+  participant CNotificaciones as C_Notificaciones
+  participant ENotificacion as E_Notificacion
+  U->>IBandejaNotificacion: inicia RF46
+  IBandejaNotificacion->>CControlValidacion: solicita
+  CControlValidacion->>ENotificacion: persiste/consulta
+  ENotificacion-->>CControlValidacion: resultado
+  CControlValidacion-->>IBandejaNotificacion: respuesta
+  IBandejaNotificacion-->>U: UI actualizada

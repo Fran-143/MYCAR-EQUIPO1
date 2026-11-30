@@ -1,0 +1,24 @@
+@startuml
+title BCE — RF42 Registrar imagen del vehículo
+actor Usuario
+boundary "I_ConfirmacionOperacion" as I_ConfirmacionOperacion
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_RegistrarImagenVehiculo" as I_RegistrarImagenVehiculo
+boundary "I_VistaPreviaImagen" as I_VistaPreviaImagen
+control "C_ControlDetalleVehiculo" as C_ControlDetalleVehiculo
+control "C_ControlImagenVehiculo" as C_ControlImagenVehiculo
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_ValidacionImagenVehiculo" as C_ValidacionImagenVehiculo
+control "ServicioGaleriaDispositivo" as ServicioGaleriaDispositivo
+entity "E_ImagenVehiculo" as E_ImagenVehiculo
+Usuario -> I_ConfirmacionOperacion : consultarImagenPrincipal(idVehiculo)
+I_ConfirmacionOperacion -> I_DetalleVehiculo : retornarEstadoImagen(PREDETERMINADA)
+I_DetalleVehiculo -> I_RegistrarImagenVehiculo : validarRegistroImagenDisponible(PREDETERMINADA,vehiculoActiv
+I_RegistrarImagenVehiculo -> I_VistaPreviaImagen : mostrarRegistroImagen()
+I_VistaPreviaImagen -> C_ControlDetalleVehiculo : visualizarRegistroImagen()
+C_ControlDetalleVehiculo -> C_ControlImagenVehiculo : seleccionarImagen()
+C_ControlImagenVehiculo -> C_ControlValidacion : solicitarSeleccionImagen()
+C_ControlValidacion -> C_ValidacionImagenVehiculo : abrirGaleriaImagenes()
+C_ValidacionImagenVehiculo -> ServicioGaleriaDispositivo : retornarImagenSeleccionada(imagen)
+ServicioGaleriaDispositivo -> E_ImagenVehiculo : mostrarVistaPrevia(imagen)
+@enduml

@@ -1,0 +1,21 @@
+@startuml
+title BCE — RF54 Registrar TIVE del vehículo
+actor Usuario
+boundary "I_DetalleTIVE" as I_DetalleTIVE
+boundary "I_DetalleVehiculo" as I_DetalleVehiculo
+boundary "I_RegistrarTIVE" as I_RegistrarTIVE
+control "C_ControlTIVE" as C_ControlTIVE
+entity "E_ImagenTIVE" as E_ImagenTIVE
+entity "E_TIVE" as E_TIVE
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_DetalleTIVE : solicitarRegistroTIVE(idVehiculo)
+I_DetalleTIVE -> I_DetalleVehiculo : consultarVehiculoConVIN()
+I_DetalleVehiculo -> I_RegistrarTIVE : retornarVehiculoYVin()
+I_RegistrarTIVE -> C_ControlTIVE : consultarTIVEExistentePorIdVehiculo()
+C_ControlTIVE -> E_ImagenTIVE : retornarIndicadorTIVE()
+E_ImagenTIVE -> E_TIVE : mostrarFormularioConVinSoloLectura()
+E_TIVE -> E_Vehiculo : ingresarDatosEImagenOpcional()
+E_Vehiculo -> I_DetalleTIVE : validarTiveVinMotorSerieYPlaca()
+I_DetalleTIVE -> I_DetalleVehiculo : validarCamposDocumentalesTIVE()
+I_DetalleVehiculo -> I_RegistrarTIVE : validarPatronesEstrictoTIVE()
+@enduml

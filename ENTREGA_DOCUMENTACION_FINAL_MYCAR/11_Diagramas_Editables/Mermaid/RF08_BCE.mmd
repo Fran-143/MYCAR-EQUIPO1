@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAutos as I_Autos
+  participant IConfirmacionRegistr as I_ConfirmacionRegistroVehiculo
+  participant IInicio as I_Inicio
+  participant CControlImagenVehicu as C_ControlImagenVehiculo
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlPlan as C_ControlPlan
+  participant CControlRegistroVehi as C_ControlRegistroVehiculo
+  participant EAsignacionPlan as E_AsignacionPlan
+  participant EKilometraje as E_Kilometraje
+  participant ERecordatorioKilomet as E_RecordatorioKilometraje
+  participant ETIVE as E_TIVE
+  U->>IAutos: inicia RF08
+  IAutos->>CControlImagenVehicu: solicita
+  CControlImagenVehicu->>EAsignacionPlan: persiste/consulta
+  EAsignacionPlan-->>CControlImagenVehicu: resultado
+  CControlImagenVehicu-->>IAutos: respuesta
+  IAutos-->>U: UI actualizada

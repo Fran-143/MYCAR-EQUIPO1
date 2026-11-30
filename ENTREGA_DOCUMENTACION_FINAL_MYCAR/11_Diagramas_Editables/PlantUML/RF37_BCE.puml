@@ -1,0 +1,19 @@
+@startuml
+title BCE — RF37 Marcar taller como favorito
+actor Usuario
+boundary "I_HistorialVehiculo" as I_HistorialVehiculo
+boundary "I_Inicio" as I_Inicio
+boundary "I_Taller" as I_Taller
+control "C_ControlTaller" as C_ControlTaller
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+entity "E_Taller" as E_Taller
+Usuario -> I_HistorialVehiculo : mostrarVistaHistorialVehiculo()
+I_HistorialVehiculo -> I_Inicio : visualizarVistaHistorialVehiculo()
+I_Inicio -> I_Taller : presionarPestanaTalleres()
+I_Taller -> C_ControlTaller : solicitarListaTalleres(idUsuario)
+C_ControlTaller -> C_ControlValidacion : consultarTalleresActivosPorUsuario(idUsuario)
+C_ControlValidacion -> C_Navegacion : retornarListaTalleres(listaTalleres)
+C_Navegacion -> E_Taller : mostrarListaTalleres(listaTalleres)
+E_Taller -> I_HistorialVehiculo : mostrarMenuAccionesTaller()
+@enduml

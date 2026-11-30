@@ -1,0 +1,15 @@
+WARNING:  SET LOCAL can only be used in transaction blocks
+NOTICE:  column "correo_verificado_utc" of relation "usuario" already exists, skipping
+WARNING:  SET LOCAL can only be used in transaction blocks
+NOTICE:  trigger "tg_rf21_bloquear_anular_con_alerta_activa" for relation "mycar.mantenimiento" does not exist, skipping
+NOTICE:  constraint "ck_alerta_categoria" of relation "alerta" does not exist, skipping
+NOTICE:  constraint "ck_alerta_categoria_coherencia" of relation "alerta" does not exist, skipping
+WARNING:  SET LOCAL can only be used in transaction blocks
+WARNING:  SET LOCAL can only be used in transaction blocks
+backend no arranco
+At C:\Proyectos\MyCarEquipo1-deploy-fcm-v63\scripts\rf23_recordatorios_aislados.ps1:154 char:3
++   throw "backend no arranco"
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (backend no arranco:String) [], RuntimeException
+    + FullyQualifiedErrorId : backend no arranco
+ 

@@ -1,0 +1,28 @@
+@startuml
+title BCE — RF53 Reactivar cuenta dentro de los 30 días calendario
+actor Usuario
+boundary "I_CredencialesRecuperacion" as I_CredencialesRecuperacion
+boundary "I_CuentaRecuperada" as I_CuentaRecuperada
+boundary "I_InformacionRecuperacionCuenta" as I_InformacionRecuperacionCuenta
+boundary "I_InicioSesion" as I_InicioSesion
+boundary "I_VerificarRecuperacionCuenta" as I_VerificarRecuperacionCuenta
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Navegacion" as C_Navegacion
+control "C_RecuperarCuenta" as C_RecuperarCuenta
+control "C_ValidacionCuenta" as C_ValidacionCuenta
+entity "E_CodigoRecuperacion" as E_CodigoRecuperacion
+entity "E_CorreoPendiente" as E_CorreoPendiente
+entity "E_EstadoCuenta" as E_EstadoCuenta
+entity "E_SolicitudEliminacion" as E_SolicitudEliminacion
+entity "E_Usuario" as E_Usuario
+Usuario -> I_CredencialesRecuperacion : iniciarProcesoRecuperacion()
+I_CredencialesRecuperacion -> I_CuentaRecuperada : mostrarCondicionesRecuperacion(30diasCalendario)
+I_CuentaRecuperada -> I_InformacionRecuperacionCuenta : visualizarInformacionRecuperacion()
+I_InformacionRecuperacionCuenta -> I_InicioSesion : seleccionarRecuperarCuenta()
+I_InicioSesion -> I_VerificarRecuperacionCuenta : solicitarFormularioCredenciales()
+I_VerificarRecuperacionCuenta -> C_ControlValidacion : mostrarFormularioCredenciales()
+C_ControlValidacion -> C_Navegacion : visualizarFormularioCredenciales()
+C_Navegacion -> C_RecuperarCuenta : ingresarCredenciales(correo,contrasena)
+C_RecuperarCuenta -> C_ValidacionCuenta : enviarCredencialesRecuperacion(datos)
+C_ValidacionCuenta -> E_CodigoRecuperacion : validarCredencialesRecuperacion(datos)
+@enduml

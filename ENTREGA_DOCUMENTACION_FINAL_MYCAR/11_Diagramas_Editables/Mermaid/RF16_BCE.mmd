@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IActualizarKilometra as I_ActualizarKilometraje
+  participant IVistaPreviaKilometr as I_VistaPreviaKilometraje
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlKilometraje as C_ControlKilometraje
+  participant CControlValidacion as C_ControlValidacion
+  participant CControlVehiculo as C_ControlVehiculo
+  participant EAlerta as E_Alerta
+  participant ECorreccionKilometra as E_CorreccionKilometraje
+  participant EHistorialAlerta as E_HistorialAlerta
+  participant EKilometraje as E_Kilometraje
+  U->>IActualizarKilometra: inicia RF16
+  IActualizarKilometra->>CControlAlerta: solicita
+  CControlAlerta->>EAlerta: persiste/consulta
+  EAlerta-->>CControlAlerta: resultado
+  CControlAlerta-->>IActualizarKilometra: respuesta
+  IActualizarKilometra-->>U: UI actualizada

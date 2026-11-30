@@ -1,0 +1,154 @@
+
+>             tickerText=MyCar
+              vis=0
+              contentView=null
+              bigContentView=null
+>                 android.title=String (MyCar)
+                  android.reduced.images=Boolean (true)
+                  android.subText=String (3795francescaurbi@gmail.com)
+                  pde_first_shown_time_ms=Long (0)
+>                 android.text=SpannableString (MyCar — código de verificación)
+                  android.progress=Integer (0)
+                  androidx.core.app.extra.COMPAT_TEMPLATE=String (androidx.core.app.NotificationCompat$BigTextStyle)
+                  android.progressMax=Integer (0)
+>                 android.bigText=SpannableString (MyCar — código de verificación
+> Tu código de verificación MyCar es: Hola:
+> Detectamos varios intentos fallidos de inicio de sesión en tu cuenta de MyCar.
+  Por seguridad, el acceso quedó bloqueado temporalmente.
+  Podrás volver a intentar a partir de: 2026-11-25T06:38:55.104669Z.
+> Si no reconoces esta actividad, contacta con Soporte MyCar.
+> Equipo de MyCar
+  Caduca en unos minutos. Si no solicitaste este código, ignora este correo.
+  )
+                  pde_first_expanded_time_ms=Long (0)
+>             tickerText=MyCar
+              vis=0
+              contentView=null
+              bigContentView=null
+>                 android.title=String (MyCar)
+                  android.reduced.images=Boolean (true)
+                  android.subText=String (3795francescaurbi@gmail.com)
+                  pde_first_shown_time_ms=Long (1795588321848)
+>                 android.text=SpannableString (MyCar — código de verificación)
+                  android.progress=Integer (0)
+                  androidx.core.app.extra.COMPAT_TEMPLATE=String (androidx.core.app.NotificationCompat$BigTextStyle)
+                  android.progressMax=Integer (0)
+>                 android.bigText=SpannableString (MyCar — código de verificación
+> Tu código de verificación MyCar es: Hola:
+> Detectamos varios intentos fallidos de inicio de sesión en tu cuenta de MyCar.
+  Por seguridad, el acceso quedó bloqueado temporalmente.
+  Podrás volver a intentar a partir de: 2026-11-25T06:38:55.104669Z.
+> Si no reconoces esta actividad, contacta con Soporte MyCar.
+> Equipo de MyCar
+  Caduca en unos minutos. Si no solicitaste este código, ignora este correo.
+  )
+                  pde_first_expanded_time_ms=Long (0)
+>     [12] 11-25 01:31:52.845 From = ETC, pkg = com.mycar.app, enabled= true
+  
+    Ranking Config:
+      mSignalExtractors.length = 10
+>       AppSettings: com.mycar.app.hotfix (10474) importance=DEFAULT userSet=true
+>         NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, mDescription=hasDescription , mImportance=3, 
+mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, 
+mLightColor=0, mVibrationPattern=null, mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, 
+mVibrationEnabled=true, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', 
+mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION 
+flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, 
+mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, mConversationId=null, 
+mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        AppSettings: com.google.android.overlay.modules.documentsui (15010016)
+        AppSettings: com.google.android.onetimeinitializer (10228)
+        AppSettings: com.samsung.android.app.settings.bixby (15001000)
+>       AppSettings: com.mycar.app (10473) importance=DEFAULT userSet=true
+>         NotificationChannel{mId='mycar_alertas', mName=Alertas MyCar, mDescription=hasDescription , mImportance=3, 
+mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, 
+mLightColor=0, mVibrationPattern=null, mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, 
+mVibrationEnabled=true, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', 
+mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION 
+flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, 
+mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=false, mOriginalImp=3, mParent=null, mConversationId=null, 
+mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+        AppSettings: com.samsung.android.app.updatecenter (10048) importance=DEFAULT userSet=false permission 
+[pre-grant=true isPreload=true isSigned=true] fixedImportance=true
+          NotificationChannel{mId='UPDATE', mName=Actualización de aplicaciones, mDescription=, mImportance=2, 
+mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, 
+mLightColor=0, mVibrationPattern=null, mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, 
+mVibrationEnabled=false, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', 
+mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION 
+flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, 
+mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=true, mOriginalImp=2, mParent=null, mConversationId=null, 
+mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+          NotificationChannel{mId='INSTALL_PAUSED', mName=Actualización en pausa, mDescription=, mImportance=4, 
+mBypassDnd=false, mLockscreenVisibility=-1000, mSound=content://settings/system/notification_sound, mLights=false, 
+mLightColor=0, mVibrationPattern=null, mVibrationEffect=null, mUserLockedFields=0, mUserVisibleTaskShown=false, 
+mVibrationEnabled=false, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', 
+mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_SONIFICATION 
+flags=0x800(FLAG_MUTE_HAPTIC)  tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, 
+mImportanceLockedByOEM=false, mImportanceLockedDefaultApp=true, mOriginalImp=4, mParent=null, mConversationId=null, 
+mDemoted=false, mImportantConvo=false, mLastNotificationUpdateTimeMs=0, mSoundMissingReason=0}
+>       com.samsung.android.audiomirroring/com.samsung.android.audiomirroring.service.NotificationListener:com.google.a
+ndroid.projection.gearhead/com.google.android.gearhead.notifications.SharedNotificationListenerManager$ListenerService:
+com.mycar.app/_:com.microsoft.appmanager/com.microsoft.mmx.agents.PhoneNotificationsListenerService:com.sec.android.app
+.launcher/com.android.launcher3.notification.NotificationListener:com.samsung.android.smartmirroring/com.samsung.androi
+d.smartmirroring.controller.NotificationService (user: 0 isPrimary: true)
+      Approved uids for user 0: [10224, 10144, 10208, 10473, 10141, 10047]
+         (user: 150 isPrimary: true)
+      Approved uids for user 150: []
+>       userId=0 value={com.spotify.music/com.spotify.superbird.controlothermedia.NotificationListener, 
+com.samsung.android.audiomirroring/com.samsung.android.audiomirroring.service.NotificationListener, com.google.android.
+projection.gearhead/com.google.android.gearhead.notifications.SharedNotificationListenerManager$ListenerService, 
+com.samsung.android.forest/com.samsung.android.forest.focus.manager.FocusModeService, com.mycar.app/_, 
+com.microsoft.appmanager/com.microsoft.mmx.agents.PhoneNotificationsListenerService, 
+com.sec.android.emergencylauncher/com.sec.android.emergencylauncher.launcher.service.BadgeNotificationListner, 
+com.sec.android.app.launcher/com.android.launcher3.notification.NotificationListener, 
+com.samsung.android.smartmirroring/com.samsung.android.smartmirroring.controller.NotificationService}
+        userId=150 value={}
+      All notification listeners (6) enabled for current profiles:
+        
+ComponentInfo{com.samsung.android.smartmirroring/com.samsung.android.smartmirroring.controller.NotificationService}
+>       ComponentInfo{com.mycar.app/_}
+        
+ComponentInfo{com.samsung.android.audiomirroring/com.samsung.android.audiomirroring.service.NotificationListener}
+        ComponentInfo{com.microsoft.appmanager/com.microsoft.mmx.agents.PhoneNotificationsListenerService}
+        ComponentInfo{com.google.android.projection.gearhead/com.google.android.gearhead.notifications.SharedNotificati
+onListenerManager$ListenerService}
+>       com.google.android.ext.services:com.microsoft.appmanager:com.samsung.android.smartmirroring:com.sec.android.app
+.launcher:com.spotify.music:com.samsung.android.forest:com.mycar.app:com.samsung.android.audiomirroring:com.google.andr
+oid.projection.gearhead (user: 0 isPrimary: false)
+      Approved uids for user 0: [10224, 10144, 10208, 10274, 10340, 1000, 10473, 10236, 10141, 10047]
+        com.google.android.ext.services: (user: 150 isPrimary: false)
+      Approved uids for user 150: [15010274]
+>       userId=0 value={com.whatsapp.w4b, com.healthapplines.healthsense.bloodsugarhub, 
+com.google.android.ext.services, com.microsoft.appmanager, eu.kanade.tachiyomi.extension.all.myreadingmanga, 
+com.google.android.trichromelibrary_666807033, com.callapp.contacts, com.samsung.android.smartmirroring, 
+com.snowcorp.stickerly.android, io.unorderly.structured, com.samsung.sree, com.amazinpro.to_do_list, 
+com.magistvpro2.peliculas.freeapp, com.google.android.trichromelibrary_683412233, com.prismtree.sponge, 
+ai.yourstep.yourstep, com.clarodrive.android, com.samsung.android.app.watchmanager, jp.co.sumzap.pj0014, 
+com.tripledot.woodoku, com.google.android.trichromelibrary_710306133, com.google.android.trichromelibrary_710308733, 
+com.amazon.dee.app, com.google.android.trichromelibrary_715108933, com.google.android.trichromelibrary_715109033, 
+com.google.android.trichromelibrary_715111833, pe.com.bn.app.bancodelanacion, com.nianticlabs.pokemongo, 
+pe.com.banBifBanking.icBanking.androidUI, com.block.juggle, eu.kanade.tachiyomi.animeextension.es.cuevana, 
+com.claro.claroclub, com.google.android.trichromelibrary_647813533, com.google.android.trichromelibrary_647818833, 
+com.google.android.apps.wellbeing, com.glgjing.money.manager.bookkeeping.meow, com.tunnelbear.android, 
+com.masterenglishprogram, com.ovpnspider, daily.planner.routine.habits, com.mycar.app/_, com.google.android.gms, 
+com.colorlover, com.google.android.trichromelibrary_672307433, com.google.android.trichromelibrary_672308633, 
+com.google.android.trichromelibrary_672310733, com.netflix.mediaclient, com.sec.android.app.launcher, 
+com.spotify.music, pe.gob.essalud.essapp.qa, com.sofia.inspira, com.nonsense.app, com.efectivadigital.appclientes, 
+com.samsung.android.forest, wtf.riedel.onesec, ibm.claro.appautoventa, com.samsung.android.voc, 
+com.samsung.android.audiomirroring, com.google.android.trichromelibrary_720406733, com.blackout.word, 
+com.sec.android.app.kidshome, downloader.vitmate.downloaderapp, com.samsung.android.app.notes, 
+com.samsung.android.app.spage, com.sec.android.emergencylauncher, com.google.android.projection.gearhead, 
+com.google.android.trichromelibrary_704907933, com.qooapp.qoohelper, com.google.android.trichromelibrary_694305033, 
+com.google.android.trichromelibrary_694305133, com.google.android.trichromelibrary_694312133, 
+com.master.triple3d.find, com.king.candycrushsaga, me.mycake, com.intsig.camscanner, 
+com.sec.android.app.launcher/com.android.launcher3.notification.NotificationListener, 
+com.mustardgames.police.bike.stunt.mega.ramp.impossibletracks, com.google.android.trichromelibrary_699803933, 
+com.google.android.trichromelibrary_699809533, com.google.android.trichromelibrary_699810833, 
+com.google.android.trichromelibrary_699810933, com.google.android.trichromelibrary_699813633, 
+games.spearmint.triplecrush, pe.com.rbt.android, co.brainly, com.disney.disneyplus, com.fugo.wow}
+        userId=150 value={com.google.android.ext.services, }
+      All condition providers (1) enabled for current profiles:
+        ComponentInfo{com.google.android.gms/com.google.android.location.settings.DrivingConditionProvider}
+
+
+

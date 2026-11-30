@@ -1,0 +1,14 @@
+@startuml
+title BCE — RF47 Marcar notificación como leída
+actor Usuario
+boundary "I_BandejaNotificaciones" as I_BandejaNotificaciones
+boundary "I_DestinoNotificacion" as I_DestinoNotificacion
+control "C_ControlValidacion" as C_ControlValidacion
+control "C_Notificaciones" as C_Notificaciones
+entity "E_Notificacion" as E_Notificacion
+Usuario -> I_BandejaNotificaciones : consultarNotificacionPropia()
+I_BandejaNotificaciones -> I_DestinoNotificacion : retornarNotificacionYDestino()
+I_DestinoNotificacion -> C_ControlValidacion : validarDestinoPermitido()
+C_ControlValidacion -> C_Notificaciones : marcarLeida(idNotificacion)
+C_Notificaciones -> E_Notificacion : confirmarMarcaLectura()
+@enduml

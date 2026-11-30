@@ -1,0 +1,20 @@
+@startuml
+title BCE — RF41 Compartir información pública del vehículo
+actor Usuario
+boundary "I_Autos" as I_Autos
+boundary "I_VistaPreviaCompartirVehiculo" as I_VistaPreviaCompartirVehiculo
+control "C_ControlCompartirVehiculo" as C_ControlCompartirVehiculo
+control "C_ControlImagenVehiculo" as C_ControlImagenVehiculo
+control "C_ControlValidacion" as C_ControlValidacion
+control "ServicioCompartirDispositivo" as ServicioCompartirDispositivo
+control "ServicioGeneradorPDF" as ServicioGeneradorPDF
+entity "E_Vehiculo" as E_Vehiculo
+Usuario -> I_Autos : consultarDatosPublicosVehiculo(idUsuario,idVehiculo)
+I_Autos -> I_VistaPreviaCompartirVehiculo : retornarDatosPublicosVehiculo(marca,modelo,anioFabricacion,t
+I_VistaPreviaCompartirVehiculo -> C_ControlCompartirVehiculo : solicitarImagenPrincipalPublica(idVehiculo)
+C_ControlCompartirVehiculo -> C_ControlImagenVehiculo : retornarImagenPublica(imagenPrincipal)
+C_ControlImagenVehiculo -> C_ControlValidacion : consolidarContenidoPublico(datosVehiculo,imagenPrincipal)
+C_ControlValidacion -> ServicioCompartirDispositivo : generarFichaVehiculoPDF(contenidoPublico)
+ServicioCompartirDispositivo -> ServicioGeneradorPDF : retornarPDFGenerado(archivoPDFTemporal)
+ServicioGeneradorPDF -> E_Vehiculo : mostrarVistaPreviaPDF(archivoPDFTemporal,WHATSAPP,CORREO)
+@enduml

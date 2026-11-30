@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant U as Usuario
+  participant IAlertasSOAT as I_AlertasSOAT
+  participant IAutos as I_Autos
+  participant IDetalleSOAT as I_DetalleSOAT
+  participant CControlAlerta as C_ControlAlerta
+  participant CControlNotificacion as C_ControlNotificacion
+  participant CControlSOAT as C_ControlSOAT
+  participant CControlValidacion as C_ControlValidacion
+  participant EAlerta as E_Alerta
+  participant EHistorialAlerta as E_HistorialAlerta
+  participant ENotificacion as E_Notificacion
+  participant ESOAT as E_SOAT
+  U->>IAlertasSOAT: inicia RF33
+  IAlertasSOAT->>CControlAlerta: solicita
+  CControlAlerta->>EAlerta: persiste/consulta
+  EAlerta-->>CControlAlerta: resultado
+  CControlAlerta-->>IAlertasSOAT: respuesta
+  IAlertasSOAT-->>U: UI actualizada
