@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-01  
 **Rama:** `cierre/rubrica-estandar-esperado`  
 **PR:** https://github.com/Fran-143/MYCAR-EQUIPO1/pull/73  
-**SHA FINAL:** *(rellenar tras commit tip de este cierre; ver §12)*  
+**SHA FINAL:** `ae9f1de367ca7f1f7916c5d1d8db68214f1d3547`  
 **Catálogo oficial:** 63 RF (numeración 1–66; ausentes RF26, RF49, RF57)
 
 ---
@@ -111,7 +111,7 @@ Severidades INFO/WARNING/ERROR/CRITICAL vía `OperacionCriticaLogger` + sanitiza
 | Ítem | Estado |
 |------|--------|
 | PR | https://github.com/Fran-143/MYCAR-EQUIPO1/pull/73 |
-| **SHA FINAL** | *(tip tras push de este cierre)* |
+| **SHA FINAL** | `ae9f1de367ca7f1f7916c5d1d8db68214f1d3547` |
 | Cadena previa | `…` → `ed58b8d` → `78341e42` → *(tip)* |
 | APK candidata | `dist/MyCar-1.0.36-cierre73-candidate.apk` |
 | SHA-256 candidata | `af2e9687f43d838be64ccf4dce6a3c1116545e14ae967a0b73d4b02690ad8f7e` |
