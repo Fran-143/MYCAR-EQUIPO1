@@ -52,7 +52,9 @@ Referencia oficial: [API keys](https://supabase.com/docs/guides/getting-started/
 - Deduplicación content-addressed; manifiestos cifrados; incompletos no se publican.
 - Tombstones solo tras inventario OK.
 - Retención 4+1 **fail-closed**: manifiesto/objeto retenido corrupto → `gc_aborted`, cero borrados.
-- Egress 250 MiB/run + 1 GiB/mes; tamaños mentirosos/desconocidos no bypassean; parciales/fallos/reintentos cuentan; meter persistido en cada `record`.
+- Descarga HTTP **por bloques** (`download_stream`): presupuesto antes (Content-Length) y durante (corte mid-stream); no materializa el objeto completo si excede.
+- Egress 250 MiB/run + 1 GiB/mes; parciales reales vía `on_chunk`; fallo sin cuerpo + size desconocido cobra `UNKNOWN_SIZE_FAIL_CHARGE` (1 MiB), nunca 1 byte.
+- Cabeceras: `sb_secret_*` → solo `apikey`; JWT `service_role` → `Authorization: Bearer` + `apikey` (docs oficiales).
 - ACL Windows: `--apply-acl` verifica con `icacls` o exit 5.
 - Dry-run / mutex / logs sin PII.
 
@@ -66,10 +68,10 @@ CI: `.github/workflows/mycar-supabase-storage-backup.yml` (sintéticos + age lab
 
 ```text
 py -3 scripts/ops/test_supabase_storage_backup.py -v
-Ran 33 tests ... OK
+Ran 38 tests ... OK
 ```
 
-Incluye anidación HTTP simulada, list failure, GC corrupto, age lab, HTTPS/redirects, egress underdeclared. Ver `BACKUP_SUPABASE_S2_EVIDENCIA.md`.
+Incluye stream por bloques, parciales, headers sb_secret/JWT, anidación HTTP, GC fail-closed, age lab. Ver `BACKUP_SUPABASE_S2_EVIDENCIA.md`.
 
 ---
 
