@@ -354,7 +354,17 @@ public class OutboxPushService {
     private boolean rf48Permite(long usuario, String categoria) {
         preferencias.asegurarFila(usuario);
         var pref = preferencias.consultar(usuario).orElse(null);
-        if (pref == null || !"CONCEDIDO".equalsIgnoreCase(pref.permisoDispositivo())) {
+        if (pref == null) {
+            return false;
+        }
+        String permiso = pref.permisoDispositivo();
+        // DENEGADO bloquea. CONCEDIDO permite.
+        // NO_SOLICITADO + token activo: mismo criterio estable pre-cierre (512cfeb0).
+        if ("DENEGADO".equalsIgnoreCase(permiso)) {
+            return false;
+        }
+        if (!"CONCEDIDO".equalsIgnoreCase(permiso)
+                && dispositivos.listarActivos(usuario, sender.proveedor()).isEmpty()) {
             return false;
         }
         return switch (categoria == null ? "" : categoria) {
