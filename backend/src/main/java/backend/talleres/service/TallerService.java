@@ -13,6 +13,7 @@ import backend.talleres.model.TallerYaVinculado;
 import backend.monitoreo.IdentificadorMonitoreo;
 import backend.monitoreo.OperacionCriticaLogger;
 import backend.monitoreo.OperacionCriticaLogger.Resultado;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.lang.Nullable;
@@ -30,6 +31,7 @@ public class TallerService {
     private final long idUsuarioPilotoDemo;
     private final TransactionTemplate txNueva;
 
+    @Autowired
     public TallerService(
             TallerDao dao,
             ValidadorTaller validador,
