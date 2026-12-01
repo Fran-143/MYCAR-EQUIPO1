@@ -46,6 +46,18 @@ SOLO_LECTURA = [
     ("RF25", "historial", "historial integral", "Consulta agregada"),
     ("RF28", "planes", "consultar planes", "Consulta catálogo planes"),
     ("RF30", "planes", "estado suscripción", "Consulta estado"),
+    (
+        "RF46",
+        "notificaciones",
+        "consultar bandeja notificaciones",
+        "Solo lectura; mutaciones de lectura RF47 en NotificacionInternaService",
+    ),
+    (
+        "RF50",
+        "inicio",
+        "consultar resumen inicio",
+        "Agregación solo-lectura en Android (HomeScreen); sin mutación BE; ops críticas en RF09/13/14/22/23/34/47",
+    ),
     ("RF52", "licencia", "consultar licencia", "Consulta sin mutación"),
     ("RF55", "tive", "consultar TIVE", "Consulta documental"),
     (
@@ -56,24 +68,6 @@ SOLO_LECTURA = [
     ),
     ("RF64", "soporte", "consultar incidencias", "Consulta bandeja"),
 ]
-
-RF50_PENDING = (
-    "RF50",
-    "inicio",
-    "agregar resumen inicio",
-    "NO",
-    "—",
-    "—",
-    "android/inicio (sin servicio agregación BE)",
-    "N/A",
-    "SI",
-    "cliente",
-    "Resumen vía múltiples APIs Android",
-    "N/A",
-    "SI",
-    "HomeScreen.kt; sin *ResumenInicio* en backend/src/main/java",
-    "PENDIENTE_IMPLEMENTACION",
-)
 
 
 def find_enclosing_method(content: str, pos: int) -> str:
@@ -181,16 +175,11 @@ def solo_lectura_rows() -> list[dict]:
     return rows
 
 
-def rf50_row() -> dict:
-    keys = HEADER
-    return dict(zip(keys, RF50_PENDING))
-
-
 def main() -> None:
     cubiertos = scan_calls()
     extras = solo_lectura_rows()
     ops = scan_filter_row()
-    all_rows = cubiertos + extras + [rf50_row()]
+    all_rows = list(cubiertos) + extras
     if ops:
         all_rows.append(ops)
 
