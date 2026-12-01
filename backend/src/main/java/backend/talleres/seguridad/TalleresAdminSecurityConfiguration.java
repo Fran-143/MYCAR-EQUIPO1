@@ -21,7 +21,13 @@ public class TalleresAdminSecurityConfiguration {
             HttpSecurity http, TallerAdminSecretAuthenticator authenticator) throws Exception {
         return http.securityMatcher("/api/v1/rf34/admin/**")
                 .authorizeHttpRequests(a -> a
+                        .requestMatchers(HttpMethod.GET, "/api/v1/rf34/admin/talleres-globales")
+                        .hasAuthority("ROLE_TALLER_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/rf34/admin/talleres-globales")
+                        .hasAuthority("ROLE_TALLER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/rf34/admin/talleres-globales/*/desactivar")
+                        .hasAuthority("ROLE_TALLER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/rf34/admin/talleres-globales/*/reactivar")
                         .hasAuthority("ROLE_TALLER_ADMIN")
                         .anyRequest().denyAll())
                 .csrf(AbstractHttpConfigurer::disable)

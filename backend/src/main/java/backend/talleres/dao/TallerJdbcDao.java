@@ -47,8 +47,7 @@ public class TallerJdbcDao implements TallerDao {
     @Override
     public List<Taller> listarActivos(long idUsuario, String filtroOrigen, long idUsuarioPilotoDemo) {
         String origen = filtroOrigen == null ? "TODOS" : filtroOrigen.trim().toUpperCase();
-        boolean verDemo = idUsuario > 0 && idUsuario == idUsuarioPilotoDemo;
-        // ASOCIADO solo con global ACTIVO; demos solo para piloto.
+        // ASOCIADO solo si admin lo tiene ACTIVO y no es demo. Piloto/demo no se mezcla en Mis talleres.
         if ("MANUAL".equals(origen)) {
             return jdbc.query("""
                     SELECT %s FROM mycar.taller t
@@ -67,9 +66,9 @@ public class TallerJdbcDao implements TallerDao {
                     JOIN mycar.taller_global g ON g.id_taller_global = t.id_taller_global
                     WHERE t.id_usuario = ? AND t.estado = 'ACTIVO' AND t.origen = 'ASOCIADO'
                       AND g.estado = 'ACTIVO'
-                      AND (COALESCE(g.es_demo, false) = false OR ?)
+                      AND COALESCE(g.es_demo, false) = false
                     ORDER BY t.favorito DESC, %s, t.id_taller
-                    """.formatted(COLS_T_ADMIN, ordenNombreAdmin), this::map, idUsuario, verDemo);
+                    """.formatted(COLS_T_ADMIN, ordenNombreAdmin), this::map, idUsuario);
         }
         return jdbc.query("""
                 SELECT %s FROM mycar.taller t
@@ -80,11 +79,11 @@ public class TallerJdbcDao implements TallerDao {
                     OR (
                       t.origen = 'ASOCIADO'
                       AND g.estado = 'ACTIVO'
-                      AND (COALESCE(g.es_demo, false) = false OR ?)
+                      AND COALESCE(g.es_demo, false) = false
                     )
                   )
                 ORDER BY t.favorito DESC, %s, t.id_taller
-                """.formatted(COLS_T_ADMIN, ordenNombreAdmin), this::map, idUsuario, verDemo);
+                """.formatted(COLS_T_ADMIN, ordenNombreAdmin), this::map, idUsuario);
     }
 
     @Override
@@ -149,7 +148,7 @@ public class TallerJdbcDao implements TallerDao {
     @Override
     public List<TallerGlobal> listarGlobalesActivos(long idUsuario, String busqueda, long idUsuarioPilotoDemo) {
         String q = busqueda == null ? "" : busqueda.trim();
-        boolean verDemo = idUsuario > 0 && idUsuario == idUsuarioPilotoDemo;
+        // Catálogo usuario: solo oficiales ACTIVO no demo (admin es la fuente).
         if (q.isEmpty()) {
             return jdbc.query("""
                     SELECT id_taller_global, nombre, telefono, correo, direccion, tiene_whatsapp,
@@ -157,9 +156,9 @@ public class TallerJdbcDao implements TallerDao {
                            COALESCE(es_demo, false) AS es_demo
                     FROM mycar.taller_global
                     WHERE estado = 'ACTIVO'
-                      AND (COALESCE(es_demo, false) = false OR ?)
+                      AND COALESCE(es_demo, false) = false
                     ORDER BY lower(nombre), id_taller_global
-                    """, this::mapGlobal, verDemo);
+                    """, this::mapGlobal);
         }
         String like = "%" + q.toUpperCase() + "%";
         return jdbc.query("""
@@ -168,10 +167,10 @@ public class TallerJdbcDao implements TallerDao {
                        COALESCE(es_demo, false) AS es_demo
                 FROM mycar.taller_global
                 WHERE estado = 'ACTIVO'
-                  AND (COALESCE(es_demo, false) = false OR ?)
+                  AND COALESCE(es_demo, false) = false
                   AND upper(nombre) LIKE ?
                 ORDER BY lower(nombre), id_taller_global
-                """, this::mapGlobal, verDemo, like);
+                """, this::mapGlobal, like);
     }
 
     @Override
@@ -278,10 +277,20 @@ public class TallerJdbcDao implements TallerDao {
 
     @Override
     public void sincronizarDesdeAdmin(long idUsuario, long idUsuarioPilotoDemo) {
-        boolean verDemo = idUsuario > 0 && idUsuario == idUsuarioPilotoDemo;
-        // 1) Admin INACTIVO / demo → ocultar
-        inactivarAsociadosObsoletos(idUsuario, idUsuarioPilotoDemo);
-        // 2) Admin ACTIVO + vínculo previo → reactivar y copiar datos
+        // Fuente de verdad = taller_global.estado. Demos NUNCA entran a Mis talleres.
+        // 1) Ocultar todo lo que admin no tiene ACTIVO (incl. INACTIVO / demo / huérfanos)
+        jdbc.update("""
+                UPDATE mycar.taller t
+                SET estado = 'INACTIVO', favorito = false, version_fila = version_fila + 1
+                WHERE t.id_usuario = ? AND t.origen = 'ASOCIADO' AND t.estado = 'ACTIVO'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM mycar.taller_global g
+                    WHERE g.id_taller_global = t.id_taller_global
+                      AND g.estado = 'ACTIVO'
+                      AND COALESCE(g.es_demo, false) = false
+                  )
+                """, idUsuario);
+        // 2) Admin ACTIVO (no demo) + vínculo previo → reactivar y copiar datos
         jdbc.update("""
                 UPDATE mycar.taller t
                 SET estado = 'ACTIVO',
@@ -304,9 +313,9 @@ public class TallerJdbcDao implements TallerDao {
                   AND t.origen = 'ASOCIADO'
                   AND t.id_taller_global = g.id_taller_global
                   AND g.estado = 'ACTIVO'
-                  AND (COALESCE(g.es_demo, false) = false OR ?)
-                """, idUsuario, verDemo);
-        // 3) Admin ACTIVO sin vínculo → crear ASOCIADO
+                  AND COALESCE(g.es_demo, false) = false
+                """, idUsuario);
+        // 3) Admin ACTIVO (no demo) sin vínculo → crear ASOCIADO
         jdbc.update("""
                 INSERT INTO mycar.taller (
                     id_usuario, nombre, telefono, correo, direccion, notas,
@@ -328,13 +337,13 @@ public class TallerJdbcDao implements TallerDao {
                     g.id_taller_global
                 FROM mycar.taller_global g
                 WHERE g.estado = 'ACTIVO'
-                  AND (COALESCE(g.es_demo, false) = false OR ?)
+                  AND COALESCE(g.es_demo, false) = false
                   AND NOT EXISTS (
                     SELECT 1 FROM mycar.taller t
                     WHERE t.id_usuario = ? AND t.id_taller_global = g.id_taller_global
                       AND t.origen = 'ASOCIADO'
                   )
-                """, idUsuario, idUsuario, verDemo, idUsuario);
+                """, idUsuario, idUsuario, idUsuario);
     }
 
     @Override
