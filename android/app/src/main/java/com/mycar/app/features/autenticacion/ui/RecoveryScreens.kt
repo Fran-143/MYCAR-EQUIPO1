@@ -230,7 +230,11 @@ private fun RecoveryCodeScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
             )
-            state.message?.let { Text(it, color = PerfilColors.Danger) }
+            state.message?.let { msg ->
+                val esInfo = state.errors.isEmpty() &&
+                    (msg.contains("Enviamos", ignoreCase = true) || msg.contains("código temporal", ignoreCase = true))
+                Text(msg, color = if (esInfo) PerfilColors.Teal else PerfilColors.Danger)
+            }
             Spacer(Modifier.weight(1f, fill = true))
             Button(
                 onClick = onVerify, enabled = !state.busy,

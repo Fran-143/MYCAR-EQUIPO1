@@ -21,9 +21,10 @@ object AuthGraph {
                 .retryOnConnectionFailure(true)
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .connectTimeout(20, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .callTimeout(45, TimeUnit.SECONDS)
+                .connectTimeout(25, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                // emitir OTP + Brevo puede superar 45s en cold start de Render
+                .callTimeout(75, TimeUnit.SECONDS)
                 .build()
             val retrofit = Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL)
                 .client(client).addConverterFactory(GsonConverterFactory.create()).build()

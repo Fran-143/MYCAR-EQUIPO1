@@ -99,13 +99,18 @@ public final class BrevoMailGateway implements MailGateway {
             }
             headers.put("IdempotencyKey", key);
         }
+        boolean recuperacion = StringUtils.hasText(idem) && idem.trim().startsWith("rf03/");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("sender", sender);
         body.put("to", List.of(to));
-        body.put("subject", "MyCar — código de verificación");
-        body.put("textContent",
-                "Tu código de verificación MyCar es: " + message.code() + "\n\n"
-                        + "Caduca en unos minutos. Si no solicitaste este código, ignora este correo.\n");
+        body.put("subject", recuperacion
+                ? "MyCar — Código de recuperación de contraseña"
+                : "MyCar — código de verificación");
+        body.put("textContent", recuperacion
+                ? "Tu código de recuperación MyCar es: " + message.code() + "\n\n"
+                    + "Caduca en 15 minutos. Si no solicitaste restablecer tu contraseña, ignora este correo.\n"
+                : "Tu código de verificación MyCar es: " + message.code() + "\n\n"
+                    + "Caduca en unos minutos. Si no solicitaste este código, ignora este correo.\n");
         if (!headers.isEmpty()) {
             body.put("headers", headers);
         }

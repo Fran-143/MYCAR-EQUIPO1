@@ -70,12 +70,16 @@ fun HomeScreen(estado: EstadoResumenInicio, onSeleccionar: (Long)->Unit,
         .verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=12.dp),
         verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_vehiculo_predeterminado_rf08),contentDescription=null,
-                tint=tinta,modifier=Modifier.size(36.dp))
+            Image(
+                painter = painterResource(R.drawable.mycar_brand_logo),
+                contentDescription = "MyCar",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+            )
             Text(buildAnnotatedString {
                 withStyle(SpanStyle(color=tinta,fontWeight=FontWeight.ExtraBold)) { append("My") }
                 withStyle(SpanStyle(color=acento,fontWeight=FontWeight.ExtraBold)) { append("Car") }
-            },fontSize=27.sp,modifier=Modifier.weight(1f))
+            },fontSize=27.sp,modifier=Modifier.weight(1f).padding(start=6.dp))
             val noLeidas by NotificacionesBadgeStore.noLeidas.collectAsStateWithLifecycle()
             IconButton(onClick=onNotificaciones) {
                 Box(contentAlignment = Alignment.TopEnd) {
