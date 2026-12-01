@@ -7,6 +7,9 @@ import backend.documentos.RutasDocumentoLicencia;
 import backend.licencia.api.dto.ContratoLicencia;
 import backend.licencia.dao.LicenciaJdbcDao;
 import backend.licencia.model.ErrorLicencia;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.notificaciones.service.NotificacionInternaService;
 import backend.soat.model.ErrorSoat;
 import backend.vehiculos.dao.OperacionVehiculoDao;
@@ -71,6 +74,7 @@ public class LicenciaService {
 
     @Transactional
     public ContratoLicencia.RegistrarResponse registrar(long usuario, ContratoLicencia.RegistrarRequest req) {
+        try {
         ValidadorLicencia.exigirRegistro(req);
         String huella = HuellaOperacionLicencia.registrar(usuario, req);
         boolean nueva = operaciones.reservar(req.idOperacion(), usuario, TIPO_REGISTRAR, huella);
@@ -114,6 +118,9 @@ public class LicenciaService {
             var resp = new ContratoLicencia.RegistrarResponse(
                     req.idOperacion(), id, ValidadorLicencia.estadoVigencia(req.fechaVencimiento(), hoy));
             confirmarOperacion(req.idOperacion(), usuario, TIPO_REGISTRAR, huella, resp);
+            OperacionCriticaLogger.info("licencia", "RF51", "registrar licencia",
+                    "Licencia registrada",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
             return resp;
         } catch (DataIntegrityViolationException ex) {
             throw new ErrorLicencia("LICENCIA_ACTUAL_EXISTE", "Ya tienes una licencia registrada.");
@@ -124,10 +131,17 @@ public class LicenciaService {
         } catch (DataAccessException ex) {
             throw new ErrorLicencia("LICENCIA_GUARDAR_FALLIDO", "No pudimos guardar la licencia. Inténtalo de nuevo");
         }
+        } catch (ErrorLicencia ex) {
+            OperacionCriticaLogger.warn("licencia", "RF51", "registrar licencia",
+                    "Registro rechazado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoLicencia.EditarResponse editar(long usuario, ContratoLicencia.EditarRequest req) {
+        try {
         ValidadorLicencia.exigirEditar(req);
         dao.bloquearLicenciaUsuario(usuario);
         var actual = dao.obtenerActual(usuario)
@@ -167,13 +181,24 @@ public class LicenciaService {
             reconciliarAlerta(usuario, actualizado.idLicencia(), actualizado.fechaVencimiento());
         }
         LocalDate hoy = dao.hoyLima();
-        return new ContratoLicencia.EditarResponse(
+        var respuesta = new ContratoLicencia.EditarResponse(
                 actualizado.idLicencia(), actualizado.versionFila(),
                 ValidadorLicencia.estadoVigencia(actualizado.fechaVencimiento(), hoy));
+        OperacionCriticaLogger.info("licencia", "RF51", "editar licencia",
+                "Licencia actualizada",
+                IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
+        return respuesta;
+        } catch (ErrorLicencia ex) {
+            OperacionCriticaLogger.warn("licencia", "RF51", "editar licencia",
+                    "Edición rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoLicencia.RenovarResponse renovar(long usuario, ContratoLicencia.RenovarRequest req) {
+        try {
         ValidadorLicencia.exigirRenovar(req);
         String huella = HuellaOperacionLicencia.renovar(usuario, req);
         boolean nueva = operaciones.reservar(req.idOperacion(), usuario, TIPO_RENOVAR, huella);
@@ -237,7 +262,16 @@ public class LicenciaService {
                 req.idOperacion(), req.idLicenciaAnterior(), idNuevo,
                 ValidadorLicencia.estadoVigencia(req.fechaVencimiento(), hoy));
         confirmarOperacion(req.idOperacion(), usuario, TIPO_RENOVAR, huella, resp);
+        OperacionCriticaLogger.info("licencia", "RF51", "renovar licencia",
+                "Licencia renovada",
+                IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
         return resp;
+        } catch (ErrorLicencia ex) {
+            OperacionCriticaLogger.warn("licencia", "RF51", "renovar licencia",
+                    "Renovación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional

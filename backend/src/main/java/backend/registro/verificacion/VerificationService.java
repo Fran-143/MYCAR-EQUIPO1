@@ -1,5 +1,7 @@
 package backend.registro.verificacion;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
 import backend.registro.*;
 import java.time.*;
 import java.util.*;
@@ -56,7 +58,8 @@ public final class VerificationService {
     public Result emit(Origin origin,Operation credential,UUID request,long revision,RegistrationCommand form) {
         Objects.requireNonNull(request);
         byte[] fp=crypto.fingerprint("EMITIR",revision,null,form,null);
-        return db.tx(()-> {
+        try {
+        Result result = db.tx(()-> {
             Row o=db.lockOrigin(origin.id());
             if(o==null||!crypto.matches(o.bytes("credencial_hash"),crypto.credential(origin.secret())))throw fail("ORIGEN_NO_AUTORIZADO");
             Row existing=db.operation(credential.id());
@@ -98,6 +101,14 @@ public final class VerificationService {
             db.update("UPDATE mycar.operacion_verificacion SET revision=revision+1 WHERE id_operacion=?",credential.id());
             return receipt(credential.id(),request,"EMITIR",emission,fp,"EMISION_CREADA",202,revision+1,null,now);
         });
+        registrarResultadoEmit(credential, result);
+        return result;
+        } catch (Failure ex) {
+            OperacionCriticaLogger.warn("registro", "RF01", "emitir verificación",
+                    "Emisión rechazada: " + ex.code(),
+                    IdentificadorMonitoreo.deProceso("rf01-emit"), OperacionCriticaLogger.Resultado.FALLO);
+            throw ex;
+        }
     }
     private record Context(Row origin,Row op,Row emission,Instant now) {}
     private Context lock(Operation credential,UUID target) {
@@ -134,7 +145,8 @@ public final class VerificationService {
     }
     public Result complete(Operation credential,UUID request,long revision,UUID emission,String code,RegistrationCommand form) {
         byte[] fp=crypto.fingerprint("COMPLETAR",revision,emission,form,code);
-        return db.tx(()-> {
+        try {
+        Result result = db.tx(()-> {
             db.receipt(credential.id(),request); // second read below is authoritative
             Context c=lock(credential,emission);
             Result repeated=replay(db.receipt(credential.id(),request),fp);if(repeated!=null)return repeated;
@@ -161,6 +173,14 @@ public final class VerificationService {
             policy.clearFailures(email.id("id_control"),c.now);
             return receipt(credential.id(),request,"COMPLETAR",emission,fp,"CUENTA_CREADA",201,revision+1,null,c.now);
         });
+        registrarResultadoComplete(credential, result);
+        return result;
+        } catch (Failure ex) {
+            OperacionCriticaLogger.warn("registro", "RF01", "completar verificación",
+                    "Completado rechazado: " + ex.code(),
+                    IdentificadorMonitoreo.deProceso("rf01-complete"), OperacionCriticaLogger.Resultado.FALLO);
+            throw ex;
+        }
     }
     public State state(Operation credential) {
         return db.tx(()-> {
@@ -173,6 +193,28 @@ public final class VerificationService {
         });
     }
     private Result result(String code,Row op,Row e,Instant block) {return new Result(code,op.id("id_operacion"),e==null?null:e.id("id_emision"),op.number("revision"),block);}
+
+    private static void registrarResultadoEmit(Operation credential, Result result) {
+        String id = IdentificadorMonitoreo.deProceso("rf01-op-" + credential.id());
+        if (result != null && "EMISION_CREADA".equals(result.code())) {
+            OperacionCriticaLogger.info("registro", "RF01", "emitir verificación",
+                    "Código de verificación emitido", id, OperacionCriticaLogger.Resultado.OK);
+        } else if (result != null) {
+            OperacionCriticaLogger.warn("registro", "RF01", "emitir verificación",
+                    "Emisión no completada: " + result.code(), id, OperacionCriticaLogger.Resultado.FALLO);
+        }
+    }
+
+    private static void registrarResultadoComplete(Operation credential, Result result) {
+        String id = IdentificadorMonitoreo.deProceso("rf01-op-" + credential.id());
+        if (result != null && "CUENTA_CREADA".equals(result.code())) {
+            OperacionCriticaLogger.info("registro", "RF01", "completar verificación",
+                    "Cuenta creada tras verificación", id, OperacionCriticaLogger.Resultado.OK);
+        } else if (result != null) {
+            OperacionCriticaLogger.warn("registro", "RF01", "completar verificación",
+                    "Registro no completado: " + result.code(), id, OperacionCriticaLogger.Resultado.FALLO);
+        }
+    }
 
     // Internal worker access: never a public API, no origin-admission bypass is provided.
     private Context workerLock(UUID emission) {

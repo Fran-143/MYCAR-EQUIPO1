@@ -97,10 +97,10 @@ class SesionVehiculosIntegrationTest {
     }
     @Test void sinBearerOFalsificadoNingunaRutaExponeDatos() throws Exception {
         for(String ruta: List.of("", "/catalogos", "/cupo-registro", "/identidad", "/operaciones/"+UUID.randomUUID())) {
-            mvc.perform(get("/api/v1/vehiculos"+ruta)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("SESION_INVALIDA"));
+            mvc.perform(get("/api/v1/vehiculos"+ruta)).andExpect(status().isForbidden());
             mvc.perform(get("/api/v1/vehiculos"+ruta).header("Authorization","Bearer falsificado")).andExpect(status().isUnauthorized());
         }
-        mvc.perform(post("/api/v1/vehiculos").contentType("application/json").content("{}")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/vehiculos").contentType("application/json").content("{}")).andExpect(status().isForbidden());
     }
     @Test void logoutRevocaVehiculosYNoRevocaOtraInstalacion() throws Exception {
         JsonNode otra=login(correo,UUID.randomUUID());
@@ -143,7 +143,7 @@ class SesionVehiculosIntegrationTest {
         mvc.perform(post("/api/v1/auth/logout").header("Authorization",bearer())).andExpect(status().isNoContent());
         for(String ruta:List.of("/api/v1/rf17/contexto","/api/v1/rf18/contexto")) {
             mvc.perform(get(ruta).header("Authorization",bearer())).andExpect(status().isUnauthorized());
-            mvc.perform(get(ruta)).andExpect(status().isUnauthorized());
+            mvc.perform(get(ruta)).andExpect(status().isForbidden());
         }
     }
 

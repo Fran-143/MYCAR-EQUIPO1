@@ -4,6 +4,9 @@ import backend.recordatorioskm.api.dto.ContratoRecordatoriosKm;
 import backend.recordatorioskm.dao.RecordatorioKmJdbcDao;
 import backend.recordatorioskm.domain.FrecuenciaRecordatorioKm;
 import backend.recordatorioskm.model.ErrorRecordatorioKm;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -36,14 +39,26 @@ public class RecordatorioKmService {
 
     @Transactional
     public ContratoRecordatoriosKm.ConfiguracionResponse actualizarGlobal(long idUsuario, String estadoRaw) {
+        try {
         String estado = normalizarEstado(estadoRaw);
         dao.actualizarEstadoGlobal(idUsuario, estado);
-        return consultar(idUsuario);
+        var respuesta = consultar(idUsuario);
+        OperacionCriticaLogger.info("recordatorioskm", "RF44", "actualizar estado global KM",
+                "Estado global de recordatorios KM actualizado",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        return respuesta;
+        } catch (ErrorRecordatorioKm ex) {
+            OperacionCriticaLogger.warn("recordatorioskm", "RF44", "actualizar estado global KM",
+                    "Actualización rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoRecordatoriosKm.PreferenciaVehiculoResponse guardarFrecuencia(
             long idUsuario, long idVehiculo, String frecuenciaRaw) {
+        try {
         var vehiculo = dao.vehiculoPropio(idUsuario, idVehiculo)
                 .orElseThrow(() -> new ErrorRecordatorioKm(
                         "VEHICULO_NO_ENCONTRADO", "No se encontró el vehículo en tu cuenta."));
@@ -66,12 +81,22 @@ public class RecordatorioKmService {
         dao.guardarFrecuencia(idVehiculo, frecuencia, fechaLectura, proximo);
         Instant ahora = Instant.now();
         boolean pendiente = !proximo.isAfter(ahora);
-        return new ContratoRecordatoriosKm.PreferenciaVehiculoResponse(
+        var respuesta = new ContratoRecordatoriosKm.PreferenciaVehiculoResponse(
                 idVehiculo,
                 frecuencia.codigo(),
                 FECHA_UI.format(proximoLima),
                 false,
                 pendiente);
+        OperacionCriticaLogger.info("recordatorioskm", "RF44", "configurar recordatorio KM",
+                "Frecuencia de recordatorio guardada",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        return respuesta;
+        } catch (ErrorRecordatorioKm ex) {
+            OperacionCriticaLogger.warn("recordatorioskm", "RF44", "configurar recordatorio KM",
+                    "Configuración rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** RF14 / RF16: recalcular desde la fecha efectiva de la lectura válida. */

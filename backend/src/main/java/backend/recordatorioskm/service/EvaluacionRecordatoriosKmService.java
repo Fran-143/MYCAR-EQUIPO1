@@ -1,5 +1,8 @@
 package backend.recordatorioskm.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.recordatorioskm.dao.RecordatorioKmJdbcDao;
 import backend.recordatorioskm.domain.FrecuenciaRecordatorioKm;
 import java.time.Instant;
@@ -28,6 +31,7 @@ public class EvaluacionRecordatoriosKmService {
 
     @Transactional
     public int evaluarPendientes() {
+        try {
         Instant ahora = Instant.now();
         int emitidas = 0;
         for (var row : dao.listarPendientesJob(ahora)) {
@@ -53,6 +57,15 @@ public class EvaluacionRecordatoriosKmService {
         if (emitidas > 0) {
             log.info("RF43: {} recordatorio(s) de kilometraje emitidos", emitidas);
         }
+        OperacionCriticaLogger.info("recordatorioskm", "RF44", "evaluar recordatorios KM",
+                emitidas > 0 ? emitidas + " recordatorio(s) emitidos" : "Evaluación sin emisiones",
+                IdentificadorMonitoreo.deProceso("rf44-evaluacion"), Resultado.OK);
         return emitidas;
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("recordatorioskm", "RF44", "evaluar recordatorios KM",
+                    "Evaluación de recordatorios falló",
+                    IdentificadorMonitoreo.deProceso("rf44-evaluacion"), Resultado.FALLO);
+            throw ex;
+        }
     }
 }

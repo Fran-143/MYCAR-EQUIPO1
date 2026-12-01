@@ -1,6 +1,9 @@
 package backend.vehiculos.service;
 
 import backend.fotos.FotoException;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.fotos.FotoVehiculoService;
 import backend.vehiculos.domain.ErrorRegistroVehiculo;
 import backend.vehiculos.dto.DatosDetalleVehiculo;
@@ -55,6 +58,7 @@ public class CompartirVehiculoPdfService {
 
     @Transactional(readOnly = true)
     public PdfGenerado generar(long idUsuarioAutenticado, long idVehiculo, boolean incluirFoto) {
+        try {
         DatosDetalleVehiculo detalle = consultas.consultarDetalle(idUsuarioAutenticado, idVehiculo);
         gate.exigirPermitido(idUsuarioAutenticado, idVehiculo, detalle.estadoVehiculo());
 
@@ -72,11 +76,21 @@ public class CompartirVehiculoPdfService {
             if (pdf == null || pdf.length == 0) {
                 throw new ErrorRegistroVehiculo("PDF_NO_GENERADO");
             }
-            return new PdfGenerado(pdf, "MyCar-vehiculo.pdf");
+            var generado = new PdfGenerado(pdf, "MyCar-vehiculo.pdf");
+            OperacionCriticaLogger.info("vehiculos", "RF41", "compartir vehículo",
+                    "PDF público generado",
+                    IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+            return generado;
         } catch (ErrorRegistroVehiculo ex) {
             throw ex;
         } catch (Exception ex) {
             throw new ErrorRegistroVehiculo("PDF_NO_GENERADO");
+        }
+        } catch (ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("vehiculos", "RF41", "compartir vehículo",
+                    "PDF no generado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuarioAutenticado), Resultado.FALLO);
+            throw ex;
         }
     }
 

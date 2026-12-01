@@ -6,6 +6,9 @@ import backend.documentos.RutasDocumentoSoporte;
 import backend.soporte.api.dto.ContratoSoporte;
 import backend.soporte.dao.SoporteJdbcDao;
 import backend.soporte.model.ErrorSoporte;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.tive.dao.TiveJdbcDao;
 import backend.vehiculos.dao.OperacionVehiculoDao;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -77,6 +80,7 @@ public class SoporteService {
     public ContratoSoporte.CrearResponse crearCorreccionVin(
             long usuario, UUID idOperacion, long idVehiculo, String vinPropuestoRaw, String motivoRaw,
             String contentType, String nombreOriginal, byte[] bytes) {
+        try {
         ValidadorSoporte.exigirIdOperacion(idOperacion);
         String motivo = ValidadorSoporte.motivo(motivoRaw);
         ValidadorSoporte.validarEvidenciaOpcional(contentType, bytes);
@@ -155,12 +159,21 @@ public class SoporteService {
             dao.insertarEvento(id, null, "PENDIENTE", usuario, "Solicitud creada por el titular");
             var resp = new ContratoSoporte.CrearResponse(idOperacion, codigo, "PENDIENTE");
             confirmar(idOperacion, usuario, OP_VIN, huella, resp);
+            OperacionCriticaLogger.info("soporte", "RF66", "solicitar corrección VIN",
+                    "Solicitud de corrección VIN creada",
+                    IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
             return resp;
         } catch (DataIntegrityViolationException ex) {
             if (key != null) {
                 try { almacenamiento.borrarLogicoHuerfano(key); } catch (Exception ignored) { }
             }
             throw new ErrorSoporte("SOLICITUD_ABIERTA", "Ya existe una solicitud abierta para este vehículo.");
+        }
+        } catch (ErrorSoporte ex) {
+            OperacionCriticaLogger.warn("soporte", "RF66", "solicitar corrección VIN",
+                    "Solicitud no registrada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
         }
     }
 
@@ -169,6 +182,7 @@ public class SoporteService {
             long usuario, UUID idOperacion, String categoriaRaw, String temaOtroRaw,
             String asuntoRaw, String descripcionRaw,
             String contentType, String nombreOriginal, byte[] bytes) {
+        try {
         ValidadorSoporte.exigirIdOperacion(idOperacion);
         String categoria = ValidadorIncidenciaGeneral.categoria(categoriaRaw);
         String temaOtro = ValidadorIncidenciaGeneral.temaOtro(categoria, temaOtroRaw);
@@ -226,12 +240,21 @@ public class SoporteService {
             dao.insertarEvento(id, null, "PENDIENTE", usuario, "Incidencia registrada por el usuario");
             var resp = new ContratoSoporte.CrearResponse(idOperacion, codigo, "PENDIENTE");
             confirmar(idOperacion, usuario, OP_GENERAL, huella, resp);
+            OperacionCriticaLogger.info("soporte", "RF63", "reportar incidencia",
+                    "Incidencia general registrada",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
             return resp;
         } catch (DataIntegrityViolationException ex) {
             if (key != null) {
                 try { almacenamiento.borrarLogicoHuerfano(key); } catch (Exception ignored) { }
             }
             throw new ErrorSoporte("CONFLICTO", "No se pudo registrar la incidencia. Intenta de nuevo.");
+        }
+        } catch (ErrorSoporte ex) {
+            OperacionCriticaLogger.warn("soporte", "RF63", "reportar incidencia",
+                    "Incidencia no registrada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
         }
     }
 
@@ -321,6 +344,7 @@ public class SoporteService {
 
     @Transactional
     public ContratoSoporte.AccionResponse aprobar(long adminId, String codigo) {
+        try {
         var fila = dao.bloquearPorCodigo(codigo)
                 .orElseThrow(() -> new ErrorSoporte("SOLICITUD_NO_ENCONTRADA", "Solicitud no encontrada."));
         exigirTipo(fila, TIPO_VIN);
@@ -359,7 +383,17 @@ public class SoporteService {
         }
         dao.insertarEvento(fila.idSolicitud(), "EN_REVISION", "APROBADA", adminId,
                 "VIN actualizado a " + fila.vinPropuesto());
-        return new ContratoSoporte.AccionResponse(codigo, "APROBADA", fila.versionFila() + 1);
+        var respuesta = new ContratoSoporte.AccionResponse(codigo, "APROBADA", fila.versionFila() + 1);
+        OperacionCriticaLogger.info("soporte", "RF66", "aprobar corrección VIN",
+                "Corrección de VIN aprobada",
+                IdentificadorMonitoreo.deProceso("rf66-vin"), Resultado.OK);
+        return respuesta;
+        } catch (ErrorSoporte ex) {
+            OperacionCriticaLogger.warn("soporte", "RF66", "aprobar corrección VIN",
+                    "Aprobación no completada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(adminId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
@@ -381,6 +415,7 @@ public class SoporteService {
 
     @Transactional
     public ContratoSoporte.AccionResponse iniciarAtencionGeneral(long adminId, String codigo, String observacionRaw) {
+        try {
         String obs = ValidadorIncidenciaGeneral.observacionOpcional(observacionRaw);
         var fila = dao.bloquearPorCodigo(codigo)
                 .orElseThrow(() -> new ErrorSoporte("SOLICITUD_NO_ENCONTRADA", "Solicitud no encontrada."));
@@ -395,11 +430,22 @@ public class SoporteService {
                 ? "Atención iniciada"
                 : obs;
         dao.insertarEvento(fila.idSolicitud(), "ACEPTADA", "EN_PROCESO", adminId, eventoObs);
-        return new ContratoSoporte.AccionResponse(codigo, "EN_PROCESO", fila.versionFila() + 1);
+        var respuesta = new ContratoSoporte.AccionResponse(codigo, "EN_PROCESO", fila.versionFila() + 1);
+        OperacionCriticaLogger.info("soporte", "RF61", "iniciar atención incidencia",
+                "Atención de incidencia iniciada",
+                IdentificadorMonitoreo.deProceso("rf61-" + codigo), Resultado.OK);
+        return respuesta;
+        } catch (ErrorSoporte ex) {
+            OperacionCriticaLogger.warn("soporte", "RF61", "iniciar atención incidencia",
+                    "Inicio de atención no completado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(adminId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoSoporte.AccionResponse terminarGeneral(long adminId, String codigo, String respuestaRaw) {
+        try {
         String respuesta = ValidadorIncidenciaGeneral.respuestaAdmin(respuestaRaw);
         var fila = dao.bloquearPorCodigo(codigo)
                 .orElseThrow(() -> new ErrorSoporte("SOLICITUD_NO_ENCONTRADA", "Solicitud no encontrada."));
@@ -412,11 +458,22 @@ public class SoporteService {
         }
         dao.cerrarIncidenciaGeneral(fila.idSolicitud(), respuesta);
         dao.insertarEvento(fila.idSolicitud(), "EN_PROCESO", "RESUELTA", adminId, respuesta);
-        return new ContratoSoporte.AccionResponse(codigo, "RESUELTA", fila.versionFila() + 1);
+        var accion = new ContratoSoporte.AccionResponse(codigo, "RESUELTA", fila.versionFila() + 1);
+        OperacionCriticaLogger.info("soporte", "RF61", "terminar atención incidencia",
+                "Atención de incidencia finalizada",
+                IdentificadorMonitoreo.deProceso("rf61-" + codigo), Resultado.OK);
+        return accion;
+        } catch (ErrorSoporte ex) {
+            OperacionCriticaLogger.warn("soporte", "RF61", "terminar atención incidencia",
+                    "Cierre de atención no completado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(adminId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoSoporte.AccionResponse rechazarGeneral(long adminId, String codigo, String motivoRaw) {
+        try {
         String motivo = ValidadorIncidenciaGeneral.motivoRechazo(motivoRaw);
         var fila = dao.bloquearPorCodigo(codigo)
                 .orElseThrow(() -> new ErrorSoporte("SOLICITUD_NO_ENCONTRADA", "Solicitud no encontrada."));
@@ -435,7 +492,17 @@ public class SoporteService {
         }
         dao.cerrarIncidenciaGeneral(fila.idSolicitud(), null);
         dao.insertarEvento(fila.idSolicitud(), ant, "RECHAZADA", adminId, motivo);
-        return new ContratoSoporte.AccionResponse(codigo, "RECHAZADA", fila.versionFila() + 1);
+        var accion = new ContratoSoporte.AccionResponse(codigo, "RECHAZADA", fila.versionFila() + 1);
+        OperacionCriticaLogger.info("soporte", "RF61", "rechazar atención incidencia",
+                "Incidencia rechazada",
+                IdentificadorMonitoreo.deProceso("rf61-" + codigo), Resultado.OK);
+        return accion;
+        } catch (ErrorSoporte ex) {
+            OperacionCriticaLogger.warn("soporte", "RF61", "rechazar atención incidencia",
+                    "Rechazo no completado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(adminId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private static void exigirTipo(SoporteJdbcDao.FilaSolicitud fila, String tipo) {

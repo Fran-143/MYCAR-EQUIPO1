@@ -35,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named="MYCAR_RF02_TEST_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/mycar_rf02_test_[a-z0-9_]+")
 @SpringBootTest(properties={"spring.config.import=optional:classpath:rf02-no-local-env.properties",
         "mycar.registro.privacidad.version-vigente=FIXTURE-NO-LEGAL",
+        "mycar.auth.login-auto-alta=false",
         "mycar.mfa.enabled=true",
         "logging.level.org.springframework.boot.autoconfigure.security=ERROR"})
 @AutoConfigureMockMvc(print=MockMvcPrint.NONE)
@@ -56,7 +57,6 @@ class MfaAdminIntegrationTest {
         p.add("mycar.mfa.key-id",()->"v1");
         p.add("mycar.mfa.bootstrap-secret",()->"local-bootstrap-secret");
         p.add("mycar.mfa.bootstrap-enabled",()->"true");
-        p.add("mycar.auth.login-auto-alta",()->"true");
     }
 
     @Autowired MockMvc mvc;
@@ -66,6 +66,10 @@ class MfaAdminIntegrationTest {
     @Autowired @Qualifier("registrationPasswordEncoder") PasswordEncoder passwords;
 
     @BeforeEach void clean(){
+        assertTrue(jdbc.queryForObject("SELECT current_database()",String.class).startsWith("mycar_rf02_test_"));
+        String signingKey=System.getenv("MYCAR_RF02_TEST_SIGNING_KEY");
+        assertNotNull(signingKey, "MYCAR_RF02_TEST_SIGNING_KEY");
+        assertTrue(signingKey.length()>=32, "JWT signing key too short");
         for(String table:new String[]{"mfa_auditoria","mfa_codigo_recuperacion","mfa_desafio","mfa_configuracion","sesion","intento_login_fallido","preferencia_notificacion","config_recordatorio_km_usuario","suscripcion","usuario"})
             jdbc.update("DELETE FROM mycar."+table);
         registration.register(new RegistrationCommand("Ada","Admin",EMAIL,LocalDate.of(1990,1,1),PASSWORD,PASSWORD,true,"FIXTURE-NO-LEGAL"));
@@ -152,6 +156,8 @@ class MfaAdminIntegrationTest {
                 .contentType("application/json")
                 .content(json.writeValueAsBytes(Map.of("desafioId",desafio2,"codigo","000000"))))
                 .andExpect(status().isUnauthorized());
+        // Evitar STEP_REUSED: el enroll ya consumió el paso TOTP de la ventana actual.
+        jdbc.update("UPDATE mycar.mfa_configuracion SET ultimo_paso_aceptado=NULL WHERE id_usuario=(SELECT id_usuario FROM mycar.usuario WHERE lower(correo)=lower(?))",EMAIL);
         // TOTP ok
         JsonNode ok=json.readTree(mvc.perform(post("/api/v1/auth/mfa/verificar").header("Authorization","Bearer "+challenge2)
                 .contentType("application/json")
@@ -183,13 +189,13 @@ class MfaAdminIntegrationTest {
         assertThrows(MfaFailure.class,disabled::exigir);
     }
 
-    private static String currentTotp(String secretBase32)throws Exception{
-        TotpService svc=new TotpService();
-        // Use same decode path as service by generating via eatthepath with decoded key from verify helper:
+    private String currentTotp(String secretBase32)throws Exception{
         TimeBasedOneTimePasswordGenerator gen=new TimeBasedOneTimePasswordGenerator(Duration.ofSeconds(30),6);
         byte[] key=decode32(secretBase32);
         SecretKey sk=new SecretKeySpec(key,gen.getAlgorithm());
-        return String.format("%06d",gen.generateOneTimePassword(sk,Instant.now()));
+        Instant now=jdbc.queryForObject("SELECT clock_timestamp()",java.sql.Timestamp.class).toInstant();
+        long step=now.getEpochSecond()/30;
+        return String.format("%06d",gen.generateOneTimePassword(sk,Instant.ofEpochSecond(step*30)));
     }
     private static byte[] decode32(String encoded){
         String s=encoded.trim().toUpperCase().replace("=","");

@@ -39,7 +39,7 @@ class V26IsolatedMigrationTest {
 
         Flyway fw = Flyway.configure().dataSource(url, user, pass)
                 .schemas("mycar").defaultSchema("mycar")
-                .locations("classpath:db/mvp").cleanDisabled(true).load();
+                .locations("classpath:db/mvp").cleanDisabled(true).target("26").load();
         assertEquals(1, fw.migrate().migrationsExecuted, "solo V26");
         assertEquals("26", fw.info().current().getVersion().toString());
 

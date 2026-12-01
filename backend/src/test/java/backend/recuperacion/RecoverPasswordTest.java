@@ -9,10 +9,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -27,6 +31,21 @@ class RecoverPasswordTest {
     private final AtomicReference<String> lastCode = new AtomicReference<>();
     private static final Instant NOW = Instant.parse("2026-11-05T15:00:00Z");
 
+    @SuppressWarnings("unchecked")
+    private static TransactionTemplate immediateTx() {
+        TransactionTemplate tx = mock(TransactionTemplate.class);
+        when(tx.execute(any(TransactionCallback.class))).thenAnswer(inv -> {
+            TransactionCallback<Object> cb = inv.getArgument(0);
+            return cb.doInTransaction(mock(TransactionStatus.class));
+        });
+        doAnswer(inv -> {
+            Consumer<TransactionStatus> action = inv.getArgument(0);
+            action.accept(mock(TransactionStatus.class));
+            return null;
+        }).when(tx).executeWithoutResult(any());
+        return tx;
+    }
+
     @BeforeEach
     void setUp() {
         ObjectProvider<DevMailGateway> provider = mock(ObjectProvider.class);
@@ -39,7 +58,8 @@ class RecoverPasswordTest {
         SesionRevocacion sesiones = mock(SesionRevocacion.class);
         ObjectProvider<backend.localtest.SimulatedMailInbox> inbox = mock(ObjectProvider.class);
         when(inbox.getIfAvailable()).thenReturn(null);
-        service = new RecoverPassword(store, encoder, mail, provider, inbox, restriccion, sesiones, true);
+        service = new RecoverPassword(store, encoder, mail, provider, inbox, restriccion, sesiones,
+                immediateTx(), true);
         when(store.now()).thenReturn(NOW);
         when(store.findLatest(anyLong())).thenReturn(Optional.empty());
     }
@@ -120,7 +140,8 @@ class RecoverPasswordTest {
         SesionRevocacion sesiones = mock(SesionRevocacion.class);
         ObjectProvider<backend.localtest.SimulatedMailInbox> inbox = mock(ObjectProvider.class);
         when(inbox.getIfAvailable()).thenReturn(null);
-        service = new RecoverPassword(store, encoder, failing, provider, inbox, restriccion, sesiones, false);
+        service = new RecoverPassword(store, encoder, failing, provider, inbox, restriccion, sesiones,
+                immediateTx(), false);
         when(store.findByEmail("ana@example.com"))
                 .thenReturn(Optional.of(new RecoveryStore.Account(7L, "ana@example.com", "ACTIVA",
                         encoder.encode("ViejaClave1!"))));
@@ -140,7 +161,8 @@ class RecoverPasswordTest {
         SesionRevocacion sesiones = mock(SesionRevocacion.class);
         ObjectProvider<backend.localtest.SimulatedMailInbox> inbox = mock(ObjectProvider.class);
         when(inbox.getIfAvailable()).thenReturn(null);
-        service = new RecoverPassword(store, encoder, uncertain, provider, inbox, restriccion, sesiones, false);
+        service = new RecoverPassword(store, encoder, uncertain, provider, inbox, restriccion, sesiones,
+                immediateTx(), false);
         when(store.findByEmail("ana@example.com"))
                 .thenReturn(Optional.of(new RecoveryStore.Account(7L, "ana@example.com", "ACTIVA",
                         encoder.encode("ViejaClave1!"))));

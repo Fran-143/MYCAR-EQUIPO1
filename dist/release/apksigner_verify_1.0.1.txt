@@ -1,0 +1,30 @@
+apksigner.bat : WARNING: A restricted method in java.lang.System has been called
+At line:36 char:1
++ & $apksigner verify --print-certs -v $rel 2>&1 | Select-Object -First ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: A rest...has been called:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module 
+(file:/C:/Users/3795f/AppData/Local/Android/Sdk/build-tools/36.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=MyCar Release, OU=MyCar, O=MyCar, L=Lima, ST=Lima, C=PE
+Signer #1 certificate SHA-256 digest: b71e6b47bfd91d741433287d5750ca75d2f5909317ceaf6d88b9717b574345fd
+Signer #1 certificate SHA-1 digest: a3b2d864ccdceda5db02051b7d61a822b9c07efb
+Signer #1 certificate MD5 digest: 9533a5775b65664d6373f151f69d615d
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 710f27a5a51f423bd4626ea16b01224cbf4f954d86296388c06c22441238b831
+Signer #1 public key SHA-1 digest: 11f606fd5700d81d2624538dd90420a516b374c6
+Signer #1 public key MD5 digest: 480dd2fdf27970e370f606055527276b
+

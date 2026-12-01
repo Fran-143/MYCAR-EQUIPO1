@@ -3,6 +3,9 @@ package backend.cierresesion;
 import backend.autenticacion.AuthenticationFailure;
 import backend.autenticacion.AuthenticationStore;
 import backend.autenticacion.SessionCredentials;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -27,6 +30,7 @@ public class CloseSession {
     public void close(String accessToken){
         // Reuse RF02 signature/issuer/audience/expiry verification. No JWT implementation is duplicated.
         var proof=credentials.verify(accessToken);
+        try {
         tx.executeWithoutResult(status->{
             // Same lock order as login/renewal. Never choose a session from a free client ID.
             var account=sessions.lockAccount(proof.userId()).orElseThrow(AuthenticationFailure::session);
@@ -43,5 +47,14 @@ public class CloseSession {
                 throw AuthenticationFailure.session();
         });
         // The API may confirm success only after this transaction has committed.
+        OperacionCriticaLogger.info("autenticacion", "RF06", "cerrar sesión",
+                "Sesión cerrada",
+                IdentificadorMonitoreo.deUsuario(proof.userId()), Resultado.OK);
+        } catch (AuthenticationFailure ex) {
+            OperacionCriticaLogger.warn("autenticacion", "RF06", "cerrar sesión",
+                    "Cierre de sesión no completado",
+                    IdentificadorMonitoreo.deProceso("rf06-cierre"), Resultado.FALLO);
+            throw ex;
+        }
     }
 }

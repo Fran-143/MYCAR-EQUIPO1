@@ -1,6 +1,9 @@
 package backend.catalogos.service;
 
 import backend.catalogos.CatalogoException;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.catalogos.dao.CatalogoAuditoriaDao;
 import backend.catalogos.dao.TipoMantenimientoAdminDao;
 import backend.catalogos.dao.TipoMantenimientoAdminDao.TipoFila;
@@ -32,6 +35,7 @@ public class TipoMantenimientoAdminService {
 
     @Transactional
     public Map<String, Object> crear(long idAdmin, String nombreRaw) {
+        try {
         String nombre = exigirNombre(nombreRaw);
         if (dao.existeNombreNorm(nombre, null)) {
             throw CatalogoException.conflict("Ya existe un tipo con ese nombre.");
@@ -44,14 +48,25 @@ public class TipoMantenimientoAdminService {
             TipoFila fila = dao.insertar(codigo, nombre, idAdmin);
             auditoria.registrar("TIPO_MANTENIMIENTO", fila.id(), "CREAR", null,
                     fila.codigo() + "|" + fila.nombre(), idAdmin, "OK");
-            return dao.toMap(fila);
+            var map = dao.toMap(fila);
+            OperacionCriticaLogger.info("catalogos", "RF62", "crear tipo mantenimiento",
+                    "Tipo de mantenimiento creado",
+                    IdentificadorMonitoreo.deEntidad("tpo", fila.id()), Resultado.OK);
+            return map;
         } catch (DataIntegrityViolationException ex) {
             throw CatalogoException.conflict("Ya existe un tipo con ese nombre o código.");
+        }
+        } catch (CatalogoException ex) {
+            OperacionCriticaLogger.warn("catalogos", "RF62", "crear tipo mantenimiento",
+                    "Creación no completada",
+                    IdentificadorMonitoreo.deUsuario(idAdmin), Resultado.FALLO);
+            throw ex;
         }
     }
 
     @Transactional
     public Map<String, Object> editar(long idAdmin, long id, String nombreRaw) {
+        try {
         TipoFila actual = dao.porId(id)
                 .orElseThrow(() -> CatalogoException.notFound("Tipo de mantenimiento no encontrado."));
         if ("OTRO".equalsIgnoreCase(actual.codigo())) {
@@ -64,11 +79,22 @@ public class TipoMantenimientoAdminService {
         String antes = actual.nombre();
         TipoFila fila = dao.actualizarNombre(id, nombre, idAdmin);
         auditoria.registrar("TIPO_MANTENIMIENTO", id, "EDITAR", antes, fila.nombre(), idAdmin, "OK");
-        return dao.toMap(fila);
+        var map = dao.toMap(fila);
+        OperacionCriticaLogger.info("catalogos", "RF62", "editar tipo mantenimiento",
+                "Tipo de mantenimiento actualizado",
+                IdentificadorMonitoreo.deEntidad("tpo", id), Resultado.OK);
+        return map;
+        } catch (CatalogoException ex) {
+            OperacionCriticaLogger.warn("catalogos", "RF62", "editar tipo mantenimiento",
+                    "Edición no completada",
+                    IdentificadorMonitoreo.deUsuario(idAdmin), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public Map<String, Object> desactivar(long idAdmin, long id) {
+        try {
         TipoFila actual = dao.porId(id)
                 .orElseThrow(() -> CatalogoException.notFound("Tipo de mantenimiento no encontrado."));
         if ("OTRO".equalsIgnoreCase(actual.codigo())) {
@@ -79,11 +105,22 @@ public class TipoMantenimientoAdminService {
         }
         TipoFila fila = dao.setActivo(id, false, idAdmin);
         auditoria.registrar("TIPO_MANTENIMIENTO", id, "DESACTIVAR", "ACTIVO", "INACTIVO", idAdmin, "OK");
-        return dao.toMap(fila);
+        var map = dao.toMap(fila);
+        OperacionCriticaLogger.info("catalogos", "RF62", "desactivar tipo mantenimiento",
+                "Tipo de mantenimiento desactivado",
+                IdentificadorMonitoreo.deEntidad("tpo", id), Resultado.OK);
+        return map;
+        } catch (CatalogoException ex) {
+            OperacionCriticaLogger.warn("catalogos", "RF62", "desactivar tipo mantenimiento",
+                    "Desactivación no completada",
+                    IdentificadorMonitoreo.deUsuario(idAdmin), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public Map<String, Object> reactivar(long idAdmin, long id) {
+        try {
         TipoFila actual = dao.porId(id)
                 .orElseThrow(() -> CatalogoException.notFound("Tipo de mantenimiento no encontrado."));
         if (actual.activo()) {
@@ -91,7 +128,17 @@ public class TipoMantenimientoAdminService {
         }
         TipoFila fila = dao.setActivo(id, true, idAdmin);
         auditoria.registrar("TIPO_MANTENIMIENTO", id, "REACTIVAR", "INACTIVO", "ACTIVO", idAdmin, "OK");
-        return dao.toMap(fila);
+        var map = dao.toMap(fila);
+        OperacionCriticaLogger.info("catalogos", "RF62", "reactivar tipo mantenimiento",
+                "Tipo de mantenimiento reactivado",
+                IdentificadorMonitoreo.deEntidad("tpo", id), Resultado.OK);
+        return map;
+        } catch (CatalogoException ex) {
+            OperacionCriticaLogger.warn("catalogos", "RF62", "reactivar tipo mantenimiento",
+                    "Reactivación no completada",
+                    IdentificadorMonitoreo.deUsuario(idAdmin), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private static String exigirNombre(String raw) {

@@ -10,6 +10,9 @@ import backend.talleres.model.TallerNoDisponible;
 import backend.talleres.model.TallerTelefonoDuplicado;
 import backend.talleres.model.TallerVersionConflicto;
 import backend.talleres.model.TallerYaVinculado;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -92,6 +95,7 @@ public class TallerService {
 
     @Transactional
     public Taller registrar(long idUsuario, RegistrarTallerRequest body, boolean solicitanteAdmin) {
+        try {
         exigirUsuario(idUsuario);
         if (body == null) throw new IllegalArgumentException("Solicitud obligatoria");
         if (body.intentaMarcarGlobalOAsociado() && !solicitanteAdmin) {
@@ -105,13 +109,23 @@ public class TallerService {
             throw new TallerTelefonoDuplicado();
         }
         try {
-            return dao.insertarManual(idUsuario, nombre, telefono,
+            var taller = dao.insertarManual(idUsuario, nombre, telefono,
                     validador.correoOpcional(body.correo()),
                     validador.direccionOpcional(body.direccion()),
                     validador.notasOpcional(body.notas()),
                     wa);
+            OperacionCriticaLogger.info("talleres", "RF34", "registrar taller",
+                    "Taller registrado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+            return taller;
         } catch (DataIntegrityViolationException ex) {
             throw mapIntegridadAlta(ex);
+        }
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("talleres", "RF34", "registrar taller",
+                    "Registro de taller no completado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
         }
     }
 
@@ -123,6 +137,7 @@ public class TallerService {
 
     @Transactional
     public Taller vincularAsociado(long idUsuario, VincularAsociadoRequest body, boolean solicitanteAdmin) {
+        try {
         if (!solicitanteAdmin) throw new TallerAsociacionNoAutorizada();
         exigirUsuario(idUsuario);
         if (body == null || body.idTallerGlobal() <= 0) {
@@ -136,21 +151,32 @@ public class TallerService {
             throw new TallerYaVinculado();
         }
         try {
-            return sanitizarTaller(dao.insertarAsociado(
+            var taller = sanitizarTaller(dao.insertarAsociado(
                     idUsuario, global.idTallerGlobal(), global.nombre(), global.telefono(),
                     global.correo(), global.direccion(), global.tieneWhatsapp(),
                     global.contactoAutorizado()));
+            OperacionCriticaLogger.info("talleres", "RF34", "vincular taller asociado",
+                    "Taller asociado vinculado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+            return taller;
         } catch (DataIntegrityViolationException ex) {
             if (dao.existeVinculoAsociadoActivo(idUsuario, global.idTallerGlobal())) {
                 throw new TallerYaVinculado();
             }
             throw new TallerNoDisponible();
         }
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("talleres", "RF34", "vincular taller asociado",
+                    "Vinculación no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** RF34 — solo MANUAL. */
     @Transactional
     public Taller actualizar(long idUsuario, long idTaller, ActualizarTallerRequest body) {
+        try {
         exigirUsuario(idUsuario);
         if (idTaller <= 0) throw new IllegalArgumentException("idTaller inválido");
         if (body == null) throw new IllegalArgumentException("Solicitud obligatoria");
@@ -176,12 +202,23 @@ public class TallerService {
         } catch (DataIntegrityViolationException ex) {
             throw mapIntegridadAlta(ex);
         }
-        return sanitizarTaller(dao.propio(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new));
+        var taller = sanitizarTaller(dao.propio(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new));
+        OperacionCriticaLogger.info("talleres", "RF35", "actualizar taller",
+                "Taller actualizado",
+                IdentificadorMonitoreo.deEntidad("tll", idTaller), Resultado.OK);
+        return taller;
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("talleres", "RF35", "actualizar taller",
+                    "Actualización no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** RF35 — retirar MANUAL o vínculo ASOCIADO (no borra ficha global). */
     @Transactional
     public Taller retirar(long idUsuario, long idTaller, RetirarTallerRequest body) {
+        try {
         exigirUsuario(idUsuario);
         if (idTaller <= 0) throw new IllegalArgumentException("idTaller inválido");
         if (body == null) throw new IllegalArgumentException("Solicitud obligatoria");
@@ -190,11 +227,22 @@ public class TallerService {
         if (!dao.retirar(idUsuario, idTaller, body.versionFila())) {
             throw new TallerVersionConflicto();
         }
-        return sanitizarTaller(dao.propio(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new));
+        var taller = sanitizarTaller(dao.propio(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new));
+        OperacionCriticaLogger.info("talleres", "RF35", "retirar taller",
+                "Taller retirado",
+                IdentificadorMonitoreo.deEntidad("tll", idTaller), Resultado.OK);
+        return taller;
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("talleres", "RF35", "retirar taller",
+                    "Retiro no completado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public Taller marcarFavorito(long idUsuario, long idTaller) {
+        try {
         exigirUsuario(idUsuario);
         if (idTaller <= 0) throw new IllegalArgumentException("idTaller inválido");
         var actual = dao.propioActivo(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new);
@@ -202,18 +250,39 @@ public class TallerService {
         if (!dao.marcarFavoritoAtomico(idUsuario, idTaller)) {
             throw new TallerFavoritoFallido();
         }
-        return sanitizarTaller(dao.propio(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new));
+        var taller = sanitizarTaller(dao.propio(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new));
+        OperacionCriticaLogger.info("talleres", "RF37", "marcar favorito taller",
+                "Taller marcado como favorito",
+                IdentificadorMonitoreo.deEntidad("tll", idTaller), Resultado.OK);
+        return taller;
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("talleres", "RF37", "marcar favorito taller",
+                    "Marcado favorito no completado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public Taller desmarcarFavorito(long idUsuario, long idTaller) {
+        try {
         exigirUsuario(idUsuario);
         if (idTaller <= 0) throw new IllegalArgumentException("idTaller inválido");
         dao.propioActivo(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new);
         if (!dao.desmarcarFavorito(idUsuario, idTaller)) {
             throw new TallerFavoritoFallido();
         }
-        return sanitizarTaller(dao.propio(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new));
+        var taller = sanitizarTaller(dao.propio(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new));
+        OperacionCriticaLogger.info("talleres", "RF37", "desmarcar favorito taller",
+                "Taller desmarcado como favorito",
+                IdentificadorMonitoreo.deEntidad("tll", idTaller), Resultado.OK);
+        return taller;
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("talleres", "RF37", "desmarcar favorito taller",
+                    "Desmarcado favorito no completado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** RF17/RF20/RF24: valida taller ACTIVO propio; null = Sin taller. */

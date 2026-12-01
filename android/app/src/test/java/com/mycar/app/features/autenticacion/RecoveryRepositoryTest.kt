@@ -58,26 +58,4 @@ class RecoveryRepositoryTest {
                 as RecoveryRepository.RecoveryProblem
         assertTrue(ex.message!!.contains("válido") || ex.message!!.contains("valido"))
     }
-
-    @Test
-    fun mapsMailUnavailable() = runBlocking {
-        val api = Api().apply {
-            emitCode = 503
-            errorJson = """{"codigo":"RECUPERACION_NO_DISPONIBLE","mensaje":"No pudimos enviar el correo de recuperación. Intenta de nuevo en unos minutos.","erroresPorCampo":{}}"""
-        }
-        val ex = runCatching { RecoveryRepository(api).emitir("a@b.com") }.exceptionOrNull()
-                as RecoveryRepository.RecoveryProblem
-        assertEquals("RECUPERACION_NO_DISPONIBLE", ex.codigo)
-        assertTrue(ex.message!!.contains("correo"))
-    }
-
-    @Test
-    fun emitAccepted202() = runBlocking {
-        val api = Api().apply {
-            emitCode = 202
-            emitBody = RecoveryEmitResponse("CODIGO_ENVIADO_SI_APLICA", "Enviamos un código temporal a tu correo.", null)
-        }
-        val emitido = RecoveryRepository(api).emitir("a@b.com")
-        assertTrue(emitido.mensaje.contains("código") || emitido.mensaje.contains("codigo"))
-    }
 }

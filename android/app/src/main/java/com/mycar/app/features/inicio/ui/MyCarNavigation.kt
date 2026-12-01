@@ -120,6 +120,7 @@ fun MyCarNavigation(
     }
     var recargaAlertas by rememberSaveable { mutableIntStateOf(0) }
     var alertasFiltroTodasTrasExito by rememberSaveable { mutableStateOf(false) }
+    var alertasOrdenRecientesTrasExito by rememberSaveable { mutableStateOf(false) }
     var formularioAbierto by remember { mutableStateOf(false) }
     var formularioAtencionAlerta by remember { mutableStateOf(false) }
     var detalleAlertaTrasAtencion by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -128,6 +129,17 @@ fun MyCarNavigation(
     var borradorAlertaRf17 by remember { mutableStateOf<BorradorAlerta?>(null) }
     val navegacion=NavegacionInicio(SeccionMyCar.valueOf(seccionNombre),secundariaNombre?.let(SecundariaMyCar::valueOf))
     fun navegar(n: NavegacionInicio) { seccionNombre=n.seccion.name; secundariaNombre=n.secundaria?.name; formularioAbierto=false }
+    LaunchedEffect(solicitudVehiculos) { if(solicitudVehiculos>0) navegar(navegacion.abrir(SeccionMyCar.VEHICULOS)) }
+    // Deep link FCM: Push → bandeja Notificaciones (categoría/resumen) → detalle individual.
+    var pushNotifResaltar by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pushNotifCategoria by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(solicitudesNotificaciones, pushIdNotificacion, pushCategoria, cuenta?.ciclo) {
+        if (solicitudesNotificaciones <= 0 || cuenta == null) return@LaunchedEffect
+        if (pushIdVehiculo != null) vehiculoAlertas = pushIdVehiculo
+        pushNotifResaltar = pushIdNotificacion
+        pushNotifCategoria = pushCategoria
+        navegar(navegacion.abrir(SecundariaMyCar.NOTIFICACIONES))
+    }
     fun abrirDetalle(id: Long) { vehiculoDetalleId = id; navegar(navegacion.abrir(SecundariaMyCar.DETALLE)) }
     fun abrirCompartir(id: Long, marca: String? = null, modelo: String? = null) {
         vehiculoCompartirId = id
@@ -143,27 +155,6 @@ fun MyCarNavigation(
             soatConfigDesdeConsultar = navegacion.secundaria == SecundariaMyCar.SOAT_CONSULTAR
         }
         navegar(navegacion.abrir(destino))
-    }
-    LaunchedEffect(solicitudVehiculos) { if(solicitudVehiculos>0) navegar(navegacion.abrir(SeccionMyCar.VEHICULOS)) }
-    // Deep link FCM: Push → bandeja Notificaciones (categoría/resumen) → detalle individual.
-    var pushNotifResaltar by rememberSaveable { mutableStateOf<Long?>(null) }
-    var pushNotifCategoria by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(solicitudesNotificaciones, pushIdNotificacion, pushCategoria, pushIdVehiculo, cuenta?.ciclo) {
-        if (solicitudesNotificaciones <= 0 || cuenta == null) return@LaunchedEffect
-        if (pushIdVehiculo != null) vehiculoAlertas = pushIdVehiculo
-        // Deep link SOAT: abrir apartado SOAT del vehículo (no solo la bandeja).
-        val cat = pushCategoria?.uppercase()
-        val idV = pushIdVehiculo
-        if ((cat == "SOAT" || cat == "CONSULTAR_SOAT" || cat == "SOAT_CONSULTAR") && idV != null && idV > 0) {
-            pushNotifResaltar = null
-            pushNotifCategoria = null
-            vehiculoDetalleId = idV
-            abrirSoat(idV, SecundariaMyCar.SOAT_CONSULTAR)
-            return@LaunchedEffect
-        }
-        pushNotifResaltar = pushIdNotificacion
-        pushNotifCategoria = pushCategoria
-        navegar(navegacion.abrir(SecundariaMyCar.NOTIFICACIONES))
     }
     fun abrirTive(id: Long, destino: SecundariaMyCar) {
         tiveSesion++
@@ -252,18 +243,6 @@ fun MyCarNavigation(
             kmOverlayMantenimiento != null -> kmOverlayMantenimiento = null
             alertasProgramarId != null -> alertasProgramarId = null
             navegacion.secundaria == SecundariaMyCar.SOAT_CONFIGURAR -> volverDesdeConfigurarSoat()
-            navegacion.secundaria == SecundariaMyCar.KILOMETRAJE -> {
-                val idKm = vehiculoKmId
-                val volverADetalle = kmOrigenDetalle &&
-                    vehiculoDetalleId != null && idKm != null && vehiculoDetalleId == idKm
-                kmOrigenDetalle = false
-                vehiculoKmId = null
-                if (volverADetalle) {
-                    navegar(navegacion.copy(secundaria = SecundariaMyCar.DETALLE))
-                } else {
-                    navegar(navegacion.copy(secundaria = null))
-                }
-            }
             navegacion.secundaria != null || navegacion.seccion != SeccionMyCar.INICIO -> navegar(navegacion.atras())
         }
     }
@@ -377,6 +356,18 @@ fun MyCarNavigation(
                                         recargaSoat++
                                         recargaTive++
                                     },
+                                    onPrincipalCambiado={
+                                        val factory = object : ViewModelProvider.Factory {
+                                            @Suppress("UNCHECKED_CAST")
+                                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                                require(modelClass.isAssignableFrom(ResumenInicioViewModel::class.java))
+                                                return ResumenInicioViewModel(cuenta.resumen) as T
+                                            }
+                                        }
+                                        ViewModelProvider(cuenta, factory)["rf50-${cuenta.ciclo}", ResumenInicioViewModel::class.java]
+                                            .reanclarTrasCambioPrincipal()
+                                        recargaInicio++
+                                    },
                                     recargaToken = recargaDetalle + recargaSoat + recargaTive,
                                     modifier=Modifier.statusBarsPadding())
                             }
@@ -415,23 +406,18 @@ fun MyCarNavigation(
                         secundaria==SecundariaMyCar.KILOMETRAJE && cuenta!=null -> {
                             val idKm = vehiculoKmId
                             if (idKm == null || idKm <= 0) {
-                                PantallaProximamente("Actualizar kilometraje", onVolver={
-                                    vehiculoKmId = null
-                                    kmOrigenDetalle = false
-                                    navegar(navegacion.copy(secundaria = null))
-                                })
+                                PantallaProximamente("Actualizar kilometraje", onVolver={ navegar(navegacion.atras()) })
                             } else {
                                 ActualizarKilometrajeRoute(
                                     "${cuenta.ciclo}|$idKm|s$kmSesion", idKm, cuenta.kilometraje,
                                     onVolver={
-                                        val volverADetalle = kmOrigenDetalle &&
-                                            vehiculoDetalleId != null && vehiculoDetalleId == idKm
-                                        kmOrigenDetalle = false
-                                        vehiculoKmId = null
-                                        if (volverADetalle) {
+                                        // No usar atras(): KILOMETRAJE→DETALLE siempre, aunque se abrió desde Inicio.
+                                        if (kmOrigenDetalle && vehiculoDetalleId == idKm) {
+                                            kmOrigenDetalle = false
                                             navegar(navegacion.copy(secundaria = SecundariaMyCar.DETALLE))
                                         } else {
-                                            // Sistema atrás / Volver: sección previa (no detalle feo).
+                                            kmOrigenDetalle = false
+                                            vehiculoKmId = null
                                             navegar(navegacion.copy(secundaria = null))
                                         }
                                     },
@@ -440,6 +426,11 @@ fun MyCarNavigation(
                                         recargaInicio++
                                         recargaAlertas++
                                         if (kmOrigenDetalle && vehiculoDetalleId == idKm) recargaDetalle++
+                                    },
+                                    onIrInicio={
+                                        kmOrigenDetalle = false
+                                        vehiculoKmId = null
+                                        navegar(NavegacionInicio(SeccionMyCar.INICIO, null))
                                     },
                                     modifier=Modifier.fillMaxSize().statusBarsPadding())
                             }
@@ -467,27 +458,34 @@ fun MyCarNavigation(
                             }
                             val perfilVm: PerfilViewModel = viewModel(key = "perfil-${cuenta.ciclo}", factory = factoryPerfil)
                             val estadoPerfilCabecera by perfilVm.estado.collectAsStateWithLifecycle()
-                            LaunchedEffect(cuenta.ciclo, secundariaNombre) {
-                                if (secundariaNombre == SecundariaMyCar.PERFIL.name
-                                    && !perfilAbrirLicencia && !perfilAbrirPlanes) {
-                                    perfilVm.resetAlAbrir()
+                            // Solo al entrar a Perfil (no en cada recomposición): evita pisar Soporte/Planes
+                            // si el usuario toca el módulo antes de que corra el efecto.
+                            var perfilEntradaLista by remember(cuenta.ciclo) { mutableStateOf(false) }
+                            LaunchedEffect(cuenta.ciclo, secundariaNombre, perfilAbrirPlanes, perfilAbrirLicencia) {
+                                if (secundariaNombre != SecundariaMyCar.PERFIL.name) {
+                                    perfilEntradaLista = false
+                                    return@LaunchedEffect
+                                }
+                                when {
+                                    perfilAbrirPlanes -> {
+                                        perfilVm.abrirPlanes()
+                                        perfilAbrirPlanes = false
+                                        perfilEntradaLista = true
+                                    }
+                                    perfilAbrirLicencia -> {
+                                        perfilVm.abrirLicencia()
+                                        perfilAbrirLicencia = false
+                                        perfilEntradaLista = true
+                                    }
+                                    !perfilEntradaLista -> {
+                                        perfilVm.resetAlAbrir()
+                                        perfilEntradaLista = true
+                                    }
                                 }
                             }
                             LaunchedEffect(estadoPerfilCabecera.perfil?.iniciales, estadoPerfilCabecera.fotoBytes) {
                                 cuenta.inicialesPresentacion.value = estadoPerfilCabecera.perfil?.iniciales
                                 cuenta.avatarPresentacion.value = estadoPerfilCabecera.fotoBytes
-                            }
-                            LaunchedEffect(perfilAbrirLicencia) {
-                                if (perfilAbrirLicencia) {
-                                    perfilVm.abrirLicencia()
-                                    perfilAbrirLicencia = false
-                                }
-                            }
-                            LaunchedEffect(perfilAbrirPlanes) {
-                                if (perfilAbrirPlanes) {
-                                    perfilVm.abrirPlanes()
-                                    perfilAbrirPlanes = false
-                                }
                             }
                             PerfilRoute(
                                 vm = perfilVm,
@@ -856,12 +854,18 @@ fun MyCarNavigation(
                                 val estado by vm.estado.collectAsStateWithLifecycle()
                                 val nombrePresentacion by cuenta.nombrePresentacion.collectAsStateWithLifecycle()
                                 val lifecycleOwner = LocalLifecycleOwner.current
-                                DisposableEffect(lifecycleOwner, vm, recargaInicio) {
+                                DisposableEffect(lifecycleOwner, vm) {
                                     val observer = LifecycleEventObserver { _, event ->
                                         if (event == Lifecycle.Event.ON_RESUME) vm.cargar()
                                     }
                                     lifecycleOwner.lifecycle.addObserver(observer)
                                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                                }
+                                // Al entrar a Inicio (p. ej. tras cambiar el principal): recargar siempre.
+                                LaunchedEffect(Unit) { vm.cargar() }
+                                // Tras KM u otras acciones: refrescar bloques sin esperar ON_RESUME.
+                                LaunchedEffect(recargaInicio) {
+                                    if (recargaInicio > 0) vm.cargar()
                                 }
                                 LaunchedEffect(nombrePresentacion) { vm.actualizarNombreUsuario(nombrePresentacion) }
                                 LaunchedEffect(estado.fase) {
@@ -909,6 +913,10 @@ fun MyCarNavigation(
                                     estadoEnSistema=false,modifier=Modifier.weight(1f),onFormularioAbierto={ formularioAbierto=it },
                                     onNotificaciones={ navegar(navegacion.abrir(SecundariaMyCar.NOTIFICACIONES)) },
                                     onPerfil={ navegar(navegacion.abrir(SecundariaMyCar.PERFIL)) },
+                                    onVerPlanes = {
+                                        perfilAbrirPlanes = true
+                                        navegar(navegacion.abrir(SecundariaMyCar.PERFIL))
+                                    },
                                     fotosRepository = cuenta.fotos,
                                     avatarBytes = avatarBytes,
                                     iniciales = iniciales)
@@ -934,8 +942,9 @@ fun MyCarNavigation(
                                         onRegistroAbierto={ formularioAbierto=it },
                                         onFormularioOverlay={ formularioAbierto=it },
                                         recargaRegistroToken = recargaMantenimiento,
-                                        onProgramarAlerta = null,
+                                        onProgramarAlerta = { abrirProgramarDesdeRf17(it) },
                                         talleresRepository = cuenta.talleres,
+                                        alertasRepository = cuenta.alertas,
                                         onNotificaciones={ navegar(navegacion.abrir(SecundariaMyCar.NOTIFICACIONES)) },
                                         onPerfil={ navegar(navegacion.abrir(SecundariaMyCar.PERFIL)) },
                                         abrirEnTalleres = abrirHistorialEnTalleres,
@@ -947,6 +956,13 @@ fun MyCarNavigation(
                                         onVerPlanes = {
                                             perfilAbrirPlanes = true
                                             navegar(navegacion.abrir(SecundariaMyCar.PERFIL))
+                                        },
+                                        onVerMisAlertas = { idVehiculo ->
+                                            vehiculoAlertas = idVehiculo
+                                            alertasFiltroTodasTrasExito = true
+                                            alertasOrdenRecientesTrasExito = true
+                                            recargaAlertas++
+                                            navegar(navegacion.abrir(SeccionMyCar.ALERTAS))
                                         })
                                     if (idKmOverlay != null) {
                                         BackHandler { kmOverlayMantenimiento = null }
@@ -959,6 +975,10 @@ fun MyCarNavigation(
                                                     recargaInicio++
                                                     recargaMantenimiento++
                                                     kmOverlayMantenimiento = null
+                                                },
+                                                onIrInicio={
+                                                    kmOverlayMantenimiento = null
+                                                    navegar(NavegacionInicio(SeccionMyCar.INICIO, null))
                                                 },
                                                 modifier=Modifier.statusBarsPadding())
                                         }
@@ -1019,6 +1039,8 @@ fun MyCarNavigation(
                                         recargaToken = recargaAlertas,
                                         reiniciarFiltroTodas = alertasFiltroTodasTrasExito,
                                         onReinicioFiltroConsumido = { alertasFiltroTodasTrasExito = false },
+                                        aplicarOrdenRecientes = alertasOrdenRecientesTrasExito,
+                                        onOrdenRecientesConsumido = { alertasOrdenRecientesTrasExito = false },
                                         talleresRepository = cuenta.talleres,
                                         onNotificaciones={ navegar(navegacion.abrir(SecundariaMyCar.NOTIFICACIONES)) },
                                         onPerfil={ navegar(navegacion.abrir(SecundariaMyCar.PERFIL)) },
@@ -1030,6 +1052,7 @@ fun MyCarNavigation(
                                             perfilAbrirLicencia = true
                                             navegar(navegacion.abrir(SecundariaMyCar.PERFIL))
                                         },
+                                        onProgramarAlertaDesdeAtencion = { abrirProgramarDesdeRf17(it) },
                                         avatarBytes = avatarBytes,
                                         iniciales = iniciales,
                                         modifier=Modifier)

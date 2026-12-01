@@ -56,9 +56,8 @@ fun SoporteRoute(
         }
     )
     val estado by vm.estado.collectAsState()
-    LaunchedEffect(estado.pantalla) {
-        if (estado.pantalla == PantallaSoporte.SESION) onSesionInvalida()
-    }
+    // No expulsar a inicio en automático: si la API falla por red/cold start, mostrar error
+    // y Reintentar. Solo SESIÓN con acción explícita (botón) invalida la sesión.
     val salir = estado.pantalla in setOf(
         PantallaSoporte.CENTRO, PantallaSoporte.CARGANDO, PantallaSoporte.ERROR, PantallaSoporte.SESION
     )
@@ -106,9 +105,18 @@ fun SoporteRoute(
             PantallaSoporte.EXITO_INCIDENCIA -> ExitoIncidencia(estado, vm)
             PantallaSoporte.ERROR -> {
                 Text(estado.mensaje ?: "No se pudo cargar el centro de soporte.", color = Color(0xFFC62828))
-                SoatBotonSecundario("Reintentar", vm::cargarCentro)
+                SoatBotonPrincipal("Reintentar", vm::cargarCentro)
+                SoatBotonSecundario("Volver", onVolver)
             }
-            PantallaSoporte.SESION -> Text("Sesión requerida.", color = MyCarMuted)
+            PantallaSoporte.SESION -> {
+                Text(
+                    estado.mensaje
+                        ?: "No se pudo validar la sesión para Soporte. Reintenta; si el resto de la app funciona, no hace falta cerrar sesión.",
+                    color = MyCarMuted
+                )
+                SoatBotonPrincipal("Reintentar", vm::cargarCentro)
+                SoatBotonSecundario("Ir a inicio de sesión", onSesionInvalida)
+            }
         }
     }
 }

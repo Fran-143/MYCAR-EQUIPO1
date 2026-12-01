@@ -1,0 +1,12 @@
+Performing Streamed Install
+adb.exe : adb.exe: failed to install C:\Proyectos\MyCarEquipo1-talleres-apk\dist\release\MyCar-v1.0.0-release.apk: 
+Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.mycar.app signatures do not match newer version; 
+ignoring!]
+At line:30 char:15
++ $installOut = & $adb -s RFCX406KNYW install -r $dst 2>&1 | Out-String
++               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (adb.exe: failed...ion; ignoring!]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+

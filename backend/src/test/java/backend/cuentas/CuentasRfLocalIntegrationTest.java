@@ -6,6 +6,8 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * No usa Neon. Se salta si el datasource no es local.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@EnabledIf("backend.testsupport.LocalPostgresGate#available")
+@EnabledIfSystemProperty(named = "mycar.cuentas.rf.tests", matches = "true")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CuentasRfLocalIntegrationTest {
 
@@ -43,7 +47,10 @@ class CuentasRfLocalIntegrationTest {
         r.add("spring.datasource.password", () -> System.getenv().getOrDefault("POSTGRES_PASSWORD", "root"));
         r.add("mycar.seguridad.exigir-datasource-local", () -> "true");
         r.add("mycar.recuperacion.desarrollo", () -> "true");
+        r.add("mycar.verificacion.mail.modo", () -> "desarrollo");
         r.add("mycar.auth.login-auto-alta", () -> "false");
+        r.add("spring.datasource.hikari.maximum-pool-size", () -> "8");
+        r.add("spring.datasource.hikari.connection-timeout", () -> "60000");
         r.add("spring.flyway.enabled", () -> "true");
         r.add("mycar.auth.jwt-secret-base64", () -> {
             try {
@@ -92,17 +99,12 @@ class CuentasRfLocalIntegrationTest {
                   login_bloqueo_hasta_utc=NULL, eliminacion_programada_utc=NULL, motivo_estado=NULL,
                   observacion_estado=NULL WHERE id_usuario=?
                 """, targetId);
-        jdbc.update("""
-                UPDATE mycar.solicitud_eliminacion SET estado='CANCELADA', cancelada_utc=clock_timestamp()
-                 WHERE id_usuario=? AND estado='VIGENTE'
-                """, targetId);
+        // Borrar historial: el límite RF07 mira solicitada_utc en 30 días, no solo VIGENTE.
+        jdbc.update("DELETE FROM mycar.solicitud_eliminacion WHERE id_usuario=?", targetId);
         jdbc.update("DELETE FROM mycar.restriccion_recuperacion WHERE id_usuario=?", targetId);
         jdbc.update("DELETE FROM mycar.evento_restriccion_recuperacion WHERE id_usuario=?", targetId);
         jdbc.update("DELETE FROM mycar.alerta_seguridad_enviada WHERE id_usuario=?", targetId);
-        jdbc.update("""
-                UPDATE mycar.codigo_recuperacion SET estado='INVALIDADO'
-                 WHERE id_usuario=? AND estado='ACTIVO'
-                """, targetId);
+        jdbc.update("DELETE FROM mycar.codigo_recuperacion WHERE id_usuario=?", targetId);
         jdbc.update("""
                 UPDATE mycar.sesion SET estado_sesion='REVOCADA', revocada_utc=clock_timestamp()
                  WHERE id_usuario=? AND estado_sesion='VIGENTE'

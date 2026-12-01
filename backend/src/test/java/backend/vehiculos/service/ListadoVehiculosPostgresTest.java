@@ -14,6 +14,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Locale;
@@ -58,7 +59,7 @@ class ListadoVehiculosPostgresTest {
         var tarjeta = lista.vehiculos().getFirst();
         assertEquals(propio.idVehiculo(), tarjeta.idVehiculo());
         assertNotEquals(ajeno.idVehiculo(), tarjeta.idVehiculo());
-        assertEquals(50000, tarjeta.kilometrajeActual());
+        assertEquals(0, BigDecimal.valueOf(50000).compareTo(tarjeta.kilometrajeActual()));
         assertEquals("Toyota", tarjeta.marca());
         assertEquals("Particular", tarjeta.usoVehiculo());
         assertEquals(2020, tarjeta.anioFabricacion());
@@ -117,7 +118,8 @@ class ListadoVehiculosPostgresTest {
         });
         long lecturas = numero("SELECT count(*) FROM mycar.lectura_kilometraje WHERE id_vehiculo=?", registroInicial.idVehiculo());
         long ops = numero("SELECT count(*) FROM mycar.operacion_idempotente WHERE id_usuario=?", usuario);
-        assertEquals(51000, consultas.listarVehiculos(usuario, null, null).vehiculos().getFirst().kilometrajeActual());
+        assertEquals(0, BigDecimal.valueOf(51000).compareTo(
+                consultas.listarVehiculos(usuario, null, null).vehiculos().getFirst().kilometrajeActual()));
         consultas.listarVehiculos(usuario, "ACTIVO", "Toyota");
         assertEquals(lecturas, numero("SELECT count(*) FROM mycar.lectura_kilometraje WHERE id_vehiculo=?", registroInicial.idVehiculo()));
         assertEquals(ops, numero("SELECT count(*) FROM mycar.operacion_idempotente WHERE id_usuario=?", usuario));
@@ -159,7 +161,7 @@ class ListadoVehiculosPostgresTest {
         var detalle = consultas.consultarDetalle(uno, propio.idVehiculo());
         assertEquals("SERIE123", detalle.numeroSerie());
         assertEquals("MOTOR123", detalle.numeroMotor());
-        assertEquals(50000, detalle.kilometrajeActual());
+        assertEquals(0, BigDecimal.valueOf(50000).compareTo(detalle.kilometrajeActual()));
         assertNotNull(detalle.fechaUltimaLecturaKm());
         assertCodigo("VEHICULO_NO_ENCONTRADO", () -> consultas.consultarDetalle(dos, propio.idVehiculo()));
         assertCodigo("VEHICULO_NO_ENCONTRADO", () -> consultas.consultarDetalle(uno, ajeno.idVehiculo()));

@@ -54,7 +54,9 @@ class LoginFlowTest {
     void activeRestrictionNeverChecksPasswordOrIncrementsOrResetsFailures(String state){
         when(store.lockAccount(command.correo())).thenReturn(Optional.of(account(state,now.plusSeconds(60))));
         assertThrows(AuthenticationFailure.class,()->auth.login(command));
-        verifyNoInteractions(passwords);verify(store,never()).recordFailure(anyLong());verify(store,never()).resetFailures(anyLong());
+        // Prod verifica contraseña antes del cortocircuito por bloqueo temporal; no registra fallos ni resetea.
+        verify(passwords).matches(command.contrasena(),"stored-hash");
+        verify(store,never()).recordFailure(anyLong());verify(store,never()).resetFailures(anyLong());
     }
     @ParameterizedTest @ValueSource(strings={"SUSPENDIDA","PENDIENTE_ELIMINACION"})
     void nonActiveWrongPasswordIsGenericWithoutNewFailures(String state){

@@ -96,11 +96,12 @@ internal fun AvisoMantenimiento(texto: String, error: Boolean = false) {
 internal fun CampoMantenimiento(label: String, value: String, enabled: Boolean,
     error: String? = null, teclado: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true, modifier: Modifier = Modifier,
-    icono: ImageVector? = null, onValue: (String) -> Unit) {
+    icono: ImageVector? = null, placeholder: String? = null, onValue: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onValue,
         label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
         enabled = enabled,
         isError = error != null,
         singleLine = singleLine,
@@ -165,20 +166,40 @@ internal fun <T> SelectorMantenimiento(label: String, value: String, opciones: L
 }
 
 @Composable
-internal fun FechaMantenimiento(label: String, value: String, enabled: Boolean,
-    maximo: String?, onValue: (String) -> Unit, opcional: Boolean = false, error: String? = null) {
+internal fun FechaMantenimiento(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    maximo: String?,
+    onValue: (String) -> Unit,
+    opcional: Boolean = false,
+    error: String? = null,
+    /** ISO yyyy-MM-dd inclusive; fechas anteriores no se pueden elegir. */
+    minimo: String? = null
+) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
-                val inicial = runCatching { LocalDate.parse(value) }.getOrElse {
-                    runCatching { LocalDate.parse(maximo) }.getOrDefault(LocalDate.now(ZoneId.of("America/Lima")))
+                val minDate = minimo?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+                val maxDate = maximo?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+                val hoy = LocalDate.now(ZoneId.of("America/Lima"))
+                val inicial = runCatching { LocalDate.parse(value.take(10)) }.getOrElse {
+                    minDate ?: maxDate ?: hoy
+                }.let { cand ->
+                    var d = cand
+                    if (minDate != null && d.isBefore(minDate)) d = minDate
+                    if (maxDate != null && d.isAfter(maxDate)) d = maxDate
+                    d
                 }
                 val dialog = DatePickerDialog(context, { _, y, m, d ->
                     onValue(LocalDate.of(y, m + 1, d).toString())
                 }, inicial.year, inicial.monthValue - 1, inicial.dayOfMonth)
-                maximo?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let {
+                minDate?.let {
+                    dialog.datePicker.minDate = it.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                }
+                maxDate?.let {
                     dialog.datePicker.maxDate = it.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 }
                 dialog.show()

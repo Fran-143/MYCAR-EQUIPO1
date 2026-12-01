@@ -10,6 +10,9 @@ import backend.planes.dao.PlanesJdbcDao.SolicitudRow;
 import backend.planes.dao.PlanesJdbcDao.SuscripcionRow;
 import backend.planes.mercadopago.MercadoPagoTestClient;
 import backend.planes.model.ErrorPlanes;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -98,6 +101,7 @@ public class PlanesService {
 
     @Transactional
     public ContratoPlanes.SolicitudDto solicitarPruebaGratuita(long idUsuario) {
+        try {
         if (!dao.cuentaActiva(idUsuario)) {
             throw new ErrorPlanes("NO_AUTORIZADO", "La cuenta debe estar ACTIVA.");
         }
@@ -126,12 +130,23 @@ public class PlanesService {
         SuscripcionRow actual = dao.suscripcionActiva(idUsuario).orElse(null);
         dao.registrarEvento(idUsuario, actual == null ? null : actual.idSuscripcion(), null,
                 "SOLICITUD_PRUEBA_CREADA", "codigo=" + codigo);
-        return toSolicitud(dao.solicitudPorCodigo(codigo).orElseThrow());
+        var solicitud = toSolicitud(dao.solicitudPorCodigo(codigo).orElseThrow());
+        OperacionCriticaLogger.info("planes", "RF29", "solicitar prueba premium",
+                "Solicitud de prueba gratuita creada",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        return solicitud;
+        } catch (ErrorPlanes ex) {
+            OperacionCriticaLogger.warn("planes", "RF29", "solicitar prueba premium",
+                    "Solicitud rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoPlanes.OperacionPagoResponse crearOperacion(
             long idUsuario, String planCodigo, String proveedorSolicitado, String correo) {
+        try {
         exigirSandbox();
         if (!dao.cuentaActiva(idUsuario)) {
             throw new ErrorPlanes("NO_AUTORIZADO", "La cuenta debe estar ACTIVA.");
@@ -191,8 +206,18 @@ public class PlanesService {
 
         OperacionRow op = dao.operacionPorReferencia(referencia)
                 .orElseThrow(() -> new ErrorPlanes("NO_ENCONTRADO", "Operación no persistida."));
-        return toOperacion(op, false, init, sandboxInit, codigoSol, "PENDIENTE_PAGO",
+        var respuesta = toOperacion(op, false, init, sandboxInit, codigoSol, "PENDIENTE_PAGO",
                 "Operación de prueba creada. Completa el pago simulado.");
+        OperacionCriticaLogger.info("planes", "RF29", "crear operación pago",
+                "Operación de pago creada",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        return respuesta;
+        } catch (ErrorPlanes ex) {
+            OperacionCriticaLogger.warn("planes", "RF29", "crear operación pago",
+                    "Creación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
@@ -301,6 +326,7 @@ public class PlanesService {
 
     @Transactional
     public ContratoPlanes.DecisionResponse aprobarSolicitud(long idAdmin, String codigo, String observacion) {
+        try {
         SolicitudRow sol = dao.solicitudPorCodigoForUpdate(codigo)
                 .orElseThrow(() -> new ErrorPlanes("NO_ENCONTRADO", "Solicitud no encontrada."));
         if (!"PENDIENTE_APROBACION".equals(sol.estado())) {
@@ -365,9 +391,19 @@ public class PlanesService {
                 "SOLICITUD_APROBADA", "admin=" + idAdmin + ";codigo=" + codigo);
         dao.registrarEvento(sol.idUsuario(), idNueva, sol.idOperacionPago(),
                 "PREMIUM_ACTIVADO", "modalidad=" + sol.modalidad() + ";fin=" + fin);
-        return new ContratoPlanes.DecisionResponse(
+        var decision = new ContratoPlanes.DecisionResponse(
                 codigo, "APROBADA", "Solicitud aprobada. Premium activado.",
                 fin == null ? null : fin.toString(), sol.modalidad());
+        OperacionCriticaLogger.info("planes", "RF60", "aprobar solicitud premium",
+                "Solicitud premium aprobada",
+                IdentificadorMonitoreo.deUsuario(sol.idUsuario()), Resultado.OK);
+        return decision;
+        } catch (ErrorPlanes ex) {
+            OperacionCriticaLogger.warn("planes", "RF60", "aprobar solicitud premium",
+                    "Aprobación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idAdmin), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /**
@@ -376,6 +412,7 @@ public class PlanesService {
      */
     @Transactional
     public ContratoPlanes.DecisionResponse cancelarPremiumActivo(long idAdmin, long idUsuario, String motivo) {
+        try {
         if (motivo == null || motivo.isBlank()) {
             throw new ErrorPlanes("DATOS_INVALIDOS", "Indica el motivo de la cancelación.");
         }
@@ -402,14 +439,25 @@ public class PlanesService {
         dao.registrarEvento(idUsuario, idFree, null, "FREE_REACTIVADA", "post_cancelacion_admin");
         // FREE: un solo vehículo activo (principal); el resto pasa a INACTIVO.
         exigirLimiteActivosPlanFree(idUsuario);
-        return new ContratoPlanes.DecisionResponse(
+        var decision = new ContratoPlanes.DecisionResponse(
                 null, "CANCELADA",
                 "Premium cancelado por administración. Usuario en FREE; solo queda 1 vehículo activo.",
                 null, "FREE");
+        OperacionCriticaLogger.info("planes", "RF60", "cancelar premium activo",
+                "Premium cancelado por administración",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        return decision;
+        } catch (ErrorPlanes ex) {
+            OperacionCriticaLogger.warn("planes", "RF60", "cancelar premium activo",
+                    "Cancelación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoPlanes.DecisionResponse rechazarSolicitud(long idAdmin, String codigo, String motivo) {
+        try {
         if (motivo == null || motivo.isBlank()) {
             throw new ErrorPlanes("DATOS_INVALIDOS", "El motivo del rechazo es obligatorio.");
         }
@@ -430,8 +478,18 @@ public class PlanesService {
                 "SOLICITUD_RECHAZADA", "motivo=" + motivo.strip());
         // Si queda en Free (o nunca salió de Free), forzar 1 vehículo activo.
         exigirLimiteActivosPlanFree(sol.idUsuario());
-        return new ContratoPlanes.DecisionResponse(
+        var decision = new ContratoPlanes.DecisionResponse(
                 codigo, "RECHAZADA", "Solicitud rechazada.", null, sol.modalidad());
+        OperacionCriticaLogger.info("planes", "RF60", "rechazar solicitud premium",
+                "Solicitud premium rechazada",
+                IdentificadorMonitoreo.deUsuario(sol.idUsuario()), Resultado.OK);
+        return decision;
+        } catch (ErrorPlanes ex) {
+            OperacionCriticaLogger.warn("planes", "RF60", "rechazar solicitud premium",
+                    "Rechazo no completado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idAdmin), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     public ContratoPlanes.AdminResumenResponse resumenAdmin() {

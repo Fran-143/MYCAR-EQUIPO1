@@ -1,5 +1,8 @@
 package backend.fotos;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.vehiculos.domain.ErrorRegistroVehiculo;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -21,6 +24,7 @@ public class FotoVehiculoService {
 
     @Transactional
     public void registrar(long idUsuario, long idVehiculo, byte[] bytes, String contentTypeDeclarado) {
+        try {
         VehiculoRef ref = exigirPropio(idUsuario, idVehiculo);
         exigirActivoParaMutacion(ref);
         if (ref.objectKey() != null && !ref.objectKey().isBlank()) {
@@ -48,10 +52,20 @@ public class FotoVehiculoService {
             borrarSeguro(nuevaClave);
             throw FotoException.conflict("Este vehículo ya tiene imagen. Usa cambiar foto.");
         }
+        OperacionCriticaLogger.info("fotos", "RF42", "registrar imagen vehículo",
+                "Imagen de vehículo registrada",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        } catch (FotoException | ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("fotos", "RF42", "registrar imagen vehículo",
+                    "Registro de imagen no completado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public void actualizar(long idUsuario, long idVehiculo, byte[] bytes, String contentTypeDeclarado) {
+        try {
         VehiculoRef ref = exigirPropio(idUsuario, idVehiculo);
         exigirActivoParaMutacion(ref);
         if (ref.objectKey() == null || ref.objectKey().isBlank()) {
@@ -81,10 +95,20 @@ public class FotoVehiculoService {
             throw new ErrorRegistroVehiculo("VEHICULO_INACTIVO");
         }
         borrarSeguro(anterior);
+        OperacionCriticaLogger.info("fotos", "RF43", "actualizar imagen vehículo",
+                "Imagen de vehículo actualizada",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        } catch (FotoException | ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("fotos", "RF43", "actualizar imagen vehículo",
+                    "Actualización no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public void eliminar(long idUsuario, long idVehiculo) {
+        try {
         VehiculoRef ref = exigirPropio(idUsuario, idVehiculo);
         exigirActivoParaMutacion(ref);
         if (ref.objectKey() == null || ref.objectKey().isBlank()) {
@@ -104,6 +128,15 @@ public class FotoVehiculoService {
             throw new ErrorRegistroVehiculo("VEHICULO_INACTIVO");
         }
         borrarSeguro(anterior);
+        OperacionCriticaLogger.info("fotos", "RF45", "eliminar imagen vehículo",
+                "Imagen de vehículo eliminada",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        } catch (FotoException | ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("fotos", "RF45", "eliminar imagen vehículo",
+                    "Eliminación no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)

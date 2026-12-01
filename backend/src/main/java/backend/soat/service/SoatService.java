@@ -1,5 +1,8 @@
 package backend.soat.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.crypto.DatosSensiblesCryptoGate;
 import backend.documentos.AlmacenamientoDocumentos;
 import backend.documentos.ErrorAlmacenamiento;
@@ -114,12 +117,24 @@ public class SoatService {
             String cobertura = ValidadorSoat.estadoCobertura(req.fechaInicio(), req.fechaVencimiento(), hoy);
             var resp = new ContratoSoat.RegistrarResponse(req.idOperacion(), idSoat, cobertura);
             confirmarOperacion(req.idOperacion(), usuario, TIPO_REGISTRAR, huella, resp);
+            OperacionCriticaLogger.info("soat", "RF31", "registrar SOAT",
+                    "SOAT registrado para vehículo",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
             return resp;
         } catch (DataIntegrityViolationException ex) {
+            OperacionCriticaLogger.error("soat", "RF31", "registrar SOAT",
+                    "Conflicto de integridad al registrar SOAT",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
             throw new ErrorSoat("SOAT_ACTUAL_EXISTE", "Este vehículo ya tiene un SOAT vigente documental.");
         } catch (ErrorSoat ex) {
+            OperacionCriticaLogger.warn("soat", "RF31", "registrar SOAT",
+                    "Registro SOAT rechazado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
             throw ex;
         } catch (DataAccessException ex) {
+            OperacionCriticaLogger.error("soat", "RF31", "registrar SOAT",
+                    "Error de persistencia al registrar SOAT",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
             throw new ErrorSoat("SOAT_GUARDAR_FALLIDO", "No pudimos guardar el SOAT. Inténtalo de nuevo");
         }
     }
@@ -127,6 +142,7 @@ public class SoatService {
     @Transactional
     public ContratoSoat.CorregirResponse corregir(long usuario, long vehiculo, long idSoat,
             ContratoSoat.CorregirRequest req) {
+        try {
         ValidadorSoat.exigirCorregir(req);
         exigirVehiculoActivoMutacion(usuario, vehiculo);
         dao.bloquearSoatVehiculo(vehiculo);
@@ -169,13 +185,24 @@ public class SoatService {
             reconciliarAlerta(idSoat, vehiculo, actualizado.fechaVencimiento());
         }
         LocalDate hoy = dao.hoyLima();
-        return new ContratoSoat.CorregirResponse(
+        var respuesta = new ContratoSoat.CorregirResponse(
                 idSoat, actualizado.versionFila(),
                 ValidadorSoat.estadoCobertura(actualizado.fechaInicio(), actualizado.fechaVencimiento(), hoy));
+        OperacionCriticaLogger.info("soat", "RF32", "corregir SOAT",
+                "SOAT corregido",
+                IdentificadorMonitoreo.deEntidad("soat", idSoat), Resultado.OK);
+        return respuesta;
+        } catch (ErrorSoat ex) {
+            OperacionCriticaLogger.warn("soat", "RF32", "corregir SOAT",
+                    "Corrección rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoSoat.RenovarResponse renovar(long usuario, long vehiculo, ContratoSoat.RenovarRequest req) {
+        try {
         ValidadorSoat.exigirRenovar(req);
         exigirVehiculoActivoMutacion(usuario, vehiculo);
         String huella = HuellaOperacionSoat.renovar(vehiculo, req);
@@ -241,12 +268,22 @@ public class SoatService {
                 req.idOperacion(), req.idSoatAnterior(), idNuevo,
                 ValidadorSoat.estadoCobertura(req.fechaInicio(), req.fechaVencimiento(), hoy));
         confirmarOperacion(req.idOperacion(), usuario, TIPO_RENOVAR, huella, resp);
+        OperacionCriticaLogger.info("soat", "RF32", "renovar SOAT",
+                "SOAT renovado",
+                IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
         return resp;
+        } catch (ErrorSoat ex) {
+            OperacionCriticaLogger.warn("soat", "RF32", "renovar SOAT",
+                    "Renovación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoSoat.RecordatorioResponse configurarRecordatorio(
             long usuario, long vehiculo, long idSoat, ContratoSoat.RecordatorioRequest req) {
+        try {
         if (req == null) throw new ErrorSoat("DATOS_INVALIDOS", "Solicitud vacía.");
         exigirVehiculoActivoMutacion(usuario, vehiculo);
         dao.bloquearSoatVehiculo(vehiculo);
@@ -278,7 +315,17 @@ public class SoatService {
                 cerrarNotificacion(idAnulada);
             }
         }
-        return new ContratoSoat.RecordatorioResponse(idSoat, req.activo(), idAlerta, estadoAlerta);
+        var respuesta = new ContratoSoat.RecordatorioResponse(idSoat, req.activo(), idAlerta, estadoAlerta);
+        OperacionCriticaLogger.info("soat", "RF33", "configurar recordatorio SOAT",
+                "Recordatorio SOAT actualizado",
+                IdentificadorMonitoreo.deEntidad("soat", idSoat), Resultado.OK);
+        return respuesta;
+        } catch (ErrorSoat ex) {
+            OperacionCriticaLogger.warn("soat", "RF33", "configurar recordatorio SOAT",
+                    "Configuración rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)

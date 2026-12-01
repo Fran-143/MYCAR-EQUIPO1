@@ -1,6 +1,9 @@
 package backend.historial.export;
 
 import backend.historial.export.ExportarHistorialJdbcDao.CabeceraVehiculo;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.historial.export.ExportarHistorialModelos.*;
 import backend.planes.service.PlanesService;
 import org.springframework.stereotype.Service;
@@ -39,6 +42,7 @@ public class ExportarHistorialPdfService {
 
     @Transactional
     public PdfGenerado generar(long idUsuario, long idVehiculo, ExportarHistorialRequest req) {
+        try {
         if (!planes.tienePremiumEfectivo(idUsuario)) {
             throw new ExportarHistorialError(
                     "PREMIUM_REQUERIDO",
@@ -71,7 +75,17 @@ public class ExportarHistorialPdfService {
         if (pdf == null || pdf.length == 0) {
             throw new ExportarHistorialError("PDF_NO_GENERADO", "No se pudo generar el PDF.");
         }
-        return new PdfGenerado(pdf, nombreArchivo(v.placa(), desde, hasta));
+        var generado = new PdfGenerado(pdf, nombreArchivo(v.placa(), desde, hasta));
+        OperacionCriticaLogger.info("historial", "RF27", "exportar historial PDF",
+                "PDF de historial generado",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        return generado;
+        } catch (ExportarHistorialError ex) {
+            OperacionCriticaLogger.warn("historial", "RF27", "exportar historial PDF",
+                    "Exportación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     static void validarFechas(LocalDate desde, LocalDate hasta, LocalDate hoy) {

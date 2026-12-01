@@ -122,5 +122,8 @@ public final class ContratoNotificaciones {
             Long idVehiculo
     ) { }
 
+    /** RF46 — marcar todas las notificaciones del propietario como leídas (idempotente). */
+    public record LeerTodasResponse(int marcadas, int contadorNoLeidasGlobal, int contadorLeidasGlobal) { }
+
     public record ErrorResponse(String codigo, String mensaje, boolean resultadoIncierto) { }
 }

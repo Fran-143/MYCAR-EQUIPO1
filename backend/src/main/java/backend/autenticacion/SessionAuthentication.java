@@ -1,6 +1,9 @@
 package backend.autenticacion;
 
 import backend.cuentas.AlertaLoginSeguridad;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.mfa.MfaService;
 import backend.registro.RegistrationData;
 import backend.registro.RegistrationException;
@@ -86,6 +89,7 @@ public class SessionAuthentication {
     public LoginResult loginResult(LoginCommand input){
         LoginCommand command=validator.validate(input);
         credentials.requireConfigured();
+        try {
         Outcome outcome=tx.execute(status->{
             var account=store.lockAccount(command.correo()).orElse(null);
             if(account==null && loginAutoAlta){
@@ -165,9 +169,28 @@ public class SessionAuthentication {
             // Re-lock identity outside the password TX and open MFA challenge.
             var account=store.lockAccount(command.correo()).orElseThrow(AuthenticationFailure::credentials);
             if(!account.isAdmin())throw AuthenticationFailure.credentials();
-            return new LoginMfaChallenge(mfaService.beginAdminLogin(account.id(),command.idInstalacion(),command.correo()));
+            var challenge=new LoginMfaChallenge(mfaService.beginAdminLogin(account.id(),command.idInstalacion(),command.correo()));
+            OperacionCriticaLogger.info("autenticacion","RF02","iniciar sesión admin MFA",
+                    "Desafío MFA emitido",IdentificadorMonitoreo.deUsuario(account.id()),Resultado.OK);
+            return challenge;
         }
-        return outcome.result();
+        LoginResult exito=outcome.result();
+        if(exito instanceof LoginAuthenticated auth){
+            var sesion=store.findSession(auth.issued().idSesion()).orElse(null);
+            String id=sesion!=null?IdentificadorMonitoreo.deUsuario(sesion.userId()):"proc-login";
+            OperacionCriticaLogger.info("autenticacion","RF02","iniciar sesión",
+                    "Sesión emitida",id,Resultado.OK);
+        }
+        return exito;
+        }catch(AuthenticationFailure ex){
+            OperacionCriticaLogger.warn("autenticacion","RF02","iniciar sesión",
+                    "Autenticación rechazada","proc-login",Resultado.FALLO);
+            throw ex;
+        }catch(RuntimeException ex){
+            OperacionCriticaLogger.error("autenticacion","RF02","iniciar sesión",
+                    "Fallo de autenticación: "+ex.getClass().getSimpleName(),"proc-login",Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** Solo local/USB: alta mínima si el correo aún no existe (sin OTP). */

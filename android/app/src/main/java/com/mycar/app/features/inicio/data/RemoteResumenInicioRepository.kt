@@ -44,63 +44,58 @@ class RemoteResumenInicioRepository(
             try {
                 val resultado=historial.historial(vehiculo.idVehiculo)
                 if(resultado.vehiculo.id!=vehiculo.idVehiculo) throw ErrorResumenInicio(inconsistente=true)
-                ReglasResumenInicio.ultimoRealizado(resultado.mantenimientos) to DisponibilidadInicio.DISPONIBLE
+                val recientes = ReglasResumenInicio.recientesRealizados(resultado.mantenimientos, 3)
+                Triple(recientes, recientes.firstOrNull(), DisponibilidadInicio.DISPONIBLE)
             } catch(e: CancellationException) { throw e }
             catch(e: ErrorHistorial) {
                 if(e.codigo==CodigoErrorHistorial.SESION) throw ErrorResumenInicio(sesion=true)
-                null to DisponibilidadInicio.NO_DISPONIBLE
-            } catch(_: Exception) { null to DisponibilidadInicio.NO_DISPONIBLE }
+                Triple(emptyList(), null, DisponibilidadInicio.NO_DISPONIBLE)
+            } catch(_: Exception) { Triple(emptyList(), null, DisponibilidadInicio.NO_DISPONIBLE) }
         }
         val alertasAsync = async {
             val repo = alertas ?: return@async Triple(emptyList<ResumenAlertaInicio>(), 0, DisponibilidadInicio.NO_DISPONIBLE)
             try {
                 val (_, lista) = repo.listar(vehiculo.idVehiculo)
-                val relevantes = lista.filter { a ->
-                    a.estado.equals("PROXIMA", ignoreCase = true) ||
-                        a.estado.equals("VENCIDA", ignoreCase = true)
+                val elegibles = lista.count { a ->
+                    val e = a.estado.uppercase()
+                    e == "VENCIDA" || e == "PROXIMA" || e == "PENDIENTE"
                 }
-                val resumen = relevantes.map {
-                    ResumenAlertaInicio(
-                        id = it.id,
-                        titulo = it.tipo.ifBlank { it.codigoTipo }.ifBlank { "Alerta" },
-                        estado = it.estado
-                    )
-                }
-                Triple(resumen, relevantes.size, DisponibilidadInicio.DISPONIBLE)
+                val resumen = ReglasResumenInicio.alertasParaInicio(lista, 3)
+                Triple(resumen, elegibles, DisponibilidadInicio.DISPONIBLE)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 Triple(emptyList(), 0, DisponibilidadInicio.NO_DISPONIBLE)
             }
         }
         val talleresAsync = async {
-            val repo = talleres ?: return@async null to DisponibilidadInicio.NO_DISPONIBLE
+            val repo = talleres ?: return@async Triple(
+                emptyList<ResumenTallerInicio>(),
+                null as ResumenTallerInicio?,
+                DisponibilidadInicio.NO_DISPONIBLE
+            )
             try {
-                val ultimo = repo.listarActivos().maxByOrNull { it.id }
-                val resumen = ultimo?.let { t ->
-                    ResumenTallerInicio(
-                        id = t.id,
-                        nombre = t.nombre,
-                        origen = t.origen.takeIf { it.isNotBlank() },
-                        direccion = t.direccion?.takeIf { it.isNotBlank() }
-                    )
-                }
-                resumen to DisponibilidadInicio.DISPONIBLE
+                val recientes = ReglasResumenInicio.talleresParaInicio(repo.listarActivos(), 3)
+                Triple(recientes, recientes.firstOrNull(), DisponibilidadInicio.DISPONIBLE)
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { null to DisponibilidadInicio.NO_DISPONIBLE }
+            catch (_: Exception) {
+                Triple(emptyList(), null, DisponibilidadInicio.NO_DISPONIBLE)
+            }
         }
         val km=lectura.await(); val ultimo=servicios.await(); val alertasRes=alertasAsync.await()
         val talleresRes = talleresAsync.await()
         BloquesInicio(
             kilometraje = km?.first ?: vehiculo.kilometrajeActual,
             fechaLectura = km?.second,
-            ultimoMantenimiento = ultimo.first,
-            historial = ultimo.second,
+            ultimoMantenimiento = ultimo.second,
+            mantenimientosRecientes = ultimo.first,
+            historial = ultimo.third,
             lectura = if(km!=null) DisponibilidadInicio.DISPONIBLE else DisponibilidadInicio.NO_DISPONIBLE,
             alertas = alertasRes.first,
             alertasDisponibilidad = alertasRes.third,
             totalAlertas = alertasRes.second,
-            ultimoTaller = talleresRes.first,
-            talleresDisponibilidad = talleresRes.second
+            ultimoTaller = talleresRes.second,
+            talleresRecientes = talleresRes.first,
+            talleresDisponibilidad = talleresRes.third
         )
     }
 }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Test
@@ -77,8 +78,14 @@ class AuthRepositoryTest {
             return if (bearer.endsWith("old")) failure(401)
                 else Response.success(SessionResponse(true, 7, end))
         }
-        private fun <T> failure(code: Int): Response<T> =
-            Response.error(code, "{}".toResponseBody())
+        private fun <T> failure(code: Int): Response<T> {
+            val cuerpo = when (code) {
+                401 -> """{"codigo":"CREDENCIALES_INVALIDAS","mensaje":"Correo o contraseña incorrectos."}"""
+                403 -> """{"codigo":"CUENTA_NO_HABILITADA","mensaje":"La cuenta no está habilitada para iniciar sesión."}"""
+                else -> """{"codigo":"ERROR","mensaje":"No se pudo iniciar sesión. Inténtalo de nuevo."}"""
+            }
+            return Response.error(code, cuerpo.toResponseBody("application/json".toMediaType()))
+        }
     }
 
     @Test fun loginKeepsInstallationAndPersistsOnlyIssuedCredentials() = runBlocking {
@@ -93,14 +100,22 @@ class AuthRepositoryTest {
     }
 
     @Test fun incorrectCredentialsStayGeneric() = runBlocking {
-        val repo = AuthRepository(Api().apply { loginCode = 401 }, MemoryStore(), clock)
+        val repo = AuthRepository(
+            Api().apply { loginCode = 401 },
+            MemoryStore(CredentialVault(installation, null)),
+            clock
+        )
         try { repo.login("persona@example.org", "fixture"); fail("Expected rejection") }
         catch (failure: AuthProblem) { assertEquals("Correo o contraseña incorrectos.", failure.message) }
         assertNotEquals(SessionPhase.AUTHENTICATED, repo.session.value.phase)
     }
 
     @Test fun disabledAccountDoesNotExposeSpecificAccountStatus() = runBlocking {
-        val repo = AuthRepository(Api().apply { loginCode = 403 }, MemoryStore(), clock)
+        val repo = AuthRepository(
+            Api().apply { loginCode = 403 },
+            MemoryStore(CredentialVault(installation, null)),
+            clock
+        )
         try { repo.login("persona@example.org", "fixture"); fail("Expected rejection") }
         catch (failure: AuthProblem) {
             assertEquals("La cuenta no está habilitada para iniciar sesión.", failure.message)

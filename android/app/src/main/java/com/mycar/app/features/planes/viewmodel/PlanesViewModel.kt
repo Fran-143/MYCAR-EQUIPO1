@@ -217,6 +217,37 @@ class PlanesViewModel(private val repository: PlanesRepository) : ViewModel() {
         }
     }
 
+    fun cancelarPremium() {
+        if (_estado.value.procesando) return
+        if (_estado.value.mia?.puedeCancelar != true) {
+            _estado.value = _estado.value.copy(
+                mensaje = "No hay Premium cancelable o ya programaste la cancelación."
+            )
+            return
+        }
+        viewModelScope.launch {
+            _estado.value = _estado.value.copy(procesando = true, mensaje = null)
+            try {
+                val r = repository.cancelarPremium()
+                val mia = runCatching { repository.miSuscripcion() }.getOrNull() ?: _estado.value.mia
+                _estado.value = _estado.value.copy(
+                    procesando = false,
+                    mia = mia,
+                    pantalla = PantallaPlanes.RESULTADO,
+                    exito = true,
+                    resultadoTitulo = "Cancelación programada",
+                    resultadoDetalle = r.mensaje
+                        ?: "Conservas Premium hasta la fecha de fin; luego pasarás a Free."
+                )
+            } catch (e: Exception) {
+                _estado.value = _estado.value.copy(
+                    procesando = false,
+                    mensaje = e.message ?: "No se pudo cancelar la suscripción."
+                )
+            }
+        }
+    }
+
     fun abrirDetalleSolicitud(codigo: String) {
         if (codigo.isBlank()) return
         viewModelScope.launch {

@@ -4,6 +4,9 @@ import backend.alertas.api.dto.ContratoRf22;
 import backend.alertas.dao.AlertasJdbcDao;
 import backend.alertas.dao.OperacionAlertaJdbcDao;
 import backend.alertas.model.ErrorAlertas;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.mantenimiento.model.ConflictoOperacionMantenimientoException;
 import backend.mantenimiento.model.DatosRegistroMantenimiento;
 import backend.mantenimiento.model.DatosRepuesto;
@@ -53,6 +56,7 @@ public class AtenderAlertaService {
     @Transactional
     public ContratoRf22.AtenderResponse atender(long usuario, long vehiculo, long idAlerta,
                                                 ContratoRf22.AtenderRequest body) {
+        try {
         if (body == null || body.idOperacion() == null) {
             throw new ErrorAlertas("DATOS_INVALIDOS", "La operación de atención es obligatoria.");
         }
@@ -94,8 +98,12 @@ public class AtenderAlertaService {
                     n.marcarAtendidaPorAlerta(idAlerta);
                 }
             }
-            return new ContratoRf22.AtenderResponse(
+            var respuesta = new ContratoRf22.AtenderResponse(
                     idAlerta, "REALIZADA", resultado.idMantenimiento(), body.idOperacion());
+            OperacionCriticaLogger.info("alertas", "RF24", "atender alerta",
+                    "Alerta atendida",
+                    IdentificadorMonitoreo.deEntidad("alt", idAlerta), Resultado.OK);
+            return respuesta;
         } catch (ConflictoOperacionMantenimientoException ex) {
             throw new ErrorAlertas("CONFLICTO_IDEMPOTENCIA",
                     "Esta operación de mantenimiento ya existe con otros datos.");
@@ -103,11 +111,18 @@ public class AtenderAlertaService {
             throw new ErrorAlertas("TALLER_NO_DISPONIBLE",
                     "El taller no está disponible o no te pertenece.");
         }
+        } catch (ErrorAlertas ex) {
+            OperacionCriticaLogger.warn("alertas", "RF24", "atender alerta",
+                    "Atención rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoRf22.AnularAlertaResponse anular(long usuario, long vehiculo, long idAlerta,
                                                     ContratoRf22.AnularRequest body) {
+        try {
         if (body == null || body.idOperacion() == null) {
             throw new ErrorAlertas("DATOS_INVALIDOS", "La operación de anulación es obligatoria.",
                     Set.of("idOperacion"));
@@ -159,7 +174,17 @@ public class AtenderAlertaService {
             }
         }
         operaciones.confirmar(body.idOperacion(), usuario, idAlerta, "ANULADA", TIPO_ANULAR);
-        return new ContratoRf22.AnularAlertaResponse(idAlerta, "ANULADA", body.idOperacion());
+        var respuesta = new ContratoRf22.AnularAlertaResponse(idAlerta, "ANULADA", body.idOperacion());
+        OperacionCriticaLogger.info("alertas", "RF24", "anular alerta",
+                "Alerta anulada manualmente",
+                IdentificadorMonitoreo.deEntidad("alt", idAlerta), Resultado.OK);
+        return respuesta;
+        } catch (ErrorAlertas ex) {
+            OperacionCriticaLogger.warn("alertas", "RF24", "anular alerta",
+                    "Anulación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private ContratoRf22.AnularAlertaResponse leerAnulacionConfirmada(String payload, UUID idOperacion) {

@@ -15,6 +15,9 @@ import backend.mantenimiento.model.DatosRegistroMantenimiento;
 import backend.mantenimiento.model.DatosRepuesto;
 import backend.mantenimiento.model.SolicitudRegistroMantenimiento;
 import backend.mantenimiento.model.TipoMantenimiento;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.talleres.service.TallerService;
 import org.springframework.transaction.annotation.Transactional;
 public class RegistroMantenimientoService {
@@ -59,6 +62,7 @@ public class RegistroMantenimientoService {
     @Transactional
     public ResultadoRegistroMantenimiento registrarResultado(
             Long idUsuario, SolicitudRegistroMantenimiento solicitud) {
+        try {
         if (idUsuario == null || idUsuario <= 0) {
             throw new IllegalArgumentException("idUsuario: identidad autenticada requerida");
         }
@@ -139,7 +143,21 @@ public class RegistroMantenimientoService {
                 datos.fechaServicio(), datos.costoTotal(),
                 solicitud.repuestos() == null ? 0 : solicitud.repuestos().size());
         operaciones.confirmar(solicitud.idOperacion(), idUsuario, resultado);
+        OperacionCriticaLogger.info("mantenimiento", "RF17", "registrar mantenimiento",
+                "Mantenimiento registrado",
+                IdentificadorMonitoreo.deEntidad("veh", solicitud.idVehiculo()), Resultado.OK);
         return resultado;
+        } catch (ConflictoOperacionMantenimientoException ex) {
+            OperacionCriticaLogger.warn("mantenimiento", "RF17", "registrar mantenimiento",
+                    "Registro rechazado por conflicto de operación",
+                    IdentificadorMonitoreo.deUsuario(idUsuario == null ? 0 : idUsuario), Resultado.FALLO);
+            throw ex;
+        } catch (IllegalArgumentException ex) {
+            OperacionCriticaLogger.warn("mantenimiento", "RF17", "registrar mantenimiento",
+                    "Registro rechazado: datos incompletos",
+                    IdentificadorMonitoreo.deUsuario(idUsuario == null ? 0 : idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional

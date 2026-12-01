@@ -49,6 +49,12 @@ public class NotificacionesController {
         return servicio.marcarLeida(usuario(auth), idNotificacion);
     }
 
+    /** RF46 — leer todas las propias; autenticado e aislado por propietario. */
+    @PostMapping("/leer-todas")
+    public ContratoNotificaciones.LeerTodasResponse leerTodas(Authentication auth) {
+        return servicio.marcarTodasLeidas(usuario(auth));
+    }
+
     private long usuario(Authentication auth) {
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
             throw new SesionAlertasNoValidada();

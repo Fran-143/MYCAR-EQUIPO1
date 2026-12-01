@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Release: solo HTTPS. Debug: cleartext permitido hacia backend local (emulador/dispositivo). -->
 <network-security-config>
-    <!-- DEBUG USB/Wi‑Fi local: HTTP claro hacia el backend de desarrollo. -->
-    <base-config cleartextTrafficPermitted="true" />
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system"/>
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <base-config cleartextTrafficPermitted="true"/>
+    </debug-overrides>
 </network-security-config>

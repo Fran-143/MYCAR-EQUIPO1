@@ -1,0 +1,3 @@
+      A: android:allowBackup(0x01010280)=(type 0x12)0xffffffff
+      A: android:usesCleartextTraffic(0x010104ec)=(type 0x12)0x0
+      A: android:networkSecurityConfig(0x01010527)=@0x7f0f0003

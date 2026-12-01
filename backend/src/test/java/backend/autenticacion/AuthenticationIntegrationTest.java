@@ -44,6 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named="MYCAR_RF02_TEST_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/mycar_rf02_test_[a-z0-9_]+")
 @SpringBootTest(properties={"spring.config.import=optional:classpath:rf02-no-local-env.properties",
         "mycar.registro.privacidad.version-vigente=FIXTURE-NO-LEGAL",
+        "mycar.auth.login-auto-alta=false",
         "logging.level.org.springframework.boot.autoconfigure.security=ERROR"})
 @AutoConfigureMockMvc(print=MockMvcPrint.NONE)
 @ExtendWith(OutputCaptureExtension.class)
@@ -119,7 +120,11 @@ class AuthenticationIntegrationTest {
         for(int i=0;i<3;i++)denied(UUID.randomUUID());
         Instant deadline=jdbc.queryForObject("SELECT login_bloqueo_hasta_utc FROM mycar.usuario",java.sql.Timestamp.class).toInstant();
         assertTrue(deadline.isAfter(Instant.now().plusSeconds(590)));assertEquals(3,count("intento_login_fallido"));
-        assertThrows(AuthenticationFailure.class,()->auth.login(command(installation,PASSWORD)));
+        assertEquals(AuthenticationFailure.Reason.LOGIN_TEMPORARILY_LOCKED,
+                assertThrows(AuthenticationFailure.class,()->auth.login(command(installation,PASSWORD))).reason());
+        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("correo",EMAIL,"contrasena",PASSWORD,"idInstalacion",installation))))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("LOGIN_BLOQUEADO"));
         assertEquals(deadline,jdbc.queryForObject("SELECT login_bloqueo_hasta_utc FROM mycar.usuario",java.sql.Timestamp.class).toInstant());
         assertEquals(3,count("intento_login_fallido"));assertEquals("ACTIVA",jdbc.queryForObject("SELECT estado_cuenta FROM mycar.usuario",String.class));
         valid(existing);
@@ -194,35 +199,47 @@ class AuthenticationIntegrationTest {
         UUID installation=UUID.randomUUID();Tokens first=login(installation);
         jdbc.update("UPDATE mycar.usuario SET estado_cuenta=?",state);
         invalid(first);assertThrows(AuthenticationFailure.class,()->auth.renew(installation,first.refresh()));
-        assertEquals(AuthenticationFailure.Reason.ACCOUNT_NOT_ENABLED,assertThrows(AuthenticationFailure.class,()->auth.login(command(installation,PASSWORD))).reason());
-        assertNonActive403(installation);
+        var expectedReason="SUSPENDIDA".equals(state)?AuthenticationFailure.Reason.ACCOUNT_SUSPENDED:AuthenticationFailure.Reason.ACCOUNT_PENDING_DELETION;
+        assertEquals(expectedReason,assertThrows(AuthenticationFailure.class,()->auth.login(command(installation,PASSWORD))).reason());
+        assertNonActive403(installation,state);
         mvc.perform(post("/api/v1/auth/renovar").contentType("application/json")
                 .content(json.writeValueAsBytes(Map.of("idInstalacion",installation,"refreshToken",first.refresh()))))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("SESION_INVALIDA"));
         assertEquals("VIGENTE",state(first.sid()));
         assertEquals(0,count("intento_login_fallido"));assertEquals(1,count("sesion"));
     }
-    void assertNonActive403(UUID installation)throws Exception{
-        String body=mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+    void assertNonActive403(UUID installation,String state)throws Exception{
+        var result=mvc.perform(post("/api/v1/auth/login").contentType("application/json")
                 .content(json.writeValueAsBytes(Map.of("correo",EMAIL,"contrasena",PASSWORD,"idInstalacion",installation))))
                 .andExpect(status().isForbidden()).andExpect(header().string("Cache-Control","no-store"))
-                .andExpect(header().doesNotExist("Set-Cookie")).andReturn().getResponse().getContentAsString();
-        assertEquals(json.readTree("{\"codigo\":\"CUENTA_NO_HABILITADA\",\"mensaje\":\"La cuenta no está habilitada para iniciar sesión.\",\"erroresPorCampo\":{}}"),json.readTree(body));
+                .andExpect(header().doesNotExist("Set-Cookie")).andReturn();
+        var body=json.readTree(result.getResponse().getContentAsString());
+        if("SUSPENDIDA".equals(state)){
+            assertEquals("CUENTA_SUSPENDIDA",body.get("codigo").asText());
+            assertEquals(AuthenticationFailure.suspended().getMessage(),body.get("mensaje").asText());
+            assertEquals("CONTACTAR_SOPORTE",body.get("erroresPorCampo").get("accion").asText());
+        }else{
+            assertEquals("CUENTA_PENDIENTE_ELIMINACION",body.get("codigo").asText());
+            assertEquals(AuthenticationFailure.pendingDeletion(null,null).getMessage(),body.get("mensaje").asText());
+            assertEquals("RECUPERAR_CUENTA",body.get("erroresPorCampo").get("accion").asText());
+        }
     }
     @ParameterizedTest @ValueSource(strings={"SUSPENDIDA","PENDIENTE_ELIMINACION"})
     void nonActiveLiveRestrictionRemainsGenericWithoutExtendingOrWriting(String state)throws Exception{
         jdbc.update("INSERT INTO mycar.intento_login_fallido(id_usuario,ocurrido_utc) VALUES (?,clock_timestamp()-interval '2 minutes')",user);
         jdbc.update("UPDATE mycar.usuario SET estado_cuenta=?,login_bloqueo_hasta_utc=clock_timestamp()+interval '5 minutes',login_fallos_desde_utc=clock_timestamp()-interval '3 minutes' WHERE id_usuario=?",state,user);
         var before=jdbc.queryForMap("SELECT login_bloqueo_hasta_utc,login_fallos_desde_utc FROM mycar.usuario WHERE id_usuario=?",user);
-        for(String password:new String[]{PASSWORD,"incorrecta"}){
-            String response=mvc.perform(post("/api/v1/auth/login").contentType("application/json")
-                    .content(json.writeValueAsBytes(Map.of("correo",EMAIL,"contrasena",password,"idInstalacion",UUID.randomUUID()))))
-                    .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
-            String unknown=mvc.perform(post("/api/v1/auth/login").contentType("application/json")
-                    .content(json.writeValueAsBytes(Map.of("correo","inexistente@example.com","contrasena",password,"idInstalacion",UUID.randomUUID()))))
-                    .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
-            assertEquals(unknown,response);
-        }
+        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("correo",EMAIL,"contrasena",PASSWORD,"idInstalacion",UUID.randomUUID()))))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("LOGIN_BLOQUEADO"))
+                .andExpect(jsonPath("$.mensaje").value(AuthenticationFailure.loginTemporarilyLocked(null).getMessage()));
+        String wrong=mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("correo",EMAIL,"contrasena","incorrecta","idInstalacion",UUID.randomUUID()))))
+                .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
+        String unknownWrong=mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("correo","inexistente@example.com","contrasena","incorrecta","idInstalacion",UUID.randomUUID()))))
+                .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
+        assertEquals(unknownWrong,wrong);
         assertEquals(before,jdbc.queryForMap("SELECT login_bloqueo_hasta_utc,login_fallos_desde_utc FROM mycar.usuario WHERE id_usuario=?",user));
         assertEquals(1,count("intento_login_fallido"));assertEquals(0,count("sesion"));
     }
@@ -231,7 +248,7 @@ class AuthenticationIntegrationTest {
         jdbc.update("INSERT INTO mycar.intento_login_fallido(id_usuario,ocurrido_utc) VALUES (?,clock_timestamp()-interval '20 minutes')",user);
         jdbc.update("UPDATE mycar.usuario SET estado_cuenta=?,login_bloqueo_hasta_utc=clock_timestamp()-interval '1 second',login_fallos_desde_utc=clock_timestamp()-interval '30 minutes' WHERE id_usuario=?",state,user);
         var before=jdbc.queryForMap("SELECT login_bloqueo_hasta_utc,login_fallos_desde_utc FROM mycar.usuario WHERE id_usuario=?",user);
-        denied(UUID.randomUUID());assertNonActive403(UUID.randomUUID());
+        denied(UUID.randomUUID());assertNonActive403(UUID.randomUUID(),state);
         assertEquals(before,jdbc.queryForMap("SELECT login_bloqueo_hasta_utc,login_fallos_desde_utc FROM mycar.usuario WHERE id_usuario=?",user));
         assertEquals(1,count("intento_login_fallido"));assertEquals(0,count("sesion"));
     }
@@ -281,7 +298,7 @@ class AuthenticationIntegrationTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/auth/login").contentType("application/json").content("{\"idInstalacion\":\"invalid\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/v1/auth/sesion")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/auth/sesion")).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/auth/sesion").header("Authorization","Bearer sensitive-invalid-token"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.mensaje").value("Sesión no válida."));
         mvc.perform(post("/api/v1/auth/renovar").contentType("application/json").content("{}"))

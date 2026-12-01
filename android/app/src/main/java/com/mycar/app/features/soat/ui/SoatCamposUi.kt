@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import com.mycar.app.ui.theme.MyCarMuted
 import com.mycar.app.ui.theme.MyCarNavy
 import com.mycar.app.ui.theme.MyCarOutlineSoft
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 @Composable
@@ -87,7 +89,9 @@ fun SoatCampoFecha(
     onChange: (String) -> Unit,
     error: String? = null,
     enabled: Boolean = true,
-    placeholder: String = "DD/MM/AAAA"
+    placeholder: String = "DD/MM/AAAA",
+    fechaMinima: LocalDate? = null,
+    fechaMaxima: LocalDate? = null
 ) {
     var mostrarPicker by remember { mutableStateOf(false) }
     var field by remember(valorUi) {
@@ -131,9 +135,24 @@ fun SoatCampoFecha(
         error?.let { Text(it, color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall) }
     }
     if (mostrarPicker) {
-        val inicial = SoatFormulario.parsearFecha(valorUi) ?: SoatFormulario.hoyLima()
+        val hoy = SoatFormulario.hoyLima()
+        val inicialRaw = SoatFormulario.parsearFecha(valorUi) ?: hoy
+        val inicial = inicialRaw
+            .let { if (fechaMinima != null && it.isBefore(fechaMinima)) fechaMinima else it }
+            .let { if (fechaMaxima != null && it.isAfter(fechaMaxima)) fechaMaxima else it }
+        val limites = remember(fechaMinima, fechaMaxima) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    val d = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                    if (fechaMinima != null && d.isBefore(fechaMinima)) return false
+                    if (fechaMaxima != null && d.isAfter(fechaMaxima)) return false
+                    return true
+                }
+            }
+        }
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = inicial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = inicial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = limites
         )
         DatePickerDialog(
             onDismissRequest = { mostrarPicker = false },

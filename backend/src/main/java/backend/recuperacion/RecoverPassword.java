@@ -1,5 +1,9 @@
 package backend.recuperacion;
 
+import backend.cuentas.CuentaException;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.cuentas.RestriccionRecuperacionService;
 import backend.cuentas.SesionRevocacion;
 import backend.localtest.SimulatedMailInbox;
@@ -11,9 +15,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -40,6 +46,7 @@ public class RecoverPassword {
     private final boolean desarrollo;
     private final RestriccionRecuperacionService restriccion;
     private final SesionRevocacion sesiones;
+    private final TransactionTemplate tx;
     private final SecureRandom random = new SecureRandom();
     /** Códigos de desarrollo indexados por correo normalizado (solo perfil local/dev). */
     private final ConcurrentHashMap<String, String> lastDevCodes = new ConcurrentHashMap<>();
@@ -51,6 +58,7 @@ public class RecoverPassword {
             ObjectProvider<SimulatedMailInbox> inbox,
             RestriccionRecuperacionService restriccion,
             SesionRevocacion sesiones,
+            TransactionTemplate tx,
             @Value("${mycar.recuperacion.desarrollo:false}") boolean desarrollo) {
         this.store = store;
         this.passwords = passwords;
@@ -59,13 +67,34 @@ public class RecoverPassword {
         this.inbox = inbox;
         this.restriccion = restriccion;
         this.sesiones = sesiones;
+        this.tx = tx;
         this.desarrollo = desarrollo;
     }
 
     public record EmitResult(String resultado, String codigoDesarrollo) { }
 
-    @Transactional
+    private record EmitDraft(String correo, long userId, String code, long codeId, Instant now) { }
+
+    /**
+     * Emite OTP: persiste el código en TX corta y envía correo fuera de la TX
+     * (Brevo no debe bloquear/abortar el commit ni devolver 500 opaco).
+     */
     public EmitResult emit(String correoRaw) {
+        try {
+            EmitDraft draft = tx.execute(status -> prepareEmit(correoRaw));
+            if (draft == null) {
+                throw RecoveryException.mailUnavailable();
+            }
+            return deliverEmit(draft);
+        } catch (RecoveryException ex) {
+            OperacionCriticaLogger.warn("recuperacion", "RF03", "emitir recuperación",
+                    "Emisión de recuperación no completada",
+                    IdentificadorMonitoreo.deProceso("rf03-emit"), Resultado.FALLO);
+            throw ex;
+        }
+    }
+
+    private EmitDraft prepareEmit(String correoRaw) {
         String correo = requireEmail(correoRaw);
         var account = store.findByEmail(correo);
         if (account.isEmpty()) {
@@ -77,8 +106,17 @@ public class RecoverPassword {
                     "La cuenta no está activa. No se puede recuperar la contraseña."));
         }
         Instant now = store.now();
-        // RF03 Elsa: límites progresivos persistidos (no impiden login).
-        restriccion.registrarSolicitudOBloquear(account.get().userId(), correo, now, "emit");
+        // RF03 Elsa: si la tabla/migración no está, no tumbar el emit con 500.
+        try {
+            restriccion.registrarSolicitudOBloquear(account.get().userId(), correo, now, "emit");
+        } catch (CuentaException | RecoveryException ex) {
+            throw ex;
+        } catch (DataAccessException ex) {
+            log.warn("recuperacion.emit restriccion_omitida type={} msg={}",
+                    ex.getClass().getSimpleName(), ex.getMostSpecificCause().getMessage());
+        } catch (RuntimeException ex) {
+            log.warn("recuperacion.emit restriccion_omitida type={}", ex.getClass().getSimpleName());
+        }
         var latest = store.findLatest(account.get().userId());
         if (latest.isPresent() && latest.get().createdAt() != null
                 && now.isBefore(latest.get().createdAt().plus(RESEND_COOLDOWN))) {
@@ -88,10 +126,15 @@ public class RecoverPassword {
         store.invalidateActive(account.get().userId());
         String code = generateCode();
         long codeId = store.insertCode(account.get().userId(), hash(code), now.plus(TTL), now);
+        return new EmitDraft(correo, account.get().userId(), code, codeId, now);
+    }
+
+    private EmitResult deliverEmit(EmitDraft draft) {
         MailGateway.Outcome outcome;
         try {
             outcome = mail.send(new MailGateway.Message(
-                    correo, code, "rf03/" + account.get().userId() + "/" + now.toEpochMilli()));
+                    draft.correo(), draft.code(),
+                    "rf03/" + draft.userId() + "/" + draft.now().toEpochMilli()));
             if (outcome == null) {
                 outcome = new MailGateway.Uncertain();
             }
@@ -99,10 +142,9 @@ public class RecoverPassword {
             log.warn("recuperacion.emit mail_excepcion type={}", ex.getClass().getSimpleName());
             outcome = new MailGateway.Uncertain();
         }
-        // Solo rechazo definitivo invalida el OTP. Uncertain (timeout/5xx Brevo) mantiene el código
-        // como en registro RF01: el correo puede llegar; el usuario puede verificar o reenviar.
+        // Rechazo definitivo: invalidar OTP (TX corta) y avisar. Uncertain/Accepted: código vigente.
         if (outcome instanceof MailGateway.Rejected rejected && rejected.definitivelyNeverAccepted()) {
-            store.markInvalidated(codeId);
+            tx.executeWithoutResult(status -> store.markInvalidated(draft.codeId()));
             log.warn("recuperacion.emit mail_rechazado");
             throw RecoveryException.mailUnavailable();
         }
@@ -115,26 +157,30 @@ public class RecoverPassword {
         }
         String debug = null;
         if (desarrollo) {
-            lastDevCodes.put(correo, code);
-            debug = code;
+            lastDevCodes.put(draft.correo(), draft.code());
+            debug = draft.code();
             DevMailGateway gateway = devMail.getIfAvailable();
             if (gateway != null) {
-                gateway.send(new MailGateway.Message(correo, code, "rf03/" + account.get().userId()));
+                gateway.send(new MailGateway.Message(draft.correo(), draft.code(),
+                        "rf03/" + draft.userId()));
             }
         }
         SimulatedMailInbox bandeja = inbox.getIfAvailable();
         if (bandeja != null && bandeja.enabled()) {
             bandeja.registrar(
-                    correo,
+                    draft.correo(),
                     "RECUPERAR_CONTRASENA",
                     "MyCar — Código de recuperación de contraseña",
                     "Usa este código de un solo uso para restablecer tu contraseña.",
-                    code,
+                    draft.code(),
                     "RECUPERAR_CONTRASENA",
-                    account.get().userId(),
-                    now,
-                    now.plus(TTL));
+                    draft.userId(),
+                    draft.now(),
+                    draft.now().plus(TTL));
         }
+        OperacionCriticaLogger.info("recuperacion", "RF03", "emitir recuperación",
+                "Solicitud de recuperación procesada",
+                IdentificadorMonitoreo.deUsuario(draft.userId()), Resultado.OK);
         return new EmitResult("CODIGO_ENVIADO_SI_APLICA", debug);
     }
 
@@ -165,6 +211,7 @@ public class RecoverPassword {
 
     @Transactional
     public void resetPassword(String correoRaw, String codigo, String nueva, String confirmacion) {
+        try {
         verify(correoRaw, codigo);
         Map<String, String> errors = new LinkedHashMap<>();
         if (!RegistrationValidator.isValidPassword(nueva)) {
@@ -194,6 +241,15 @@ public class RecoverPassword {
         restriccion.reiniciarTrasRestablecimiento(account.userId(), now);
         sesiones.revocarTodas(account.userId(), now);
         lastDevCodes.remove(correo);
+        OperacionCriticaLogger.info("recuperacion", "RF03", "restablecer acceso",
+                "Contraseña restablecida",
+                IdentificadorMonitoreo.deUsuario(account.userId()), Resultado.OK);
+        } catch (RecoveryException ex) {
+            OperacionCriticaLogger.warn("recuperacion", "RF03", "restablecer acceso",
+                    "Restablecimiento no completado",
+                    IdentificadorMonitoreo.deProceso("rf03-reset"), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private static String normalizeEmail(String raw) {

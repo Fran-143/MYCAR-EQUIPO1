@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <application android:networkSecurityConfig="@xml/debug_network_security_config">
+    <!-- Cleartext local: network_security_config.xml debug-overrides (debuggable=true). -->
+    <application>
         <!-- DEBUG abre MainActivity, igual que RELEASE. Demostraciones solo por acceso explícito. -->
         <activity
             android:name=".debug.RegistroVehiculoDemoActivity"

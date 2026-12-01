@@ -7,6 +7,7 @@ import com.mycar.app.features.notificaciones.domain.NotificacionItem
 import com.mycar.app.features.notificaciones.domain.NotificacionesBadgeStore
 import com.mycar.app.features.notificaciones.domain.NotificacionesRepository
 import com.mycar.app.features.notificaciones.domain.ResultadoLectura
+import com.mycar.app.features.notificaciones.domain.ResultadoLecturaMasiva
 import java.io.IOException
 import retrofit2.HttpException
 
@@ -87,6 +88,21 @@ class RemoteNotificacionesRepository(private val api: NotificacionesApi) : Notif
             )
         } catch (e: Exception) {
             throw IOException(mensajeHttp(e, "No se pudo abrir la notificación"), e)
+        }
+    }
+
+    override suspend fun marcarTodasLeidas(): ResultadoLecturaMasiva {
+        try {
+            val r = api.leerTodas()
+            val noLeidas = r.contadorNoLeidasGlobal ?: 0
+            NotificacionesBadgeStore.publicar(noLeidas)
+            return ResultadoLecturaMasiva(
+                marcadas = r.marcadas ?: 0,
+                contadorNoLeidasGlobal = noLeidas,
+                contadorLeidasGlobal = r.contadorLeidasGlobal ?: 0
+            )
+        } catch (e: Exception) {
+            throw IOException(mensajeHttp(e, "No se pudieron marcar como leídas"), e)
         }
     }
 

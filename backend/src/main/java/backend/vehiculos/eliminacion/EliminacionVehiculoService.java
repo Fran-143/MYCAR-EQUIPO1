@@ -1,6 +1,9 @@
 package backend.vehiculos.eliminacion;
 
 import backend.documentos.AlmacenamientoDocumentos;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.fotos.AlmacenamientoFotos;
 import backend.vehiculos.dao.CondicionesRegistroVehiculoDao;
 import backend.vehiculos.dao.OperacionVehiculoDao;
@@ -162,11 +165,20 @@ public class EliminacionVehiculoService {
             if (!operaciones.confirmar(idOp, idUsuario, TIPO, hash, respuestaJson)) {
                 throw new ErrorRegistroVehiculo("OPERACION_NO_CONFIRMADA");
             }
+            OperacionCriticaLogger.info("vehiculos", "RF65", "confirmar eliminación vehículo",
+                    "Vehículo eliminado de la cuenta",
+                    IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
             return resp;
         } catch (ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("vehiculos", "RF65", "confirmar eliminación vehículo",
+                    "Eliminación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
             throw ex;
         } catch (Exception ex) {
             log.warn("RF62 eliminación fallida idVehiculo={}: {}", idVehiculo, ex.toString());
+            OperacionCriticaLogger.warn("vehiculos", "RF65", "confirmar eliminación vehículo",
+                    "Eliminación no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
             throw new ErrorRegistroVehiculo("ELIMINACION_FALLIDA");
         }
     }

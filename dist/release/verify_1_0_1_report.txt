@@ -1,0 +1,37 @@
+﻿=== 1 RENDER HTTPS ===
+OK /actuator/health/liveness attempt=1 status=200 ms=628 body=123 34 115 116 97 116 117 115 34 58 34 85 80 34 125
+OK /actuator/health attempt=1 status=200 ms=281 body=123 34 115 116 97 116 117 115 34 58 34 85 80 34 44 34 103 114 111 117 112 115 34 58 91 34 108 105 118 101 110 101 115 115 34 44 34 114 101 97 100 105 110 101 11
+=== 1b AUTH LOGIN ENDPOINT REACHABLE (sin credenciales) ===
+LOGIN_PROBE kind=HTTP_400 http=400 ms=894 (esperado 4xx sin body valido)
+=== 2 DEVICE + APK ===
+APK_EXISTS=True SIZE=6861073
+APK_BADGING=package: name='com.mycar.app' versionCode='72' versionName='1.0.1' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+APK_VERIFIES=False
+APK_CERT_SHA256=b71e6b47bfd91d741433287d5750ca75d2f5909317ceaf6d88b9717b574345fd
+ADB_DEVICES=
+DEVICE_PKG=com.mycar.app versionName=1.0.1 versionCode=72 sigShort=95684069
+DEVICE_CODEPATH=/data/app/~~P0StxRLuhC3NQszhdJsp9Q==/com.mycar.app-EFcClXIr8eI3ihKl_0_lVA==
+APK_FILE_SHA256=56637B0EFD561E1040597B8DA21C740D3188CF2509F775ED6A6F5DF13D86D96C
+=== 3 APP LAUNCH LOGS (filtrados) ===
+LOG_HITS=8
+LOG: 11-25 11:57:12.275  1273  1708 D ActivityTaskManager: scheduleTopResumedActivityChanged, onTop=true, r=ActivityRecord{267601860 u0 com.mycar.app/.MainActivity t11408}, caller=com.android.server.wm.ActivityTaskSupervisor.scheduleTopResumedActivityStateIfNeeded:18 com.android.server.wm.ActivityTaskSupervisor.updateTopResumedActivityIfNeeded:94 com.android.server.wm.TaskFragment.setResumedActivity:29 com.android.server.wm.ActivityRecord.setState:100 com.android.server.wm.ActivityTaskSupervisor.realStartActivityLocked:533 com.android.server.wm.RootWindowContainer.attachApplication:100 
+LOG: 11-25 11:57:12.276  1273  1708 D ActivityTaskManager: scheduleTopResumedActivityChanged, onTop=false, r=ActivityRecord{267601860 u0 com.mycar.app/.MainActivity t11408}, caller=com.android.server.wm.ActivityTaskSupervisor.scheduleTopResumedActivityStateLossIfNeeded:19 com.android.server.wm.ActivityTaskSupervisor.updateTopResumedActivityIfNeeded:44 com.android.server.wm.TaskFragment.setResumedActivity:29 com.android.server.wm.ActivityRecord.setState:91 com.android.server.wm.TaskFragment.startPausing$1:231 com.android.server.wm.Task$$ExternalSyntheticLambda36.accept:172 
+LOG: 11-25 11:57:12.528  1273  1304 V WindowManager: Finish starting ActivityRecord{267601860 u0 com.mycar.app/.MainActivity t11408}: first real window is shown, no animation
+LOG: 11-25 11:57:12.528  1273  1304 V WindowManager: Schedule remove starting ActivityRecord{267601860 u0 com.mycar.app/.MainActivity t11408} startingWindow=Window{641b38e u0 Splash Screen com.mycar.app} animate=true Callers=com.android.server.wm.ActivityRecord.removeStartingWindow:178 com.android.server.wm.WindowState.performShowLocked:146 com.android.server.wm.WindowStateAnimator.commitFinishDrawingLocked:73 com.android.server.wm.DisplayContent$$ExternalSyntheticLambda1.accept:350 com.android.server.wm.WindowContainer$ForAllWindowsConsumerWrapper.apply:5 
+LOG: 11-25 11:57:12.530  1273  1300 I ActivityTaskManager: Displayed com.mycar.app/.MainActivity for user 0: +415ms
+LOG: 11-25 11:57:12.557  1273  1389 E WindowManager: win=Window{984eab4 u0 com.mycar.app/com.mycar.app.MainActivity} destroySurfaces: appStopped=true cleanupOnResume=false win.mWindowRemovalAllowed=false win.mRemoveOnExit=false win.mViewVisibility=4 caller=com.android.server.wm.ActivityRecord.destroySurfaces:24 com.android.server.wm.ActivityRecord.activityStopped:209 com.android.server.wm.ActivityClientController.activityStopped:102 android.app.IActivityClientController$Stub.onTransact:829 com.android.server.wm.ActivityClientController.onTransact:1 android.os.Binder.execTransactInternal:1514 android.os.Binder.execTransact:1454 
+LOG: 11-25 11:57:12.560  1273  1389 E WindowManager: win=Window{641b38e u0 Splash Screen com.mycar.app} destroySurfaces: appStopped=true cleanupOnResume=false win.mWindowRemovalAllowed=false win.mRemoveOnExit=false win.mViewVisibility=8 caller=com.android.server.wm.WindowManagerService.tryStartExitingAnimation:128 com.android.server.wm.WindowManagerService.relayoutWindow:1121 com.android.server.wm.Session.relayout:30 android.view.IWindowSession$Stub.onTransact:840 com.android.server.wm.Session.onTransact:1 android.os.Binder.execTransactInternal:1514 android.os.Binder.execTransact:1454 
+LOG: 11-25 11:57:12.564  1273  3267 D WindowManager: Starting window removed Window{641b38e u0 Splash Screen com.mycar.app}
+FATAL_COUNT=0
+=== 4/5 BUILD CONFIG + REGISTRO vs LOGIN (estatico) ===
+BC_API=https://mycar-backend-1dxi.onrender.com/
+BC_PRIVACY_SOURCE=external
+BC_PRIVACY_VERSION_EMPTY=True
+BC_PRIVACY_URL_EMPTY=True
+REGISTRO: PrivacyPolicyConfiguration.available=false con external+version/url vacios => PRIVACY_PENDING en startEmailVerification; LoginScreen/AuthApi.login independientes.
+CONSENTIMIENTO: casilla + version vigente siguen en RegistrationScreen/Validator; no se alteraron.
+=== SUMMARY FLAGS ===
+RENDER_LIVENESS_OK=True
+RENDER_HEALTH_OK=True
+DEVICE_MATCH_1_0_1_72=True
+NO_FATAL_ON_LAUNCH=True

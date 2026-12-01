@@ -7,11 +7,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -105,7 +118,11 @@ fun DetalleMantenimientoScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onVolver, modifier = Modifier.testTag("rf19.volver")) {
-                    Text("←", color = Azul, style = MaterialTheme.typography.titleLarge)
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Volver",
+                        tint = Azul
+                    )
                 }
                 Text(
                     "Detalle de mantenimiento",
@@ -238,31 +255,58 @@ fun DetalleMantenimientoScreen(
 @Composable
 private fun CardInfoMantenimiento(d: DetalleMantenimientoHistorial) {
     val realizado = d.estado == "REALIZADO"
+    val tituloTipo = if (d.codigoTipo == "OTRO") {
+        d.servicioOtro.orEmpty().ifBlank { d.tipo }
+    } else d.tipo
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = if (realizado) Color(0xFFDBF8E7) else Color(0xFFFCE4E4)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                d.estado,
-                Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                color = if (realizado) Color(0xFF146943) else Color(0xFF943535),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
-            )
+            Surface(shape = CircleShape, color = Color(0xFFE2F5FF)) {
+                Icon(
+                    Icons.Outlined.Build,
+                    contentDescription = null,
+                    tint = Celeste,
+                    modifier = Modifier.padding(14.dp).size(28.dp)
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    tituloTipo,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Azul
+                )
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (realizado) Color(0xFFDBF8E7) else Color(0xFFFCE4E4)
+                ) {
+                    Text(
+                        if (realizado) "Realizado" else d.estado,
+                        Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        color = if (realizado) Color(0xFF146943) else Color(0xFF943535),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
-        Text(
-            if (d.codigoTipo == "OTRO") d.servicioOtro.orEmpty().ifBlank { d.tipo } else d.tipo,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = Azul
-        )
-        SeccionCard(titulo = "Información del mantenimiento", chipSoloLectura = true) {
-            CampoLectura("Vehículo", d.etiquetaVehiculo)
-            CampoLectura("Fecha del mantenimiento", d.fecha.format(fmtFecha))
-            CampoLectura("Kilometraje al momento del servicio", "${fmtKm(d.kmServicio)} km")
+        SeccionCard(
+            titulo = "Información del mantenimiento",
+            icono = Icons.Outlined.Info,
+            chipSoloLectura = true
+        ) {
+            CampoLectura("Vehículo", d.etiquetaVehiculo, Icons.Outlined.DirectionsCar)
+            CampoLectura("Fecha del mantenimiento", d.fecha.format(fmtFecha), Icons.Outlined.CalendarMonth)
+            CampoLectura(
+                "Kilometraje al momento del servicio",
+                "${fmtKm(d.kmServicio)} km",
+                Icons.Outlined.Speed
+            )
             if (d.estado == "ANULADO" && !d.anuladoUtc.isNullOrBlank()) {
-                CampoLectura("Anulado el", d.anuladoUtc)
+                CampoLectura("Anulado el", d.anuladoUtc, Icons.Outlined.EventAvailable)
             }
         }
     }
@@ -280,17 +324,21 @@ private fun CardEditable(
 ) {
     SeccionCard(
         titulo = "Información editable",
+        icono = Icons.Outlined.EditNote,
         chipSoloLectura = !editando,
         chipTexto = if (editando) "Editable" else "Solo lectura"
     ) {
         if (editando) {
             // RF20: Mantener / Sin taller / Seleccionar taller (catálogo ACTIVO).
-            Text(
-                "Taller asociado",
-                style = MaterialTheme.typography.labelLarge,
-                color = Azul,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Outlined.Home, contentDescription = null, tint = Celeste, modifier = Modifier.size(18.dp))
+                Text(
+                    "Taller asociado",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Azul,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
             Row(
                 Modifier.fillMaxWidth().testTag("rf20.taller.modos"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -390,7 +438,7 @@ private fun CardEditable(
             CampoEditable(
                 etiqueta = "Costo",
                 valor = estado.costoTexto,
-                placeholder = "No registrado",
+                placeholder = "Ej. 150.00",
                 testTag = "rf20.costo",
                 onValueChange = onCosto,
                 singleLine = true
@@ -404,38 +452,61 @@ private fun CardEditable(
                 minLines = 3
             )
         } else {
-            CampoLectura("Taller asociado", d.taller ?: "Sin taller")
-            CampoLectura("Costo", d.costo?.let { "S/ ${it.toPlainString()}" } ?: "No registrado")
-            CampoLectura("Descripción / Observaciones", d.observaciones ?: "—")
+            CampoLectura("Taller asociado", d.taller ?: "Sin taller", Icons.Outlined.Home)
+            CampoLectura(
+                "Costo",
+                d.costo?.let { "S/ ${it.toPlainString()}" } ?: "No registrado",
+                Icons.Outlined.Payments
+            )
+            CampoLectura(
+                "Descripción / Observaciones",
+                d.observaciones ?: "—",
+                Icons.Outlined.EditNote
+            )
         }
     }
 }
 
 @Composable
 private fun CardRepuestos(d: DetalleMantenimientoHistorial) {
-    SeccionCard(titulo = "Repuestos utilizados", chipSoloLectura = true) {
+    SeccionCard(titulo = "Repuestos utilizados", icono = Icons.Outlined.Inventory2, chipSoloLectura = true) {
         d.repuestos.forEach { r ->
             Surface(
                 Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                shape = RoundedCornerShape(10.dp),
-                color = CampoLectura
+                shape = RoundedCornerShape(12.dp),
+                color = CampoLectura,
+                border = BorderStroke(1.dp, Color(0xFFD7E4F0))
             ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(r.nombre, fontWeight = FontWeight.SemiBold, color = Azul)
-                    r.marca?.takeIf { it.isNotBlank() }?.let { marca ->
-                        Text(
-                            "Marca: $marca",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF6881A5),
-                            modifier = Modifier.testTag("rf19.repuesto.marca")
+                Row(
+                    Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Surface(shape = CircleShape, color = Color(0xFFE2F5FF)) {
+                        Icon(
+                            Icons.Outlined.Inventory2,
+                            contentDescription = null,
+                            tint = Celeste,
+                            modifier = Modifier.padding(8.dp).size(18.dp)
                         )
                     }
-                    Text(
-                        "Cantidad: ${r.cantidad}" +
-                            (r.precioUnitario?.let { " · Precio unitario: S/ ${it.toPlainString()}" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF6881A5)
-                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(r.nombre, fontWeight = FontWeight.SemiBold, color = Azul)
+                        r.marca?.takeIf { it.isNotBlank() }?.let { marca ->
+                            Text(
+                                "Marca: $marca",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF6881A5),
+                                modifier = Modifier.testTag("rf19.repuesto.marca")
+                            )
+                        }
+                        Text(
+                            "Cantidad: ${r.cantidad}" +
+                                (r.precioUnitario?.let { " · Precio unitario: S/ ${it.toPlainString()}" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF6881A5)
+                        )
+                    }
                 }
             }
         }
@@ -444,14 +515,16 @@ private fun CardRepuestos(d: DetalleMantenimientoHistorial) {
 
 @Composable
 private fun CardProximo(d: DetalleMantenimientoHistorial) {
-    SeccionCard(titulo = "Próximo mantenimiento", chipSoloLectura = true) {
+    SeccionCard(titulo = "Próximo mantenimiento", icono = Icons.Outlined.EventAvailable, chipSoloLectura = true) {
         CampoLectura(
             "Próxima fecha recomendada",
-            d.proximaFechaSugerida?.format(fmtFecha) ?: "—"
+            d.proximaFechaSugerida?.format(fmtFecha) ?: "—",
+            Icons.Outlined.CalendarMonth
         )
         CampoLectura(
             "Próximo kilometraje recomendado",
-            d.proximoKmSugerido?.let { "${fmtKm(it)} km" } ?: "—"
+            d.proximoKmSugerido?.let { "${fmtKm(it)} km" } ?: "—",
+            Icons.Outlined.Speed
         )
     }
 }
@@ -459,6 +532,7 @@ private fun CardProximo(d: DetalleMantenimientoHistorial) {
 @Composable
 private fun SeccionCard(
     titulo: String,
+    icono: ImageVector? = null,
     chipSoloLectura: Boolean,
     chipTexto: String = if (chipSoloLectura) "Solo lectura" else "",
     contenido: @Composable ColumnScope.() -> Unit
@@ -467,7 +541,8 @@ private fun SeccionCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, Color(0xFFE3ECF5))
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -475,7 +550,28 @@ private fun SeccionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(titulo, fontWeight = FontWeight.Bold, color = Celeste, style = MaterialTheme.typography.titleMedium)
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (icono != null) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFE2F5FF)) {
+                            Icon(
+                                icono,
+                                contentDescription = null,
+                                tint = Celeste,
+                                modifier = Modifier.padding(8.dp).size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        titulo,
+                        fontWeight = FontWeight.Bold,
+                        color = Celeste,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
                 if (chipTexto.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(50),
@@ -496,15 +592,25 @@ private fun SeccionCard(
 }
 
 @Composable
-private fun CampoLectura(etiqueta: String, valor: String) {
+private fun CampoLectura(etiqueta: String, valor: String, icono: ImageVector? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(etiqueta, style = MaterialTheme.typography.labelMedium, color = Color(0xFF6881A5))
         Surface(
             Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = CampoLectura
+            shape = RoundedCornerShape(12.dp),
+            color = CampoLectura,
+            border = BorderStroke(1.dp, Color(0xFFD7E4F0))
         ) {
-            Text(valor, Modifier.padding(horizontal = 12.dp, vertical = 12.dp), color = Azul)
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (icono != null) {
+                    Icon(icono, contentDescription = null, tint = Celeste, modifier = Modifier.size(20.dp))
+                }
+                Text(valor, color = Azul, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            }
         }
     }
 }

@@ -18,6 +18,9 @@ interface NotificacionesApi {
 
     @POST("api/v1/notificaciones/{idNotificacion}/leer")
     suspend fun leer(@Path("idNotificacion") idNotificacion: Long): LeerDto
+
+    @POST("api/v1/notificaciones/leer-todas")
+    suspend fun leerTodas(): LeerTodasDto
 }
 
 data class NotificacionDto(
@@ -53,6 +56,12 @@ data class LeerDto(
     val destino: String?,
     val idAlerta: Long?,
     val idVehiculo: Long?
+)
+
+data class LeerTodasDto(
+    val marcadas: Int?,
+    val contadorNoLeidasGlobal: Int?,
+    val contadorLeidasGlobal: Int?
 )
 
 data class DetalleNotificacionDto(

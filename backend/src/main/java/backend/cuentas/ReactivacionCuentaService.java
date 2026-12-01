@@ -1,5 +1,8 @@
 package backend.cuentas;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -78,6 +81,7 @@ public class ReactivacionCuentaService {
     public Map<String, Object> confirmar(String correoRaw, String codigo, Instant now) {
         String correo = normalize(correoRaw);
         long userId = requirePendiente(correo);
+        try {
         var sol = jdbc.query("""
                 SELECT id_solicitud, vence_utc FROM mycar.solicitud_eliminacion
                  WHERE id_usuario=? AND estado='VIGENTE' FOR UPDATE
@@ -121,7 +125,16 @@ public class ReactivacionCuentaService {
         out.put("mensaje", CuentaEstados.SUSPENDIDA.equals(destino)
                 ? "Cuenta recuperada. La suspensión administrativa sigue vigente."
                 : "Cuenta recuperada. Ya puedes iniciar sesión.");
+        OperacionCriticaLogger.info("cuentas", "RF53", "confirmar reactivación cuenta",
+                "Cuenta reactivada por titular",
+                IdentificadorMonitoreo.deUsuario(userId), Resultado.OK);
         return out;
+        } catch (CuentaException ex) {
+            OperacionCriticaLogger.warn("cuentas", "RF53", "confirmar reactivación cuenta",
+                    "Reactivación no completada",
+                    IdentificadorMonitoreo.deUsuario(userId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private long requirePendiente(String correoRaw) {
