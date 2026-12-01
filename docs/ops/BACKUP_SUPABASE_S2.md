@@ -24,43 +24,52 @@ Clave age (cuando se autorice real): **separada**, p.ej. `%USERPROFILE%\MyCarSec
 
 ## Autenticación — privilegio mínimo (investigación)
 
-| Opción | Viable sin tocar prod | Notas |
+Referencia oficial: [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Custom Roles (Storage)](https://supabase.com/docs/guides/storage/schema/custom-roles).
+
+| Tipo | Formato | Privilegio |
 |---|---|---|
-| Custom role + RLS SELECT en `storage.objects` | **No** (requiere SQL/políticas en proyecto) | Ideal a futuro; docs Supabase “Custom Roles” |
-| Publishable / anon | No lista buckets privados enteros | Insuficiente |
-| S3 keys limitadas | Puede requerir config dashboard | No adoptado ($0 / sin cambios) |
-| **Secret / service_role existente** | **Sí**, solo local | Bypass RLS completo → riesgo |
+| Secret key (recomendado) | `sb_secret_…` | Elevado; rol Postgres `service_role` + **BYPASSRLS** |
+| Legacy service_role | JWT `eyJ…` | Equivalente elevado; deprecación anunciada ~2027 |
+| Publishable / anon | `sb_publishable_…` / JWT anon | Bajo; sujeto a RLS — **no** lista buckets privados enteros |
 
-**Decisión S2:** sin alternativa viable sin modificar producción → usar secret existente **solo en Windows Credential Manager** (`MyCar/SupabaseStorageBackup`), inyectado en env efímero por el sync script. El cliente HTTP **bloquea** PUT/PATCH/DELETE y POST fuera de `/object/list/`. No se regeneran secretos. No se modifican políticas.
+| Opción backup | Viable sin tocar prod | Notas |
+|---|---|---|
+| Custom role + policy SELECT en `storage.objects` | **No** (SQL/políticas) | Única vía a privilegio mínimo real |
+| Publishable / anon | No | Insuficiente para inventario completo privado |
+| **`sb_secret_` o JWT service_role existente** | **Sí**, solo local | Misma superficie elevada |
 
-**Riesgos residuales:** un script comprometido con el secret podría escribir/borrar en Storage pese al allowlist del cliente (defensa en profundidad solo en nuestro código). Mitigación futura: rol `storage_backup_reader` (requiere tu OK en Dashboard).
+**Decisión:** sin alternativa de solo-lectura sin modificar producción → secret existente en Windows Credential Manager; cliente HTTP allowlist list/download; HTTPS obligatorio; **redirects bloqueados**; `MYCAR_SUPABASE_ALLOWED_REFS` opcional. Preferir `sb_secret_` sobre JWT legacy cuando ambos existan. No regenerar secretos.
+
+**Riesgos residuales:** secret con BYPASSRLS podría mutar Storage si se elude el allowlist. Mitigación futura: rol `storage_backup_reader` (OK Dashboard aparte).
 
 ---
 
 ## Comportamiento
 
-- Full inicial + incrementales (metadatos: size, etag, updated_at, remote_id; **no** confiar solo en size/etag).
-- Deduplicación content-addressed (`objects/{sha[:2]}/{sha}.age`).
-- Manifiestos cifrados; snapshots incompletos **no** se publican.
-- Tombstones: objeto ausente en cloud se conserva local mientras un snapshot retenido lo referencie.
-- Retención: 4 weekly + 1 monthly; GC de blobs solo con refcount 0 tras verificar integridad.
-- Egress: **250 MiB/run** y **1 GiB/mes** (ajustable); fallos/reintentos cuentan; pausa sin publicar snapshot.
-- Dry-run: inventario sin descarga ni borrados.
-- Mutex `state/run.lock` evita ejecuciones simultáneas.
-- Logs: sin tokens, sin object keys completas, sin nombres originales.
+- Inventario **recursivo** por prefijos; carpetas = `id=null` (docs Supabase); keys completas preservadas; paginación por prefijo.
+- Fallo de listado → `inventory_failed` (sin tombstones ni snapshot).
+- Full + incremental (size/etag/updated_at/remote_id; sin confiar solo en size/etag).
+- Deduplicación content-addressed; manifiestos cifrados; incompletos no se publican.
+- Tombstones solo tras inventario OK.
+- Retención 4+1 **fail-closed**: manifiesto/objeto retenido corrupto → `gc_aborted`, cero borrados.
+- Egress 250 MiB/run + 1 GiB/mes; tamaños mentirosos/desconocidos no bypassean; parciales/fallos/reintentos cuentan; meter persistido en cada `record`.
+- ACL Windows: `--apply-acl` verifica con `icacls` o exit 5.
+- Dry-run / mutex / logs sin PII.
 
-Real mode: requiere `--allow-real` / `-AllowReal` **y** credencial + age recipient. Por defecto el CLI rechaza (exit 2).
+Real mode: `--allow-real` + credencial + age. Default refuse (exit 2).
+
+CI: `.github/workflows/mycar-supabase-storage-backup.yml` (sintéticos + age lab).
 
 ---
 
-## Pruebas sintéticas (evidencia)
+## Pruebas (evidencia)
 
 ```text
 py -3 scripts/ops/test_supabase_storage_backup.py -v
-Ran 21 tests ... OK
+Ran 33 tests ... OK
 ```
 
-Cubre: full, incremental, modificado, eliminado/tombstone, dedup, paginación, interrupción/reanudación, cifrado/restore, límites egress, retención 4+1, dry-run, auth fail, SHA-256/cuarentena, bloqueo write remoto, redaction, CLI refuse, snapshot incompleto, mutex, registry sin PII.
+Incluye anidación HTTP simulada, list failure, GC corrupto, age lab, HTTPS/redirects, egress underdeclared. Ver `BACKUP_SUPABASE_S2_EVIDENCIA.md`.
 
 ---
 
@@ -103,17 +112,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ops/register_supabas
 
 ---
 
-## Veredicto
+## Veredicto (post-auditoría)
 
 | Criterio | Resultado |
 |---|---|
-| S2 scripts + 4+1 + age/synth + egress | OK |
-| Pruebas sintéticas 21/21 | OK |
-| Sin descarga real / sin secretos en Git | OK |
-| Tarea desactivada | OK |
-| Neon / APK / Render / Workers / R2 intactos | OK |
-| Auth privilegio mínimo sin tocar prod | **NO disponible** — riesgos documentados; allowlist local |
-| Listo para datos reales | **NO** — falta autorización explícita |
+| Inventario recursivo + abort en list fail | OK |
+| Retención fail-closed | OK |
+| HTTPS / no-redirect / ACL verificada | OK |
+| Egress anti-bypass + persistencia | OK |
+| Pruebas 33/33 + CI workflow | OK |
+| Auth privilegio mínimo sin tocar prod | **NO disponible** — documentado |
+| Datos reales / Enable task | **NO-GO** |
 
-**GO condicionado** a merge + tu autorización antes de `-AllowReal` / `-Enable`.  
-**NO-GO** para descarga de blobs de usuarios o activación automática en este momento.
+**GO** para merge del hardening S2 (sintéticos).  
+**NO-GO** para `-AllowReal` / `-Enable` / descarga real.

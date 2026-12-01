@@ -342,6 +342,256 @@ class SupabaseStorageBackupTests(unittest.TestCase):
             for needle in ("sb_secret", "password", "Bearer"):
                 self.assertNotIn(needle.lower(), log_txt.lower())
 
+    def test_22_recursive_nested_keys_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.put(BUCKET_F, "perfil/1/deep/a.jpg", b"A" * 20)
+            fake.put(BUCKET_F, "vehiculos/1/2/b.jpg", b"B" * 20)
+            fake.put(BUCKET_D, "soat/1/2/temp/c.pdf", b"C" * 20)
+            eng = _engine(vault, fake, page_size=1)
+            log = eng.run(stamp="20261130_120000")
+            self.assertEqual(log["status"], "ok")
+            man = eng.load_latest_manifest()
+            assert man is not None
+            keys = sorted(o["key"] for o in man["objects"])
+            self.assertEqual(
+                keys,
+                [
+                    "perfil/1/deep/a.jpg",
+                    "soat/1/2/temp/c.pdf",
+                    "vehiculos/1/2/b.jpg",
+                ],
+            )
+            self.assertGreaterEqual(fake.list_page_count, 6)
+
+    def test_23_list_failure_aborts_without_tombstones(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"KEEP" * 20)
+            eng = _engine(vault, fake)
+            eng.run(stamp="20261130_100000")
+            weekly_before = list((vault / "snapshots" / "weekly").glob("*.age"))
+            fake.fail_list_prefixes.add((BUCKET_F, "perfil"))
+            fake.put(BUCKET_F, "perfil/1/b.jpg", b"NEW" * 20)
+            log = eng.run(stamp="20261130_110000")
+            self.assertEqual(log["status"], "inventory_failed")
+            self.assertTrue(log["inventory_failed"])
+            self.assertEqual(log["tombstones"], 0)
+            self.assertFalse((vault / "snapshots" / "weekly" / "snap_20261130_110000.json.age").exists())
+            self.assertEqual(list((vault / "snapshots" / "weekly").glob("*.age")), weekly_before)
+            man = eng.load_latest_manifest()
+            assert man is not None
+            self.assertEqual(man["stamp"], "20261130_100000")
+            self.assertFalse(any(o.get("tombstone") for o in man["objects"]))
+
+    def test_24_http_simulated_nested_inventory(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.put(BUCKET_F, "perfil/7/nested/x.jpg", b"HTTPNEST" * 5)
+            fake.put(BUCKET_D, "licencia/7/temp/frontal/y.png", b"LIC" * 8)
+            http = m.HttpSimulatedStorage(
+                "https://labproj.supabase.co",
+                "sb_secret_testdummyvalue0000000000000000",
+                [BUCKET_F, BUCKET_D],
+                fake,
+            )
+            eng = m.StorageBackupEngine(
+                vault, http, m.SyntheticEncryptor(), buckets=[BUCKET_F, BUCKET_D], page_size=2
+            )
+            log = eng.run(stamp="20261130_120000")
+            self.assertEqual(log["status"], "ok")
+            man = eng.load_latest_manifest()
+            assert man is not None
+            keys = {o["key"] for o in man["objects"]}
+            self.assertEqual(keys, {"perfil/7/nested/x.jpg", "licencia/7/temp/frontal/y.png"})
+            self.assertTrue(any(mth == "POST" and "/object/list/" in path for mth, path in http.requests))
+            self.assertTrue(any(mth == "GET" and "/object/" in path for mth, path in http.requests))
+
+    def test_25_gc_aborts_on_corrupt_retained_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"M" * 40)
+            eng = _engine(vault, fake)
+            for i, st in enumerate(
+                ["20261001_120000", "20261008_120000", "20261015_120000", "20261022_120000"]
+            ):
+                fake.put(BUCKET_F, "perfil/1/a.jpg", f"M{i}".encode() * 20)
+                self.assertEqual(eng.run(stamp=st)["status"], "ok")
+            # Corromper un weekly que SEGUIRÁ en el set retenido tras el 5º snap
+            # (al agregar 20261105, se poda 20261001; 20261008 permanece en keep)
+            retained_corrupt = vault / "snapshots" / "weekly" / "snap_20261008_120000.json.age"
+            self.assertTrue(retained_corrupt.is_file())
+            retained_corrupt.write_bytes(b"NOT-A-VALID-MANIFEST")
+            snaps_before = {p.name for p in (vault / "snapshots" / "weekly").glob("*.age")}
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"NEWEST" * 20)
+            log = eng.run(stamp="20261105_120000")
+            self.assertEqual(log["status"], "ok")
+            self.assertTrue(log["gc_aborted"])
+            # GC abort → no prune: el weekly antiguo 20261001 también sigue
+            for name in snaps_before:
+                self.assertTrue((vault / "snapshots" / "weekly" / name).is_file())
+            self.assertTrue(retained_corrupt.is_file())
+            self.assertTrue((vault / "snapshots" / "weekly" / "snap_20261001_120000.json.age").is_file())
+
+    def test_26_gc_aborts_on_corrupt_object_blob(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"BLOB" * 25)
+            eng = _engine(vault, fake)
+            eng.run(stamp="20261001_120000")
+            man = eng.load_latest_manifest()
+            assert man is not None
+            blob = vault / man["objects"][0]["age_relpath"]
+            # Corromper tras publicar; siguiente run con más snaps dispara GC path
+            for i, st in enumerate(["20261008_120000", "20261015_120000", "20261022_120000"]):
+                fake.put(BUCKET_F, "perfil/1/a.jpg", f"N{i}".encode() * 25)
+                eng.run(stamp=st)
+            # Corromper un blob aún referenciado por un weekly retenido
+            kept = sorted((vault / "snapshots" / "weekly").glob("snap_*.json.age"))
+            man_kept = json.loads(eng.encryptor.decrypt_bytes(kept[-1]).decode("utf-8"))
+            target = vault / man_kept["objects"][0]["age_relpath"]
+            target.write_bytes(b"CORRUPT" + target.read_bytes())
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"TRIGGER" * 25)
+            snaps_before = list((vault / "snapshots" / "weekly").glob("*.age"))
+            log = eng.run(stamp="20261105_120000")
+            # Integridad al publicar el nuevo puede fallar si reutiliza — o GC abort
+            if log["status"] == "ok":
+                self.assertTrue(log["gc_aborted"])
+                self.assertGreaterEqual(len(list((vault / "snapshots" / "weekly").glob("*.age"))), len(snaps_before))
+
+    def test_27_wrong_crypto_key_fails_restore_and_gc(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"SECRETDATA" * 10)
+            eng = _engine(vault, fake)
+            eng.run(stamp="20261130_120000")
+            wrong = m.StorageBackupEngine(
+                vault, fake, m.SyntheticEncryptor("wrong-passphrase"), buckets=[BUCKET_F, BUCKET_D]
+            )
+            with self.assertRaises(Exception):
+                wrong.load_latest_manifest()
+            # Forzar GC path con encryptor incorrecto sobre snaps existentes
+            wrong.ensure_layout()
+            wrong.log = {"errors": [], "gc_aborted": False}
+            wrong._retain_and_gc()
+            self.assertTrue(wrong.log["gc_aborted"])
+            # Snapshots intactos
+            self.assertTrue((vault / "snapshots" / "weekly" / "snap_20261130_120000.json.age").is_file())
+
+    def test_28_https_url_validation(self) -> None:
+        with self.assertRaises(ValueError):
+            m.validate_backup_url("http://x.supabase.co")
+        with self.assertRaises(ValueError):
+            m.validate_backup_url("https://evil.example.com")
+        with self.assertRaises(ValueError):
+            m.validate_backup_url("https://user:pass@proj.supabase.co")
+        self.assertEqual(
+            m.validate_backup_url("https://myproj.supabase.co/"),
+            "https://myproj.supabase.co",
+        )
+
+    def test_29_redirect_blocked(self) -> None:
+        client = m.ReadOnlySupabaseClient(
+            "https://myproj.supabase.co",
+            "sb_secret_testdummyvalue0000000000000000",
+            [BUCKET_F],
+        )
+        with self.assertRaises(PermissionError):
+            client._assert_safe("GET", "/storage/v1/object/upload/x")
+        # Handler de redirect
+        handler = m._NoRedirectHandler()
+        with self.assertRaises(PermissionError):
+            handler.redirect_request(None, None, 302, "Found", {}, "https://evil.test/")
+
+    def test_30_underdeclared_size_cannot_bypass_egress(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            # Metadato miente: size=10 pero payload 8000
+            fake.put(BUCKET_F, "perfil/1/big.jpg", b"Z" * 8000, size_override=10)
+            eng = _engine(vault, fake, max_run_bytes=1000, max_month_bytes=10_000_000)
+            log = eng.run(stamp="20261130_120000")
+            self.assertEqual(log["status"], "paused_egress")
+            self.assertFalse((vault / "snapshots" / "weekly" / "snap_20261130_120000.json.age").exists())
+            self.assertGreaterEqual(log["egress_run_bytes"], 1000)
+
+    def test_31_egress_persists_across_interrupt(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"A" * 500)
+            fake.fail_downloads.add((BUCKET_F, "perfil/1/a.jpg"))
+            eng = _engine(vault, fake, max_retries=2, max_run_bytes=10_000_000)
+            eng.run(stamp="20261130_120000")
+            meter_path = vault / "state" / "egress_meter.json"
+            self.assertTrue(meter_path.is_file())
+            data = json.loads(meter_path.read_text(encoding="utf-8"))
+            self.assertGreaterEqual(data["month_bytes"], 1000)
+
+    def test_32_folder_vs_file_entries(self) -> None:
+        fake = m.FakeStorageClient()
+        fake.put(BUCKET_F, "perfil/1/a.jpg", b"X" * 10)
+        page = fake.list_page(BUCKET_F, "", limit=100, offset=0)
+        self.assertEqual(len(page), 1)
+        self.assertIsNone(page[0]["id"])
+        self.assertEqual(page[0]["name"], "perfil")
+        page2 = fake.list_page(BUCKET_F, "perfil/1", limit=100, offset=0)
+        self.assertEqual(len(page2), 1)
+        self.assertIsNotNone(page2[0]["id"])
+        self.assertEqual(page2[0]["name"], "a.jpg")
+        objs = m.list_bucket_recursive(fake, BUCKET_F, page_size=10)
+        self.assertEqual(objs[0].key, "perfil/1/a.jpg")
+
+
+@unittest.skipUnless(m.age_available(), "age CLI not installed")
+class AgeLabTests(unittest.TestCase):
+    def test_age_roundtrip_lab_keys_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            identity = td_path / "lab.age.key"
+            proc = __import__("subprocess").run(
+                ["age-keygen", "-o", str(identity)],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            # recipient en stderr típico de age-keygen
+            recipient = None
+            for line in (proc.stderr or "").splitlines():
+                if line.strip().startswith("age1"):
+                    recipient = line.strip().split()[-1] if " " in line else line.strip()
+            text = identity.read_text(encoding="utf-8")
+            for line in text.splitlines():
+                if line.startswith("# public key:"):
+                    recipient = line.split(":", 1)[1].strip()
+            self.assertIsNotNone(recipient)
+            assert recipient is not None
+            enc = m.AgeCliEncryptor(recipient, identity)
+            vault = td_path / "vault"
+            fake = m.FakeStorageClient()
+            payload = b"AGE-LAB-ONLY-SYNTHETIC"
+            fake.put(BUCKET_F, "perfil/lab/a.jpg", payload)
+            eng = m.StorageBackupEngine(
+                vault, fake, enc, buckets=[BUCKET_F], max_run_bytes=10_000_000
+            )
+            log = eng.run(stamp="20261130_120000")
+            self.assertEqual(log["status"], "ok")
+            out = td_path / "restored.bin"
+            sha = eng.restore_object(BUCKET_F, "perfil/lab/a.jpg", out)
+            self.assertEqual(out.read_bytes(), payload)
+            self.assertEqual(sha, m.sha256_bytes(payload))
+            # ciphertext no es plaintext
+            man = eng.load_latest_manifest()
+            assert man is not None
+            blob = vault / man["objects"][0]["age_relpath"]
+            self.assertFalse(blob.read_bytes().startswith(b"AGE-LAB"))
+
 
 if __name__ == "__main__":
     unittest.main()

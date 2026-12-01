@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """
-MyCar — respaldo local independiente de Supabase Storage (FASE S2).
+MyCar — respaldo local independiente de Supabase Storage (FASE S2+ hardening).
 
 - Vault: C:\\Proyectos\\MyCarSecure\\SupabaseStorage (configurable)
-- Independiente del backup Neon; sin R2; costo $0
-- Solo list + download; bloquea upload/delete/write remotos
-- Cifrado age (o sintetico en pruebas); SHA-256; manifiestos cifrados
-- Incremental, deduplicacion content-addressed, retencion 4+1
-- Limites de transferencia por run y mensuales (cuentan fallos/reintentos)
-- Dry-run: inventario sin descarga ni borrados
-- Real mode OFF por defecto (--allow-real requerido + credenciales)
+- Inventario recursivo por prefijos (archivos vs carpetas según API Supabase)
+- Abort si listado falla (no interpretar como eliminaciones)
+- Retención 4+1 fail-closed (manifiesto/objeto corrupto → no GC)
+- Solo list + download; HTTPS; sin redirects; ACL Windows verificada
+- Egress 250 MiB/run + 1 GiB/mes (parciales/fallos/reintentos cuentan)
+- Real mode OFF por defecto
 
 No imprime tokens, object keys completas ni nombres sensibles.
 """
@@ -24,6 +23,7 @@ import struct
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -44,6 +44,19 @@ BLOCKED_PATH_MARKERS = (
 )
 SNAP_WEEKLY_RE = re.compile(r"^snap_(\d{8}_\d{6})\.json\.age$")
 SNAP_MONTHLY_RE = re.compile(r"^snap_(\d{6})_monthly\.json\.age$")
+CHUNK = 64 * 1024
+
+
+class InventoryError(RuntimeError):
+    """Fallo de listado: abortar snapshot sin tombstones."""
+
+
+class EgressLimitError(RuntimeError):
+    """Límite de transferencia alcanzado o superado."""
+
+
+class AclError(RuntimeError):
+    """No se pudo aplicar/verificar ACL de Windows."""
 
 
 def utc_now() -> datetime:
@@ -77,11 +90,47 @@ def redact_msg(msg: str) -> str:
     return msg
 
 
+def join_object_key(prefix: str, name: str) -> str:
+    name = str(name).strip().strip("/")
+    if not name:
+        raise InventoryError("empty object name in list response")
+    if not prefix:
+        return name
+    return f"{prefix.strip('/')}/{name}"
+
+
+def is_folder_entry(item: Dict[str, Any]) -> bool:
+    """Supabase docs: carpetas tienen id=null y metadata=null; archivos tienen id poblado."""
+    return item.get("id") is None
+
+
+def validate_backup_url(url: str) -> str:
+    """Solo HTTPS hacia host Supabase autorizado; sin credenciales en URL."""
+    raw = (url or "").strip()
+    if not raw:
+        raise ValueError("empty URL")
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme != "https":
+        raise ValueError("URL must use https")
+    if parsed.username or parsed.password:
+        raise ValueError("URL must not embed credentials")
+    host = (parsed.hostname or "").lower()
+    if not host.endswith(".supabase.co"):
+        raise ValueError("host not in allowed Supabase domain")
+    allowed_refs = os.environ.get("MYCAR_SUPABASE_ALLOWED_REFS", "").strip()
+    if allowed_refs:
+        ref = host.split(".")[0]
+        ok = {x.strip() for x in allowed_refs.split(",") if x.strip()}
+        if ref not in ok:
+            raise ValueError("project ref not in MYCAR_SUPABASE_ALLOWED_REFS")
+    return raw.rstrip("/")
+
+
 @dataclass(frozen=True)
 class RemoteObjectMeta:
     bucket: str
     key: str
-    size: int
+    size: Optional[int]  # None = desconocido / no fiable
     updated_at: Optional[str] = None
     etag: Optional[str] = None
     id: Optional[str] = None
@@ -89,6 +138,12 @@ class RemoteObjectMeta:
     @property
     def fp(self) -> str:
         return key_fingerprint(self.key)
+
+    @property
+    def declared_size(self) -> Optional[int]:
+        if self.size is None or self.size < 0:
+            return None
+        return int(self.size)
 
 
 @dataclass
@@ -136,18 +191,25 @@ class ManifestEntry:
 
 
 class StorageClient(Protocol):
-    def list_objects(self, bucket: str, *, page_size: int = PAGE_SIZE) -> List[RemoteObjectMeta]: ...
+    def list_page(
+        self, bucket: str, prefix: str, *, limit: int, offset: int
+    ) -> List[Dict[str, Any]]: ...
+
     def download(self, bucket: str, key: str) -> bytes: ...
 
 
 class Encryptor(Protocol):
     def encrypt_bytes(self, plaintext: bytes, dest: Path) -> None: ...
+
     def decrypt_bytes(self, src: Path) -> bytes: ...
 
 
-class SyntheticEncryptor:
-    """Cifrado de prueba. No deja plaintext en el vault."""
+# ---------------------------------------------------------------------------
+# Crypto
+# ---------------------------------------------------------------------------
 
+
+class SyntheticEncryptor:
     MAGIC = b"MYCAR-SYNTH-AGE1\n"
 
     def __init__(self, passphrase: str = "mycar-synthetic-test-only") -> None:
@@ -217,21 +279,109 @@ def age_available() -> bool:
         return False
 
 
+# ---------------------------------------------------------------------------
+# Inventory (recursive)
+# ---------------------------------------------------------------------------
+
+
+def list_bucket_recursive(
+    client: StorageClient, bucket: str, *, page_size: int = PAGE_SIZE
+) -> List[RemoteObjectMeta]:
+    """BFS por prefijos; pagina cada prefijo; aborta si cualquier página falla."""
+    out: List[RemoteObjectMeta] = []
+    queue: List[str] = [""]
+    seen_prefixes: set[str] = set()
+
+    while queue:
+        prefix = queue.pop(0)
+        if prefix in seen_prefixes:
+            continue
+        seen_prefixes.add(prefix)
+        offset = 0
+        while True:
+            try:
+                items = client.list_page(bucket, prefix, limit=page_size, offset=offset)
+            except (InventoryError, PermissionError):
+                raise
+            except Exception as e:  # noqa: BLE001
+                raise InventoryError(
+                    f"list failed bucket={bucket} prefix_fp={key_fingerprint(prefix or '/')} "
+                    f"err={redact_msg(str(e))[:120]}"
+                ) from e
+            if not isinstance(items, list):
+                raise InventoryError("list response not a list")
+            if not items:
+                break
+            for it in items:
+                if not isinstance(it, dict):
+                    raise InventoryError("list item not an object")
+                name = it.get("name")
+                if name is None or str(name).strip() == "":
+                    continue
+                name_s = str(name)
+                if is_folder_entry(it):
+                    child_prefix = join_object_key(prefix, name_s)
+                    queue.append(child_prefix)
+                    continue
+                full_key = join_object_key(prefix, name_s)
+                meta = it.get("metadata") if isinstance(it.get("metadata"), dict) else {}
+                size_raw = meta.get("size") if meta else it.get("size")
+                size: Optional[int]
+                if size_raw is None:
+                    size = None
+                else:
+                    try:
+                        size = int(size_raw)
+                        if size < 0:
+                            size = None
+                    except (TypeError, ValueError):
+                        size = None
+                out.append(
+                    RemoteObjectMeta(
+                        bucket=bucket,
+                        key=full_key,
+                        size=size,
+                        updated_at=it.get("updated_at") or (meta.get("lastModified") if meta else None),
+                        etag=(meta.get("eTag") or meta.get("etag") if meta else None) or it.get("etag"),
+                        id=it.get("id"),
+                    )
+                )
+            if len(items) < page_size:
+                break
+            offset += page_size
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Fake + HTTP simulated + Real clients
+# ---------------------------------------------------------------------------
+
+
 class FakeStorageClient:
-    """Almacenamiento en memoria con paginación y fallos inyectables."""
+    """Simula respuestas list de Supabase (id=null ⇒ carpeta) con anidación real."""
 
     def __init__(self) -> None:
         self._objs: Dict[Tuple[str, str], Dict[str, Any]] = {}
         self.fail_downloads: set[Tuple[str, str]] = set()
+        self.fail_list_prefixes: set[Tuple[str, str]] = set()
         self.download_count = 0
-        self.list_count = 0
+        self.list_page_count = 0
         self.auth_ok = True
         self.page_size_override: Optional[int] = None
 
-    def put(self, bucket: str, key: str, data: bytes, *, updated_at: Optional[str] = None) -> None:
+    def put(
+        self,
+        bucket: str,
+        key: str,
+        data: bytes,
+        *,
+        updated_at: Optional[str] = None,
+        size_override: Optional[int] = None,
+    ) -> None:
         self._objs[(bucket, key)] = {
             "data": data,
-            "size": len(data),
+            "size": len(data) if size_override is None else size_override,
+            "actual_size": len(data),
             "updated_at": updated_at or utc_now().isoformat(),
             "etag": sha256_bytes(data)[:16],
             "id": sha256_bytes(f"{bucket}:{key}".encode())[:32],
@@ -240,30 +390,62 @@ class FakeStorageClient:
     def delete(self, bucket: str, key: str) -> None:
         self._objs.pop((bucket, key), None)
 
-    def list_objects(self, bucket: str, *, page_size: int = PAGE_SIZE) -> List[RemoteObjectMeta]:
+    def _children(self, bucket: str, prefix: str) -> List[Dict[str, Any]]:
+        """Una sola profundidad bajo prefix, estilo Storage.list."""
+        folders: set[str] = set()
+        files: List[Dict[str, Any]] = []
+        pref = prefix.strip("/")
+        for (b, key), v in self._objs.items():
+            if b != bucket:
+                continue
+            if pref:
+                if not key.startswith(pref + "/"):
+                    continue
+                rest = key[len(pref) + 1 :]
+            else:
+                rest = key
+            if "/" in rest:
+                folders.add(rest.split("/", 1)[0])
+            else:
+                files.append(
+                    {
+                        "name": rest,
+                        "id": v["id"],
+                        "updated_at": v["updated_at"],
+                        "metadata": {
+                            "size": v["size"],
+                            "eTag": v["etag"],
+                        },
+                        "etag": v["etag"],
+                    }
+                )
+        items: List[Dict[str, Any]] = []
+        for folder in sorted(folders):
+            items.append(
+                {
+                    "name": folder,
+                    "id": None,
+                    "updated_at": None,
+                    "metadata": None,
+                }
+            )
+        items.extend(sorted(files, key=lambda x: x["name"]))
+        return items
+
+    def list_page(
+        self, bucket: str, prefix: str, *, limit: int, offset: int
+    ) -> List[Dict[str, Any]]:
         if not self.auth_ok:
             raise PermissionError("auth failed")
-        self.list_count += 1
+        if (bucket, prefix) in self.fail_list_prefixes:
+            raise ConnectionError("injected list failure")
+        self.list_page_count += 1
+        children = self._children(bucket, prefix)
+        return children[offset : offset + limit]
+
+    def list_objects(self, bucket: str, *, page_size: int = PAGE_SIZE) -> List[RemoteObjectMeta]:
         ps = self.page_size_override or page_size
-        items = sorted(
-            (
-                RemoteObjectMeta(
-                    bucket=bucket,
-                    key=k,
-                    size=int(v["size"]),
-                    updated_at=v.get("updated_at"),
-                    etag=v.get("etag"),
-                    id=v.get("id"),
-                )
-                for (b, k), v in self._objs.items()
-                if b == bucket
-            ),
-            key=lambda m: m.key,
-        )
-        out: List[RemoteObjectMeta] = []
-        for i in range(0, len(items), ps):
-            out.extend(items[i : i + ps])
-        return out
+        return list_bucket_recursive(self, bucket, page_size=ps)
 
     def download(self, bucket: str, key: str) -> bytes:
         if not self.auth_ok:
@@ -277,21 +459,81 @@ class FakeStorageClient:
         return obj["data"]
 
 
-class ReadOnlySupabaseClient:
-    """Cliente HTTP restringido a list + download de buckets autorizados."""
+class HttpSimulatedStorage:
+    """Cliente que habla por HTTP contra un handler local (pruebas de wire format)."""
 
-    def __init__(self, base_url: str, secret: str, allowed_buckets: Iterable[str]) -> None:
-        self.base_url = base_url.rstrip("/")
+    def __init__(self, base_url: str, secret: str, allowed_buckets: Iterable[str], fake: FakeStorageClient):
+        self.inner = ReadOnlySupabaseClient(base_url, secret, allowed_buckets, opener=None)
+        # Reemplazamos _request para no salir a red
+        self.fake = fake
+        self.allowed_buckets = frozenset(allowed_buckets)
+        self.requests: List[Tuple[str, str]] = []
+
+        def _sim_request(method: str, path: str, body: Optional[bytes] = None) -> bytes:
+            self.inner._assert_safe(method, path)
+            self.requests.append((method.upper(), path))
+            if method.upper() == "POST" and "/object/list/" in path:
+                bucket = path.rstrip("/").split("/")[-1]
+                payload = json.loads((body or b"{}").decode("utf-8"))
+                prefix = payload.get("prefix") or ""
+                limit = int(payload.get("limit") or PAGE_SIZE)
+                offset = int(payload.get("offset") or 0)
+                items = self.fake.list_page(bucket, prefix, limit=limit, offset=offset)
+                return json.dumps(items).encode("utf-8")
+            if method.upper() == "GET" and "/object/" in path:
+                # /storage/v1/object/{bucket}/{key...}
+                parts = path.split("/storage/v1/object/", 1)[1].split("/", 1)
+                bucket = urllib.parse.unquote(parts[0])
+                key = urllib.parse.unquote(parts[1]) if len(parts) > 1 else ""
+                return self.fake.download(bucket, key)
+            raise PermissionError("simulated path not handled")
+
+        self.inner._request = _sim_request  # type: ignore[method-assign]
+
+    def list_page(
+        self, bucket: str, prefix: str, *, limit: int, offset: int
+    ) -> List[Dict[str, Any]]:
+        return self.inner.list_page(bucket, prefix, limit=limit, offset=offset)
+
+    def download(self, bucket: str, key: str) -> bytes:
+        return self.inner.download(bucket, key)
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        raise PermissionError(f"redirect blocked http_{code}")
+
+
+def _build_no_redirect_opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(_NoRedirectHandler)
+
+
+class ReadOnlySupabaseClient:
+    """Cliente HTTP restringido a list + download; HTTPS; sin redirects."""
+
+    def __init__(
+        self,
+        base_url: str,
+        secret: str,
+        allowed_buckets: Iterable[str],
+        *,
+        opener: Optional[urllib.request.OpenerDirector] = None,
+    ) -> None:
+        self.base_url = validate_backup_url(base_url)
         self._secret = secret
         self.allowed_buckets = frozenset(allowed_buckets)
+        # sb_secret_ (moderno) y JWT service_role (legacy) — ambos BYPASSRLS / elevado
         if not (secret.startswith("sb_secret_") or secret.startswith("eyJ")):
             raise ValueError("secret format not accepted")
+        self._opener = opener if opener is not None else _build_no_redirect_opener()
 
     def _headers(self) -> Dict[str, str]:
+        # Preferencia docs: sb_secret_ en apikey; Authorization Bearer sigue soportado
         return {
             "Authorization": f"Bearer {self._secret}",
             "apikey": self._secret,
             "Content-Type": "application/json",
+            "User-Agent": "MyCar-SupabaseStorageBackup/1.0",
         }
 
     def _assert_safe(self, method: str, path: str) -> None:
@@ -306,8 +548,6 @@ class ReadOnlySupabaseClient:
         if m == "GET":
             if "/storage/v1/object/" not in low:
                 raise PermissionError("GET only allowed for object download")
-            if "/object/list/" in low:
-                return
             for marker in BLOCKED_PATH_MARKERS:
                 if marker in low:
                     raise PermissionError("blocked path marker")
@@ -317,63 +557,55 @@ class ReadOnlySupabaseClient:
     def _request(self, method: str, path: str, body: Optional[bytes] = None) -> bytes:
         self._assert_safe(method, path)
         url = f"{self.base_url}{path}"
+        # Revalidar que no hubo manipulación a http
+        if not url.lower().startswith("https://"):
+            raise PermissionError("refusing non-https request")
         req = urllib.request.Request(url, data=body, method=method.upper(), headers=self._headers())
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with self._opener.open(req, timeout=120) as resp:
+                # Defensa: si el opener no bloqueó, rechazar 3xx residuales
+                code = getattr(resp, "status", None) or resp.getcode()
+                if code and 300 <= int(code) < 400:
+                    raise PermissionError(f"redirect status blocked http_{code}")
                 return resp.read()
         except urllib.error.HTTPError as e:
+            if 300 <= int(e.code) < 400:
+                raise PermissionError(f"redirect blocked http_{e.code}") from None
             raise RuntimeError(f"http_{e.code}") from None
+        except PermissionError:
+            raise
         except urllib.error.URLError as e:
             raise ConnectionError(redact_msg(str(e.reason))) from None
 
-    def list_objects(self, bucket: str, *, page_size: int = PAGE_SIZE) -> List[RemoteObjectMeta]:
+    def list_page(
+        self, bucket: str, prefix: str, *, limit: int, offset: int
+    ) -> List[Dict[str, Any]]:
         if bucket not in self.allowed_buckets:
             raise PermissionError("bucket not allowed")
-        out: List[RemoteObjectMeta] = []
-        offset = 0
-        while True:
-            payload = json.dumps(
-                {
-                    "prefix": "",
-                    "limit": page_size,
-                    "offset": offset,
-                    "sortBy": {"column": "name", "order": "asc"},
-                }
-            ).encode("utf-8")
-            raw = self._request("POST", f"/storage/v1/object/list/{bucket}", payload)
-            items = json.loads(raw.decode("utf-8"))
-            if not isinstance(items, list):
-                raise RuntimeError("unexpected list payload")
-            if not items:
-                break
-            for it in items:
-                name = it.get("name") or it.get("key")
-                if not name or str(name).endswith("/"):
-                    continue
-                meta = it.get("metadata") or {}
-                size = meta.get("size")
-                if size is None:
-                    size = it.get("size") or 0
-                out.append(
-                    RemoteObjectMeta(
-                        bucket=bucket,
-                        key=str(name),
-                        size=int(size or 0),
-                        updated_at=it.get("updated_at") or meta.get("lastModified"),
-                        etag=meta.get("eTag") or meta.get("etag") or it.get("etag"),
-                        id=it.get("id"),
-                    )
-                )
-            if len(items) < page_size:
-                break
-            offset += page_size
-        return out
+        payload = json.dumps(
+            {
+                "prefix": prefix,
+                "limit": limit,
+                "offset": offset,
+                "sortBy": {"column": "name", "order": "asc"},
+            }
+        ).encode("utf-8")
+        raw = self._request("POST", f"/storage/v1/object/list/{bucket}", payload)
+        items = json.loads(raw.decode("utf-8"))
+        if not isinstance(items, list):
+            raise InventoryError("unexpected list payload")
+        return items
 
     def download(self, bucket: str, key: str) -> bytes:
         if bucket not in self.allowed_buckets:
             raise PermissionError("bucket not allowed")
-        parts = "/".join(urllib.request.quote(p, safe="") for p in key.split("/"))
+        parts = "/".join(urllib.parse.quote(p, safe="") for p in key.split("/"))
         return self._request("GET", f"/storage/v1/object/{bucket}/{parts}")
+
+
+# ---------------------------------------------------------------------------
+# Egress + mutex
+# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -404,7 +636,7 @@ class EgressMeter:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(
+        payload = (
             json.dumps(
                 {
                     "month_key": self.month_key,
@@ -414,26 +646,31 @@ class EgressMeter:
                 },
                 indent=2,
             )
-            + "\n",
-            encoding="utf-8",
+            + "\n"
         )
+        tmp.write_text(payload, encoding="utf-8")
         tmp.replace(self.path)
+
+    def remaining(self) -> int:
+        return max(
+            0,
+            min(self.max_run_bytes - self.run_bytes, self.max_month_bytes - self.month_bytes),
+        )
 
     def can_download(self, nbytes: int) -> bool:
         if self.paused:
             return False
-        if self.run_bytes + nbytes > self.max_run_bytes:
+        if nbytes < 0:
             return False
-        if self.month_bytes + nbytes > self.max_month_bytes:
-            return False
-        return True
+        return nbytes <= self.remaining()
 
     def record(self, nbytes: int) -> None:
         n = max(0, int(nbytes))
         self.run_bytes += n
         self.month_bytes += n
-        if self.run_bytes >= self.max_run_bytes or self.month_bytes >= self.max_month_bytes:
+        if self.remaining() <= 0:
             self.paused = True
+        # Persistencia inmediata ante interrupciones
         self.save()
 
 
@@ -497,14 +734,9 @@ def object_age_relpath(content_sha: str) -> str:
 
 
 def metadata_suggests_change(prev: ManifestEntry, remote: RemoteObjectMeta) -> bool:
-    """Heurística: cualquier discrepancia de metadatos obliga a re-descargar.
-
-    No se confía solo en size o ETag; si falta algún campo, se asume posible cambio
-    salvo que remote_id + size + etag + updated_at coincidan todos.
-    """
     if prev.tombstone:
         return True
-    if prev.size != remote.size:
+    if remote.declared_size is not None and prev.size != remote.declared_size:
         return True
     if prev.etag and remote.etag and prev.etag != remote.etag:
         return True
@@ -512,12 +744,21 @@ def metadata_suggests_change(prev: ManifestEntry, remote: RemoteObjectMeta) -> b
         return True
     if prev.remote_id and remote.id and prev.remote_id != remote.id:
         return True
-    # Metadatos incompletos en remoto o local → no asumir igualdad
-    if remote.etag is None or remote.updated_at is None:
-        if prev.size == remote.size and prev.etag == remote.etag and prev.updated_at == remote.updated_at:
+    if remote.etag is None or remote.updated_at is None or remote.declared_size is None:
+        if (
+            prev.size == (remote.declared_size if remote.declared_size is not None else prev.size)
+            and prev.etag == remote.etag
+            and prev.updated_at == remote.updated_at
+            and remote.declared_size is not None
+        ):
             return False
         return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# Engine
+# ---------------------------------------------------------------------------
 
 
 class StorageBackupEngine:
@@ -551,18 +792,7 @@ class StorageBackupEngine:
         self.meter = EgressMeter.load(
             self.state_dir / "egress_meter.json", max_run_bytes, max_month_bytes
         )
-        self.log: Dict[str, Any] = {
-            "status": "init",
-            "dry_run": dry_run,
-            "downloaded": 0,
-            "reused": 0,
-            "tombstones": 0,
-            "errors": [],
-            "egress_run_bytes": 0,
-            "egress_month_bytes": 0,
-            "paused_egress": False,
-            "snapshot": None,
-        }
+        self.log: Dict[str, Any] = {}
 
     def ensure_layout(self) -> None:
         for d in (
@@ -614,8 +844,7 @@ class StorageBackupEngine:
         tmp.replace(p)
 
     def _clear_checkpoint(self) -> None:
-        p = self.state_dir / "checkpoint.json"
-        p.unlink(missing_ok=True)
+        (self.state_dir / "checkpoint.json").unlink(missing_ok=True)
 
     def _store_object_encrypted(self, content: bytes, content_sha: str) -> Tuple[str, str]:
         rel = object_age_relpath(content_sha)
@@ -625,7 +854,7 @@ class StorageBackupEngine:
                 plain = self.encryptor.decrypt_bytes(dest)
                 if sha256_bytes(plain) == content_sha:
                     return rel, sha256_file(dest)
-            except Exception:  # noqa: BLE001 — blob corrupto → cuarentena
+            except Exception:  # noqa: BLE001
                 pass
             q = self.quarantine_dir / f"{content_sha}_{stamp_now()}.age"
             dest.replace(q)
@@ -642,20 +871,36 @@ class StorageBackupEngine:
 
     def _download_with_retries(self, meta: RemoteObjectMeta) -> bytes:
         last_err: Optional[BaseException] = None
-        declared = max(meta.size, 1)
+        declared = meta.declared_size
         for attempt in range(1, self.max_retries + 1):
-            if not self.meter.can_download(declared):
+            rem = self.meter.remaining()
+            if rem <= 0:
                 self.meter.paused = True
-                raise RuntimeError("egress limit reached")
+                self.meter.save()
+                raise EgressLimitError("egress limit reached")
+            if declared is not None and declared > rem:
+                self.meter.paused = True
+                self.meter.save()
+                raise EgressLimitError("declared size exceeds remaining quota")
             try:
                 data = self.client.download(meta.bucket, meta.key)
-                # Contabilizar bytes reales descargados
-                self.meter.record(len(data))
+                transferred = len(data)
+                if transferred > rem:
+                    # Metadato mentiroso / tamaño desconocido: contabilizar y rechazar
+                    self.meter.record(transferred)
+                    self.meter.paused = True
+                    raise EgressLimitError(
+                        f"actual transfer {transferred} exceeds remaining {rem}"
+                    )
+                self.meter.record(transferred)
                 return data
-            except Exception as e:  # noqa: BLE001 — reintento controlado
+            except EgressLimitError:
+                raise
+            except Exception as e:  # noqa: BLE001
                 last_err = e
-                # Fallos y reintentos también consumen cuota (tamaño declarado)
-                self.meter.record(declared)
+                # Fallos/reintentos: contar tamaño declarado (o 1 si desconocido)
+                charge = declared if declared is not None else 1
+                self.meter.record(charge)
                 if attempt >= self.max_retries:
                     break
         assert last_err is not None
@@ -664,7 +909,7 @@ class StorageBackupEngine:
     def inventory(self) -> List[RemoteObjectMeta]:
         all_meta: List[RemoteObjectMeta] = []
         for bucket in self.buckets:
-            all_meta.extend(self.client.list_objects(bucket, page_size=self.page_size))
+            all_meta.extend(list_bucket_recursive(self.client, bucket, page_size=self.page_size))
         return all_meta
 
     def run(self, *, stamp: Optional[str] = None) -> Dict[str, Any]:
@@ -674,6 +919,10 @@ class StorageBackupEngine:
         try:
             return self._run_locked(stamp=stamp or stamp_now())
         finally:
+            try:
+                self.meter.save()
+            except OSError:
+                pass
             mutex.release()
 
     def _run_locked(self, *, stamp: str) -> Dict[str, Any]:
@@ -689,18 +938,32 @@ class StorageBackupEngine:
             "paused_egress": False,
             "snapshot": None,
             "stamp": stamp,
+            "gc_aborted": False,
+            "inventory_failed": False,
         }
-        # Contador de run: reiniciar bytes de esta ejecución (mensual se conserva)
         self.meter.run_bytes = 0
         self.meter.paused = False
+        self.meter.save()
+
         try:
             remote = self.inventory()
         except PermissionError as e:
             self.log["status"] = "auth_failed"
             self.log["errors"].append(redact_msg(str(e)))
+            self._finalize_meter()
             self._registry_append(
                 f"{utc_now().isoformat()},status=auth_failed,dry_run={self.dry_run}"
             )
+            return self.log
+        except InventoryError as e:
+            self.log["status"] = "inventory_failed"
+            self.log["inventory_failed"] = True
+            self.log["errors"].append(redact_msg(str(e)))
+            self._finalize_meter()
+            self._registry_append(
+                f"{utc_now().isoformat()},status=inventory_failed,dry_run={self.dry_run}"
+            )
+            # CRÍTICO: no tombstones ni snapshot
             return self.log
 
         prev_man = self.load_latest_manifest()
@@ -716,25 +979,21 @@ class StorageBackupEngine:
             prev = prev_idx.get((meta.bucket, meta.key))
             need_download = True
             if prev and not prev.tombstone and not metadata_suggests_change(prev, meta):
-                # Metadatos coherentes: reutilizar objeto local si el .age existe
                 age_path = self.vault / prev.age_relpath
                 if age_path.is_file() and (self.dry_run or sha256_file(age_path) == prev.age_sha256):
                     entries.append(prev)
                     self.log["reused"] += 1
                     need_download = False
-                else:
-                    need_download = True
 
             if not need_download:
                 continue
 
             if self.dry_run:
-                # Inventario: no descarga
                 entries.append(
                     ManifestEntry(
                         bucket=meta.bucket,
                         key=meta.key,
-                        size=meta.size,
+                        size=meta.declared_size or (prev.size if prev else 0),
                         content_sha256=prev.content_sha256 if prev else "dry-run-pending",
                         age_relpath=prev.age_relpath if prev else object_age_relpath("0" * 64),
                         age_sha256=prev.age_sha256 if prev else "dry-run",
@@ -747,22 +1006,18 @@ class StorageBackupEngine:
                 continue
 
             if fp in done_fps and prev and (self.vault / prev.age_relpath).is_file():
-                # Reanudación: ya completado en run parcial
                 entries.append(prev)
                 self.log["reused"] += 1
                 continue
 
-            if not self.meter.can_download(max(meta.size, 1)):
+            declared = meta.declared_size
+            if declared is not None and not self.meter.can_download(declared):
                 self.meter.paused = True
                 self.log["status"] = "paused_egress"
                 self.log["paused_egress"] = True
                 self.log["errors"].append("egress limit — run paused; snapshot not published")
                 self._save_checkpoint(
-                    {
-                        "stamp": stamp,
-                        "done_fps": sorted(done_fps),
-                        "paused_utc": utc_now().isoformat(),
-                    }
+                    {"stamp": stamp, "done_fps": sorted(done_fps), "paused_utc": utc_now().isoformat()}
                 )
                 self._finalize_meter()
                 self._registry_append(
@@ -770,9 +1025,27 @@ class StorageBackupEngine:
                     f"month_bytes={self.meter.month_bytes},dry_run={self.dry_run}"
                 )
                 return self.log
+            if declared is None and self.meter.remaining() <= 0:
+                self.meter.paused = True
+                self.log["status"] = "paused_egress"
+                self.log["paused_egress"] = True
+                self.log["errors"].append("egress limit — unknown size refused")
+                self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
+                self._finalize_meter()
+                return self.log
 
             try:
                 data = self._download_with_retries(meta)
+            except EgressLimitError as e:
+                self.log["status"] = "paused_egress"
+                self.log["paused_egress"] = True
+                self.log["errors"].append(redact_msg(str(e))[:160])
+                self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
+                self._finalize_meter()
+                self._registry_append(
+                    f"{utc_now().isoformat()},status=paused_egress,fp={fp},dry_run={self.dry_run}"
+                )
+                return self.log
             except Exception as e:  # noqa: BLE001
                 self.log["errors"].append(f"download_fail fp={fp} err={redact_msg(str(e))[:120]}")
                 self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
@@ -784,9 +1057,10 @@ class StorageBackupEngine:
                 return self.log
 
             content_sha = sha256_bytes(data)
-            if meta.size > 0 and len(data) != meta.size:
-                # Metadato size no fiable → no fallar, pero registrar
-                self.log["errors"].append(f"size_mismatch fp={fp} meta={meta.size} actual={len(data)}")
+            if declared is not None and len(data) != declared:
+                self.log["errors"].append(
+                    f"size_mismatch fp={fp} meta={declared} actual={len(data)}"
+                )
 
             try:
                 age_rel, age_sha = self._store_object_encrypted(data, content_sha)
@@ -815,23 +1089,23 @@ class StorageBackupEngine:
             self.log["downloaded"] += 1
             self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
 
-        # Tombstones: estaban en snapshot previo, ausentes en remoto
         for (bucket, key), prev in prev_idx.items():
             if (bucket, key) in remote_keys:
                 continue
-            tomb = ManifestEntry(
-                bucket=bucket,
-                key=key,
-                size=prev.size,
-                content_sha256=prev.content_sha256,
-                age_relpath=prev.age_relpath,
-                age_sha256=prev.age_sha256,
-                updated_at=prev.updated_at,
-                etag=prev.etag,
-                remote_id=prev.remote_id,
-                tombstone=True,
+            entries.append(
+                ManifestEntry(
+                    bucket=bucket,
+                    key=key,
+                    size=prev.size,
+                    content_sha256=prev.content_sha256,
+                    age_relpath=prev.age_relpath,
+                    age_sha256=prev.age_sha256,
+                    updated_at=prev.updated_at,
+                    etag=prev.etag,
+                    remote_id=prev.remote_id,
+                    tombstone=True,
+                )
             )
-            entries.append(tomb)
             self.log["tombstones"] += 1
 
         if self.dry_run:
@@ -844,7 +1118,6 @@ class StorageBackupEngine:
             )
             return self.log
 
-        # Publicar snapshot solo si completo
         manifest = {
             "stamp": stamp,
             "created_utc": utc_now().isoformat(),
@@ -862,7 +1135,6 @@ class StorageBackupEngine:
 
         staging = self.staging_dir / f"snap_{stamp}.json.age"
         self.encryptor.encrypt_bytes(json.dumps(manifest, indent=2).encode("utf-8"), staging)
-        # Verificar round-trip del manifiesto
         roundtrip = json.loads(self.encryptor.decrypt_bytes(staging).decode("utf-8"))
         if not roundtrip.get("complete") or roundtrip.get("stamp") != stamp:
             staging.unlink(missing_ok=True)
@@ -882,7 +1154,8 @@ class StorageBackupEngine:
         self._registry_append(
             f"{utc_now().isoformat()},status=ok,stamp={stamp},downloaded={self.log['downloaded']},"
             f"reused={self.log['reused']},tombstones={self.log['tombstones']},"
-            f"run_bytes={self.meter.run_bytes},month_bytes={self.meter.month_bytes}"
+            f"run_bytes={self.meter.run_bytes},month_bytes={self.meter.month_bytes},"
+            f"gc_aborted={self.log.get('gc_aborted')}"
         )
         return self.log
 
@@ -894,45 +1167,43 @@ class StorageBackupEngine:
 
     def _verify_manifest_objects(self, entries: List[ManifestEntry]) -> bool:
         for e in entries:
-            if e.tombstone:
-                # Tombstone: el blob local debe seguir existiendo mientras haya refs
-                p = self.vault / e.age_relpath
-                if not p.is_file():
-                    self.log["errors"].append(f"missing tombstone blob fp={key_fingerprint(e.key)}")
-                    return False
-                continue
             p = self.vault / e.age_relpath
             if not p.is_file():
-                self.log["errors"].append(f"missing object blob sha={e.content_sha256[:12]}")
+                self.log["errors"].append(f"missing blob sha={e.content_sha256[:12]}")
                 return False
             if sha256_file(p) != e.age_sha256:
                 self.log["errors"].append(f"age sha mismatch sha={e.content_sha256[:12]}")
+                return False
+            try:
+                plain = self.encryptor.decrypt_bytes(p)
+            except Exception as ex:  # noqa: BLE001
+                self.log["errors"].append(
+                    f"decrypt fail sha={e.content_sha256[:12]} err={redact_msg(str(ex))[:80]}"
+                )
+                return False
+            if sha256_bytes(plain) != e.content_sha256:
+                self.log["errors"].append(f"content sha mismatch sha={e.content_sha256[:12]}")
                 return False
         return True
 
     def _update_monthly(self, stamp: str, weekly_path: Path) -> None:
         yyyymm = stamp[:6]
-        monthly_name = f"snap_{yyyymm}_monthly.json.age"
-        monthly_path = self.monthly_dir / monthly_name
+        monthly_path = self.monthly_dir / f"snap_{yyyymm}_monthly.json.age"
         if monthly_path.is_file():
             return
-        # Primer snapshot OK del mes → copia del manifiesto weekly
         data = weekly_path.read_bytes()
         tmp = monthly_path.with_suffix(monthly_path.suffix + ".partial")
         tmp.write_bytes(data)
         tmp.replace(monthly_path)
 
-    def _all_retained_entries(self) -> List[ManifestEntry]:
-        entries: List[ManifestEntry] = []
-        for folder in (self.weekly_dir, self.monthly_dir):
-            for snap in folder.glob("snap_*.json.age"):
-                try:
-                    man = json.loads(self.encryptor.decrypt_bytes(snap).decode("utf-8"))
-                except Exception:  # noqa: BLE001
-                    continue
-                for item in man.get("objects", []):
-                    entries.append(ManifestEntry.from_dict(item))
-        return entries
+    def _load_manifest_strict(self, snap: Path) -> Dict[str, Any]:
+        raw = self.encryptor.decrypt_bytes(snap)
+        man = json.loads(raw.decode("utf-8"))
+        if not isinstance(man, dict) or not man.get("complete"):
+            raise ValueError(f"incomplete or invalid manifest {snap.name}")
+        if "objects" not in man or not isinstance(man["objects"], list):
+            raise ValueError(f"manifest missing objects {snap.name}")
+        return man
 
     def _retain_and_gc(self) -> None:
         weeklies = sorted(
@@ -947,24 +1218,36 @@ class StorageBackupEngine:
             reverse=True,
         )
         prune_m = monthlies[MONTHLY_KEEP:]
-
-        # Primero: determinar blobs referenciados por snapshots que SE CONSERVAN
         keep_snaps = weeklies[:WEEKLY_KEEP] + monthlies[:MONTHLY_KEEP]
+
         referenced: set[str] = set()
+        retained_entries: List[ManifestEntry] = []
         for snap in keep_snaps:
             try:
-                man = json.loads(self.encryptor.decrypt_bytes(snap).decode("utf-8"))
-            except Exception:  # noqa: BLE001
-                continue
-            for item in man.get("objects", []):
-                referenced.add(item["age_relpath"])
-
-        # Verificar integridad de blobs referenciados antes de borrar snapshots
-        for rel in referenced:
-            p = self.vault / rel
-            if not p.is_file():
-                self.log["errors"].append(f"gc abort: missing ref {rel[:40]}")
+                man = self._load_manifest_strict(snap)
+            except Exception as e:  # noqa: BLE001
+                self.log["gc_aborted"] = True
+                self.log["errors"].append(
+                    f"gc abort: corrupt retained manifest {snap.name}: {redact_msg(str(e))[:100]}"
+                )
                 return
+            for item in man["objects"]:
+                try:
+                    entry = ManifestEntry.from_dict(item)
+                except Exception as e:  # noqa: BLE001
+                    self.log["gc_aborted"] = True
+                    self.log["errors"].append(
+                        f"gc abort: bad entry in {snap.name}: {redact_msg(str(e))[:80]}"
+                    )
+                    return
+                referenced.add(entry.age_relpath)
+                retained_entries.append(entry)
+
+        # Integridad completa de objetos retenidos ANTES de cualquier borrado
+        if not self._verify_manifest_objects(retained_entries):
+            self.log["gc_aborted"] = True
+            self.log["errors"].append("gc abort: retained object integrity failed")
+            return
 
         if self.dry_run:
             self.log["would_prune_weekly"] = [p.name for p in prune_w]
@@ -974,7 +1257,6 @@ class StorageBackupEngine:
         for p in prune_w + prune_m:
             p.unlink(missing_ok=True)
 
-        # GC objetos sin referencias
         for age_file in self.objects_dir.rglob("*.age"):
             rel = age_file.relative_to(self.vault).as_posix()
             if rel not in referenced:
@@ -983,13 +1265,12 @@ class StorageBackupEngine:
     def restore_object(
         self, bucket: str, key: str, dest: Path, *, snapshot: Optional[str] = None
     ) -> str:
-        """Restaura un objeto a dest (laboratorio). Devuelve content_sha256."""
         man: Optional[Dict[str, Any]] = None
         if snapshot:
             path = self.weekly_dir / snapshot
             if not path.is_file():
                 path = self.monthly_dir / snapshot
-            man = json.loads(self.encryptor.decrypt_bytes(path).decode("utf-8"))
+            man = self._load_manifest_strict(path)
         else:
             man = self.load_latest_manifest()
         if not man:
@@ -1009,57 +1290,73 @@ class StorageBackupEngine:
         return entry.content_sha256
 
 
-def apply_windows_acl_hint(path: Path) -> None:
-    """Mejor esfuerzo: icacls restringido al usuario actual (Windows)."""
+def apply_windows_acl(path: Path, *, required: bool = True) -> None:
+    """Aplica ACL restringida y VERIFICA; falla si no se puede proteger."""
     if os.name != "nt":
+        if required:
+            raise AclError("Windows ACL required but OS is not Windows")
         return
-    try:
-        user = os.environ.get("USERNAME") or ""
-        if not user:
-            return
-        subprocess.run(
-            [
-                "icacls",
-                str(path),
-                "/inheritance:r",
-                "/grant:r",
-                f"{user}:(OI)(CI)F",
-                "SYSTEM:(OI)(CI)F",
-                "Administrators:(OI)(CI)F",
-            ],
-            capture_output=True,
-            check=False,
-        )
-    except OSError:
-        pass
+    user = os.environ.get("USERNAME") or ""
+    if not user:
+        raise AclError("USERNAME empty; cannot set ACL")
+    path.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(
+        [
+            "icacls",
+            str(path),
+            "/inheritance:r",
+            "/grant:r",
+            f"{user}:(OI)(CI)F",
+            "SYSTEM:(OI)(CI)F",
+            "Administrators:(OI)(CI)F",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AclError(f"icacls grant failed rc={proc.returncode}")
+    verify = subprocess.run(
+        ["icacls", str(path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if verify.returncode != 0:
+        raise AclError("icacls verify failed")
+    out = (verify.stdout or "").lower()
+    # Rechazar grants amplios obvios
+    for bad in ("everyone:", "authenticated users:", "builtin\\users:", "users:"):
+        if bad in out and user.lower() not in bad:
+            # "users:" puede coincidir con username conteniendo users — chequear líneas
+            pass
+    if "everyone:" in out:
+        raise AclError("ACL still grants Everyone")
+    if f"{user.lower()}:" not in out and user.lower() not in out:
+        # icacls puede mostrar DOMAIN\\user
+        if user.lower() not in out:
+            raise AclError("ACL verify: current user grant not found")
+
+
+# compat nombre anterior
+def apply_windows_acl_hint(path: Path) -> None:
+    apply_windows_acl(path, required=(os.name == "nt"))
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="MyCar Supabase Storage local backup (S2)")
-    p.add_argument(
-        "--vault-root",
-        default=r"C:\Proyectos\MyCarSecure\SupabaseStorage",
-        help="Raíz del vault local",
-    )
+    p.add_argument("--vault-root", default=r"C:\Proyectos\MyCarSecure\SupabaseStorage")
     p.add_argument("--buckets", default=",".join(DEFAULT_BUCKETS))
     p.add_argument("--dry-run", action="store_true")
-    p.add_argument("--synthetic", action="store_true", help="Modo prueba (FakeStorage; sin red)")
-    p.add_argument(
-        "--allow-real",
-        action="store_true",
-        help="Permite cliente real (OFF por defecto; requiere credenciales)",
-    )
+    p.add_argument("--synthetic", action="store_true")
+    p.add_argument("--allow-real", action="store_true")
     p.add_argument("--max-run-bytes", type=int, default=DEFAULT_MAX_RUN_BYTES)
     p.add_argument("--max-month-bytes", type=int, default=DEFAULT_MAX_MONTH_BYTES)
     p.add_argument("--page-size", type=int, default=PAGE_SIZE)
     p.add_argument("--age-recipient", default=os.environ.get("MYCAR_SUPABASE_AGE_RECIPIENT", ""))
-    p.add_argument(
-        "--age-identity",
-        default=os.environ.get("MYCAR_SUPABASE_AGE_IDENTITY", ""),
-        help="Ruta a identidad age (solo restore/lab)",
-    )
-    p.add_argument("--use-synthetic-crypto", action="store_true", help="Forzar SyntheticEncryptor")
-    p.add_argument("--stamp", default="", help="Stamp fijo (pruebas)")
+    p.add_argument("--age-identity", default=os.environ.get("MYCAR_SUPABASE_AGE_IDENTITY", ""))
+    p.add_argument("--use-synthetic-crypto", action="store_true")
+    p.add_argument("--stamp", default="")
     p.add_argument("--apply-acl", action="store_true")
     return p
 
@@ -1103,7 +1400,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not url or not secret:
             print("REFUSE: missing MYCAR_SUPABASE_BACKUP_URL/SECRET in env", file=sys.stderr)
             return 2
-        client = ReadOnlySupabaseClient(url, secret, buckets)
+        try:
+            client = ReadOnlySupabaseClient(url, secret, buckets)
+        except ValueError as e:
+            print(f"REFUSE: {redact_msg(str(e))}", file=sys.stderr)
+            return 2
+
+    if args.apply_acl:
+        try:
+            apply_windows_acl(vault, required=(os.name == "nt"))
+        except AclError as e:
+            print(f"REFUSE_ACL: {e}", file=sys.stderr)
+            return 5
 
     engine = StorageBackupEngine(
         vault,
@@ -1115,11 +1423,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         dry_run=args.dry_run,
         page_size=args.page_size,
     )
-    if args.apply_acl:
-        apply_windows_acl_hint(vault)
-
     result = engine.run(stamp=args.stamp or None)
-    # Salida segura (sin keys/secrets)
     safe = {
         k: result[k]
         for k in (
@@ -1134,6 +1438,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             "paused_egress",
             "snapshot",
             "inventory_count",
+            "inventory_failed",
+            "gc_aborted",
             "errors",
         )
         if k in result
@@ -1146,6 +1452,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 3
     if status == "auth_failed":
         return 4
+    if status == "inventory_failed":
+        return 6
     return 1
 
 

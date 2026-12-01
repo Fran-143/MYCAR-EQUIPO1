@@ -77,7 +77,10 @@ $argList = @(
     "--max-month-bytes", "$MaxMonthBytes"
 )
 if ($DryRun) { $argList += "--dry-run" }
-if ($ApplyAcl) { $argList += "--apply-acl" }
+if ($ApplyAcl) {
+    $argList += "--apply-acl"
+    # ACL fallará con exit 5 si no se puede proteger el vault (no continuar en silencio)
+}
 
 if ($Synthetic) {
     $argList += "--synthetic"

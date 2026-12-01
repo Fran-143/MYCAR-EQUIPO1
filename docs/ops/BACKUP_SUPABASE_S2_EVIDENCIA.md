@@ -1,36 +1,22 @@
-# Evidencia pruebas sintéticas — Supabase Storage S2
+# Evidencia pruebas — Supabase Storage S2 (hardening auditoría PR #69)
 
-Fecha: 2026-11-30 (hora operador)  
 Comando:
 
 ```text
 py -3 scripts/ops/test_supabase_storage_backup.py -v
 ```
 
-Resultado: **Ran 21 tests … OK** (exit 0)
+Resultado: **Ran 33 tests … OK** (incluye `AgeLabTests` con `age-keygen` de laboratorio)
 
-| # | Caso | Resultado |
+| Área | Casos | Resultado |
 |---|---|---|
-| 01 | Backup inicial completo | OK |
-| 02 | Incremental sin re-descarga | OK |
-| 03 | Objeto modificado | OK |
-| 04 | Eliminado → tombstone + blob retenido | OK |
-| 05 | Deduplicación mismo contenido | OK |
-| 06 | Paginación | OK |
-| 07 | Interrupción / reanudación | OK |
-| 08 | Cifrado y restauración lab | OK |
-| 09 | Límite transferencia / pausa | OK |
-| 10 | Fallos cuentan egress | OK |
-| 11 | Retención 4+1 | OK |
-| 12 | Dry-run sin download/delete | OK |
-| 13 | Fallo autenticación | OK |
-| 14 | Integridad SHA-256 / cuarentena | OK |
-| 15 | Cliente bloquea write/upload/delete | OK |
-| 16 | Redacción de secretos | OK |
-| 17 | CLI refuse sin --allow-real | OK |
-| 18 | Snapshot incompleto no publicado | OK |
-| 19 | Metadatos incompletos → re-download | OK |
-| 20 | Mutex anti-concurrente | OK |
-| 21 | Registry sin keys/nombres sensibles | OK |
+| Core S2 (01–21) | full, incremental, tombstone, dedup, paginación, resume, restore, egress, 4+1, dry-run, auth, SHA, allowlist, redact, refuse, incomplete, mutex, registry | OK |
+| Inventario recursivo (22–24, 32) | keys anidadas, list fail sin tombstones, HTTP simulado nested, folder vs file | OK |
+| Retención fail-closed (25–27) | manifiesto corrupto, blob corrupto, clave crypto incorrecta | OK |
+| Seguridad URL (28–29) | HTTPS only, host allow, redirect block | OK |
+| Egress endurecido (30–31) | size mentiroso, persistencia meter | OK |
+| Age lab | roundtrip cifrado/restore con claves temporales | OK |
 
-Sin red, sin buckets reales, sin secretos de producción.
+CI workflow: `mycar-supabase-storage-backup.yml` (sin secretos prod).
+
+Task Scheduler: permanece **Enabled=false**.
