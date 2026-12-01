@@ -3,11 +3,13 @@ package com.mycar.app.features.fotos.ui
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import java.io.ByteArrayOutputStream
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -353,33 +355,38 @@ private fun archivoCaptura(context: Context): File {
 
 private fun metaFoto(context: Context, uri: Uri): FotoListaParaSubir? {
     val cr = context.contentResolver
-    val nombre = cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+    val nombreRaw = cr.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { c -> if (c.moveToFirst()) c.getString(0) else "foto" }
         ?: "foto"
-    var type = cr.getType(uri)
-    if (type.isNullOrBlank()) {
-        type = when {
-            nombre.endsWith(".png", ignoreCase = true) -> "image/png"
-            nombre.endsWith(".jpg", ignoreCase = true) ||
-                nombre.endsWith(".jpeg", ignoreCase = true) -> "image/jpeg"
-            else -> null
-        }
-    }
-    if (type != "image/jpeg" && type != "image/png" && type != "image/jpg") return null
-    if (type == "image/jpg") type = "image/jpeg"
     val bytes = runCatching {
         cr.openInputStream(uri)?.use { it.readBytes() }
     }.getOrNull() ?: return null
-    if (bytes.isEmpty() || bytes.size > MAX_BYTES) return null
+    if (bytes.isEmpty()) return null
     val esJpeg = bytes.size >= 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
     val esPng = bytes.size >= 8 &&
         bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte()
-    if (!esJpeg && !esPng) return null
-    val ct = if (esPng) "image/png" else "image/jpeg"
-    runCatching {
-        val dir = File(context.cacheDir, "fotos_adjuntos").apply { mkdirs() }
-        val ext = if (ct.contains("png")) ".png" else ".jpg"
-        File(dir, "adj_${System.currentTimeMillis()}$ext").writeBytes(bytes)
+    if (esJpeg || esPng) {
+        if (bytes.size > MAX_BYTES) return null
+        val ct = if (esPng) "image/png" else "image/jpeg"
+        return FotoListaParaSubir(bytes = bytes, contentType = ct, nombre = nombreRaw)
     }
-    return FotoListaParaSubir(bytes = bytes, contentType = ct, nombre = nombre)
+    // Galería suele entregar HEIC/WebP: re-encode a JPEG ≤5 MiB.
+    val bitmap = runCatching {
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }.getOrNull() ?: return null
+    val jpeg = comprimirJpeg(bitmap) ?: return null
+    val nombre = nombreRaw.substringBeforeLast('.').ifBlank { "foto" } + ".jpg"
+    return FotoListaParaSubir(bytes = jpeg, contentType = "image/jpeg", nombre = nombre)
+}
+
+private fun comprimirJpeg(bitmap: Bitmap): ByteArray? {
+    val out = ByteArrayOutputStream()
+    var quality = 90
+    while (quality >= 40) {
+        out.reset()
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)) return null
+        if (out.size() in 1..MAX_BYTES.toInt()) return out.toByteArray()
+        quality -= 10
+    }
+    return null
 }

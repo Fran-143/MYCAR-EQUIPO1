@@ -96,8 +96,14 @@ class DetalleVehiculoViewModel(
         viewModelScope.launch {
             _estado.value = _estado.value.copy(ocupadoFoto = true, mensajeAccion = null, accionError = false)
             try {
-                val r = if (tenia) repo.actualizarVehiculo(idVehiculo, bytes, contentType, nombre)
-                else repo.registrarVehiculo(idVehiculo, bytes, contentType, nombre)
+                val r = try {
+                    if (tenia) repo.actualizarVehiculo(idVehiculo, bytes, contentType, nombre)
+                    else repo.registrarVehiculo(idVehiculo, bytes, contentType, nombre)
+                } catch (e: ErrorFotoPersonalizada.Conflicto) {
+                    if (!tenia) repo.actualizarVehiculo(idVehiculo, bytes, contentType, nombre) else throw e
+                } catch (e: ErrorFotoPersonalizada.NoEncontrada) {
+                    if (tenia) repo.registrarVehiculo(idVehiculo, bytes, contentType, nombre) else throw e
+                }
                 _estado.value = _estado.value.copy(
                     ocupadoFoto = false,
                     detalle = det.copy(tieneFoto = true),

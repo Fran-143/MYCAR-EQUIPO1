@@ -75,4 +75,12 @@ interface NotificacionesRepository {
     suspend fun consultarDetalle(idNotificacion: Long): DetalleNotificacion
 
     suspend fun marcarLeida(idNotificacion: Long): ResultadoLectura
+
+    suspend fun marcarTodasLeidas(): ResultadoLecturaMasiva
 }
+
+data class ResultadoLecturaMasiva(
+    val marcadas: Int,
+    val contadorNoLeidasGlobal: Int,
+    val contadorLeidasGlobal: Int
+)

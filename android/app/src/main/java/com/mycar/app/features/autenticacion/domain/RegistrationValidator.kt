@@ -51,12 +51,13 @@ object RegistrationValidator {
     const val MAX_APELLIDO = 100
     const val MAX_CORREO = 254
     const val MAX_CONTRASENA = 64
-    const val MAX_FECHA_DISPLAY = 10 // dd/MM/yyyy
+    const val MAX_FECHA_DISPLAY = 10 // dd-MM-yyyy
     const val MAX_CODIGO_OTP = 6
 
     private val spaces = Regex("[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+")
     private val name = Regex("\\p{L}[\\p{L}\\p{M}]*(?:[ '\u2019-]\\p{L}[\\p{L}\\p{M}]*)*")
-    private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
+    private val dateFormat = DateTimeFormatter.ofPattern("dd-MM-uuuu").withResolverStyle(ResolverStyle.STRICT)
+    private val dateFormatSlash = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
     private val specialTypes = setOf(
         Character.CONNECTOR_PUNCTUATION.toInt(), Character.DASH_PUNCTUATION.toInt(),
         Character.START_PUNCTUATION.toInt(), Character.END_PUNCTUATION.toInt(),
@@ -66,21 +67,25 @@ object RegistrationValidator {
     )
     fun normalizedName(value: String) = spaces.replace(value, " ").trim { Character.isWhitespace(it) }
     fun normalizedEmail(value: String) = value.trim { Character.isWhitespace(it) }.lowercase(Locale.ROOT)
-    fun birthDate(value: String): LocalDate? = try { LocalDate.parse(value, dateFormat) } catch (_: Exception) { null }
+    fun birthDate(value: String): LocalDate? = try {
+        LocalDate.parse(value, dateFormat)
+    } catch (_: Exception) {
+        try { LocalDate.parse(value, dateFormatSlash) } catch (_: Exception) { null }
+    }
 
     /**
-     * Formatea entrada de fecha: `11122007` → `11/12/2007`.
-     * Solo dígitos; inserta `/` tras día y mes; máximo 8 dígitos (10 con separadores).
+     * Formatea entrada de fecha: `11122007` → `11-12-2007`.
+     * Solo dígitos; inserta `-` tras día y mes; máximo 8 dígitos (10 con separadores).
      */
     fun formatBirthDateInput(raw: String): String {
         val digits = raw.filter { it.isDigit() }.take(8)
         return buildString {
             digits.forEachIndexed { index, char ->
                 append(char)
-                if ((index == 1 || index == 3) && index != digits.lastIndex) append('/')
+                if ((index == 1 || index == 3) && index != digits.lastIndex) append('-')
             }
-            // Mantener la barra tras dd o MM mientras el usuario sigue escribiendo.
-            if (digits.length == 2 || digits.length == 4) append('/')
+            // Mantener el guion tras dd o MM mientras el usuario sigue escribiendo.
+            if (digits.length == 2 || digits.length == 4) append('-')
         }
     }
 

@@ -49,11 +49,13 @@ internal fun LocalPrivacyPolicyScreen(document: LocalPrivacyDocument, onBack: ()
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
             .padding(24.dp).testTag("privacy.document")) {
-            Text("Uso académico · versión interna ${document.version}",
+            Text("Documento académico informativo · versión ${document.version}",
                 style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
-            Text("Pendiente de revisión legal antes de cualquier publicación pública.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "MyCar es un proyecto académico. Este texto no certifica constitución empresarial ni aprobación legal externa.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(Modifier.height(24.dp))
             when (val content = text) {
                 null -> CircularProgressIndicator()

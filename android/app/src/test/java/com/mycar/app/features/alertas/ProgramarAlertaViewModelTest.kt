@@ -88,8 +88,20 @@ class ProgramarAlertaViewModelTest {
         override suspend fun elegirContactoTaller(idVehiculo: Long, idAlerta: Long, idTaller: Long) = error("no usado")
     }
 
-    private fun BorradorAlerta.km(tipo: String = "CAMBIO_ACEITE", intervalo: String = "5000") =
-        copy(codigoTipo = tipo, criterio = "POR_KILOMETRAJE", origenCalculo = "DESDE_HOY", intervaloKm = intervalo)
+    private fun BorradorAlerta.km(
+        tipo: String = "CAMBIO_ACEITE",
+        intervalo: String = "5000",
+        kmBase: Int = 50000
+    ): BorradorAlerta {
+        val intervaloInt = intervalo.toIntOrNull() ?: 0
+        return copy(
+            codigoTipo = tipo,
+            criterio = "POR_KILOMETRAJE",
+            origenCalculo = "DESDE_HOY",
+            intervaloKm = intervalo,
+            kmObjetivoTexto = (kmBase + intervaloInt).toString()
+        )
+    }
 
     @Test fun tresAlertasConsecutivasValidasConNuevaIdentidadCadaUna() = runTest(dispatcher) {
         val repo = RepoFake()
@@ -135,7 +147,8 @@ class ProgramarAlertaViewModelTest {
         vm.actualizar {
             it.copy(
                 codigoTipo = "CAMBIO_ACEITE", criterio = "AMBOS", origenCalculo = "DESDE_HOY",
-                cantidadTiempo = "6", unidadTiempo = "MESES", intervaloKm = "5000"
+                cantidadTiempo = "6", unidadTiempo = "MESES", intervaloKm = "5000",
+                kmObjetivoTexto = "63240"
             )
         }
         assertTrue(ProgramarAlertaViewModel.validarBorrador(vm.estado.value.borrador, 58240).isEmpty())
@@ -161,7 +174,8 @@ class ProgramarAlertaViewModelTest {
         vm.actualizar {
             it.copy(
                 codigoTipo = "CAMBIO_ACEITE", criterio = "AMBOS", origenCalculo = "DESDE_MANTENIMIENTO",
-                idReferencia = 55L, cantidadTiempo = "6", unidadTiempo = "MESES", intervaloKm = "5000"
+                idReferencia = 55L, cantidadTiempo = "6", unidadTiempo = "MESES", intervaloKm = "5000",
+                kmObjetivoTexto = "20000"
             )
         }
         vm.revisar(); advanceUntilIdle()
@@ -215,11 +229,11 @@ class ProgramarAlertaViewModelTest {
         val e = ProgramarAlertaViewModel.validarBorrador(
             BorradorAlerta(
                 codigoTipo = "CAMBIO_ACEITE", criterio = "AMBOS", origenCalculo = "DESDE_HOY",
-                cantidadTiempo = "3", intervaloKm = "5000"
+                cantidadTiempo = "3", intervaloKm = "5000", kmObjetivoTexto = "55000"
             ),
             kmActual = null
         )
-        assertTrue(e.containsKey("intervaloKm"))
+        assertTrue(e.containsKey("kmObjetivo"))
     }
 
     @Test fun g89ClienteRecalculaSiKmCambioAntesDeConfirmar() = runTest(dispatcher) {

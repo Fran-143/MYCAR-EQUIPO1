@@ -74,6 +74,7 @@ fun DetalleVehiculoRoute(
     onRegistrarTiveTrasVin: (() -> Unit)? = null,
     onVolverDetalleTrasVin: (() -> Unit)? = null,
     onCambioOperativo: (() -> Unit)? = null,
+    onPrincipalCambiado: (() -> Unit)? = null,
     recargaToken: Int = 0,
     modifier: Modifier = Modifier
 ) {
@@ -104,7 +105,12 @@ fun DetalleVehiculoRoute(
         mostrarModalVinCompletado = mostrarModalVinCompletado,
         onRegistrarTiveTrasVin = onRegistrarTiveTrasVin,
         onVolverDetalleTrasVin = onVolverDetalleTrasVin,
-        onEstablecerPrincipal = { vm.establecerPrincipal { onCambioOperativo?.invoke() } },
+        onEstablecerPrincipal = {
+            vm.establecerPrincipal {
+                onPrincipalCambiado?.invoke()
+                onCambioOperativo?.invoke()
+            }
+        },
         onActivar = { vm.activar { onCambioOperativo?.invoke() } },
         onDesactivar = { vm.desactivar { onCambioOperativo?.invoke() } },
         onPrepararEliminacion = vm::prepararEliminacion,
@@ -419,7 +425,13 @@ fun DetalleVehiculoScreen(
             onDismissRequest = {
                 if (!estado.ocupado) onCancelarEliminacion?.invoke()
             },
-            title = { Text("Eliminar vehículo", fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C)) },
+            title = {
+                Text(
+                    "¿Eliminar vehículo definitivamente?",
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFB71C1C)
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -427,9 +439,8 @@ fun DetalleVehiculoScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(prepElim.placa.orEmpty(), color = MyCarMuted)
-                    Text("¿Estás seguro de que deseas eliminar este vehículo de tu cuenta?")
                     Text(
-                        "El vehículo dejará de aparecer en Mis vehículos y no podrás utilizarlo para nuevas operaciones. Sus registros históricos y documentos vinculados se conservarán de forma protegida.",
+                        "Se eliminará este vehículo y su información asociada, incluidos mantenimientos, kilometraje, SOAT, TIVE, fotografías y alertas. Esta acción no se puede deshacer.",
                         color = MyCarMuted,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -443,7 +454,7 @@ fun DetalleVehiculoScreen(
                     onClick = { onConfirmarEliminacion?.invoke() },
                     enabled = !estado.ocupado,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB71C1C))
-                ) { Text(if (estado.ocupado) "Eliminando…" else "Eliminar vehículo") }
+                ) { Text(if (estado.ocupado) "Eliminando…" else "Eliminar definitivamente") }
             },
             dismissButton = {
                 OutlinedButton(

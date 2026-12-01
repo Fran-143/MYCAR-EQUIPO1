@@ -34,7 +34,7 @@ class RemoteAlertasRepository(private val api: AlertasApi) : AlertasRepository {
                 c.referencias.orEmpty().mapNotNull { r ->
                     val id = r.idMantenimiento?.takeIf { it > 0 } ?: return@mapNotNull null
                     val codigo = r.codigoTipo?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    val fecha = r.fechaServicio?.take(10)?.takeIf { it.length == 10 } ?: return@mapNotNull null
+                    val fecha = normalizarFechaIso(r.fechaServicio) ?: return@mapNotNull null
                     ReferenciaMantenimientoAlerta(
                         id, codigo, fecha, r.kmServicio, r.servicioOtro?.takeIf { it.isNotBlank() }
                     )
@@ -211,6 +211,17 @@ class RemoteAlertasRepository(private val api: AlertasApi) : AlertasRepository {
         } catch (e: Exception) {
             throw IOException(mensajeHttp(e, "No se pudo anular la alerta"), e)
         }
+    }
+
+    /** Acepta `yyyy-MM-dd`, ISO datetime o listas Jackson `[y,m,d]` serializadas como texto. */
+    private fun normalizarFechaIso(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val t = raw.trim()
+        if (t.length >= 10 && t[4] == '-' && t[7] == '-') return t.take(10)
+        // p.ej. 2026-11-25T00:00:00Z
+        val iso = t.takeWhile { it != 'T' && it != ' ' }
+        if (iso.length >= 10 && iso[4] == '-' && iso[7] == '-') return iso.take(10)
+        return null
     }
 
     private fun leerError(http: HttpException): ErrorApi? = runCatching {

@@ -10,9 +10,21 @@ class CoordinadorInicio(private val repository: ResumenInicioRepository, private
     val estado = mutable.asStateFlow()
     private var revision=0L
     private var trabajo: Job?=null
+    /** Último id marcado como principal en una carga exitosa; detecta RF13 para reanclar Inicio. */
+    private var principalConocido: Long?=null
+    /**
+     * Tras RF13 (cambio de principal): limpia la selección sticky de Inicio para que la
+     * próxima [cargar] muestre el nuevo principal (foto, km y alertas) sin elegir a mano.
+     */
+    fun reanclarTrasCambioPrincipal() {
+        trabajo?.cancel()
+        principalConocido = null
+        mutable.value = mutable.value.copy(seleccionado = null, bloques = null, mensaje = null)
+    }
     fun cargar(): Job {
         val turno=++revision; trabajo?.cancel()
         val anterior=mutable.value.seleccionado
+        val principalPrev=principalConocido
         mutable.value=mutable.value.copy(fase=FaseInicio.CARGANDO,mensaje=null,bloques=null)
         return scope.launch {
             try {
@@ -23,6 +35,7 @@ class CoordinadorInicio(private val repository: ResumenInicioRepository, private
                         it.principal && it.estadoVehiculo.equals("INACTIVO", ignoreCase = true)
                     }
                     if (turno != revision) return@launch
+                    principalConocido = null
                     if (principalInactivo) {
                         mutable.value = EstadoResumenInicio(
                             fase = FaseInicio.INCONSISTENTE,
@@ -34,7 +47,7 @@ class CoordinadorInicio(private val repository: ResumenInicioRepository, private
                     return@launch
                 }
                 val elegido=try {
-                    ReglasResumenInicio.validarYSeleccionar(lista,anterior)
+                    ReglasResumenInicio.validarYSeleccionar(lista, anterior, principalPrev)
                 } catch (e: ErrorResumenInicio) {
                     if (e.inconsistente) {
                         val todos = runCatching { repository.vehiculosTodos() }.getOrElse { emptyList() }
@@ -50,6 +63,7 @@ class CoordinadorInicio(private val repository: ResumenInicioRepository, private
                     throw e
                 }
                 if(turno!=revision) return@launch
+                principalConocido = lista.firstOrNull { it.principal }?.idVehiculo
                 mutable.value=EstadoResumenInicio(
                     fase = if(elegido==null) FaseInicio.SIN_VEHICULOS else FaseInicio.LISTO,
                     vehiculos = lista,

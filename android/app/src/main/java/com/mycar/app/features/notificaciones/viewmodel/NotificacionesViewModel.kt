@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mycar.app.features.notificaciones.domain.DetalleNotificacion
 import com.mycar.app.features.notificaciones.domain.NotificacionItem
 import com.mycar.app.features.notificaciones.domain.NotificacionesRepository
+import com.mycar.app.features.notificaciones.domain.OrdenBandejaNotificaciones
 import com.mycar.app.features.notificaciones.domain.ResultadoLectura
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +47,8 @@ data class EstadoNotificaciones(
     val mensaje: String? = null,
     val abriendoId: Long? = null,
     val detalle: DetalleNotificacion? = null,
-    val idResaltar: Long? = null
+    val idResaltar: Long? = null,
+    val marcandoTodas: Boolean = false
 )
 
 class NotificacionesViewModel(
@@ -84,6 +86,33 @@ class NotificacionesViewModel(
     }
 
     fun recargar() = cargar()
+
+    /** Marca todas las no leídas del titular como leídas. */
+    fun marcarTodasLeidas() {
+        if (_estado.value.marcandoTodas) return
+        if (_estado.value.contadorNoLeidasGlobal <= 0) return
+        viewModelScope.launch {
+            _estado.update { it.copy(marcandoTodas = true, mensaje = null) }
+            try {
+                val r = repository.marcarTodasLeidas()
+                _estado.update {
+                    it.copy(
+                        marcandoTodas = false,
+                        contadorNoLeidasGlobal = r.contadorNoLeidasGlobal,
+                        contadorLeidasGlobal = r.contadorLeidasGlobal
+                    )
+                }
+                cargar(silencioso = true)
+            } catch (e: Exception) {
+                _estado.update {
+                    it.copy(
+                        marcandoTodas = false,
+                        mensaje = (e as? IOException)?.message ?: "No se pudieron marcar como leídas."
+                    )
+                }
+            }
+        }
+    }
 
     /** Abre ficha de detalle (marca LEÍDA solo ese aviso; no navega aún). */
     fun abrirDetalle(item: NotificacionItem) {
@@ -163,19 +192,20 @@ class NotificacionesViewModel(
             }
             try {
                 val bandeja = repository.consultarBandeja(pestana.api, categoria.api, filtroLectura.api)
+                val itemsOrdenados = OrdenBandejaNotificaciones.ordenar(bandeja.items)
                 _estado.update {
                     it.copy(
-                        fase = if (bandeja.items.isEmpty()) FaseNotificaciones.VACIO else FaseNotificaciones.LISTO,
+                        fase = if (itemsOrdenados.isEmpty()) FaseNotificaciones.VACIO else FaseNotificaciones.LISTO,
                         pestana = pestana,
                         categoria = categoria,
                         filtroLectura = filtroLectura,
                         contadorPendientesGlobal = bandeja.contadorPendientesGlobal,
                         contadorNoLeidasGlobal = bandeja.contadorNoLeidasGlobal,
                         contadorLeidasGlobal = bandeja.contadorLeidasGlobal,
-                        items = bandeja.items,
+                        items = itemsOrdenados,
                         // Conserva el modal abierto tras recarga silenciosa.
                         detalle = it.detalle,
-                        mensaje = if (bandeja.items.isEmpty()) {
+                        mensaje = if (itemsOrdenados.isEmpty()) {
                             mensajeVacio(pestana, categoria, filtroLectura)
                         } else null
                     )

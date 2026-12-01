@@ -20,6 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -28,6 +31,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +71,11 @@ import com.mycar.app.features.notificaciones.viewmodel.FaseNotificaciones
 import com.mycar.app.features.notificaciones.viewmodel.FiltroLecturaNotificaciones
 import com.mycar.app.features.notificaciones.viewmodel.NotificacionesViewModel
 import com.mycar.app.features.notificaciones.viewmodel.PestanaNotificaciones
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val Fondo = Color(0xFFF0F5FA)
 private val Azul = Color(0xFF12285F)
@@ -93,6 +105,7 @@ fun NotificacionesRoute(
     }
     val estado by vm.estado.collectAsStateWithLifecycle()
     var avisoDestino by remember { mutableStateOf<String?>(null) }
+    var confirmarMarcarTodas by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, vm) {
         val observer = LifecycleEventObserver { _, event ->
@@ -100,6 +113,34 @@ fun NotificacionesRoute(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    if (confirmarMarcarTodas) {
+        AlertDialog(
+            onDismissRequest = { if (!estado.marcandoTodas) confirmarMarcarTodas = false },
+            title = { Text("Marcar todas como leídas") },
+            text = {
+                Text(
+                    "Se marcarán como leídas las ${estado.contadorNoLeidasGlobal} notificaciones sin leer. " +
+                        "No elimina avisos ni cambia su estado de gestión."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmarMarcarTodas = false
+                        vm.marcarTodasLeidas()
+                    },
+                    enabled = !estado.marcandoTodas,
+                    modifier = Modifier.testTag("rf46.marcarTodas.confirmar")
+                ) { Text("Marcar todas") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmarMarcarTodas = false },
+                    enabled = !estado.marcandoTodas
+                ) { Text("Cancelar") }
+            }
+        )
     }
     fun navegarDesdeLectura(lectura: ResultadoLectura, categoria: String) {
         when {
@@ -148,6 +189,7 @@ fun NotificacionesRoute(
             )
         },
         onCerrarAviso = { avisoDestino = null },
+        onMarcarTodas = { confirmarMarcarTodas = true },
         onPerfil = onPerfil,
         avatarBytes = avatarBytes,
         iniciales = iniciales,
@@ -168,6 +210,7 @@ fun NotificacionesScreen(
     onCerrarDetalle: () -> Unit = {},
     onAccionDetalle: () -> Unit = {},
     onCerrarAviso: () -> Unit,
+    onMarcarTodas: () -> Unit = {},
     onPerfil: (() -> Unit)? = null,
     avatarBytes: ByteArray? = null,
     iniciales: String? = null,
@@ -194,20 +237,38 @@ fun NotificacionesScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onVolver, modifier = Modifier.testTag("rf46.volver")) {
-                Text("← Volver", color = Azul)
-            }
-        }
-        Text(
-            "Notificaciones",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = Azul
-        )
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconButton(
+                onClick = onVolver,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("rf46.volver")
+                    .semantics { contentDescription = "Volver" }
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = null,
+                    tint = Azul,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Text(
+                "Notificaciones",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Azul,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        // Totales globales del titular (no son el tamaño de la lista filtrada).
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 "Por gestionar: ${estado.contadorPendientesGlobal}",
@@ -217,7 +278,7 @@ fun NotificacionesScreen(
                 modifier = Modifier.testTag("rf46.contadorGestion")
             )
             Text(
-                "No leídas: ${estado.contadorNoLeidasGlobal}",
+                "Sin leer: ${estado.contadorNoLeidasGlobal}",
                 style = MaterialTheme.typography.labelLarge,
                 color = Azul,
                 fontWeight = FontWeight.SemiBold,
@@ -231,6 +292,11 @@ fun NotificacionesScreen(
                 modifier = Modifier.testTag("rf46.contadorLeidas")
             )
         }
+        Text(
+            "Los totales son globales. La lista sigue pestaña, lectura y categoría.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFF6881A5)
+        )
         PestanasBandeja(
             activa = estado.pestana,
             pendientes = estado.contadorPendientesGlobal,
@@ -239,21 +305,15 @@ fun NotificacionesScreen(
         Text("Lectura", style = MaterialTheme.typography.labelMedium, color = Color(0xFF6881A5))
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             FiltroLecturaNotificaciones.entries.forEach { f ->
-                val etiqueta = when (f) {
-                    FiltroLecturaNotificaciones.TODAS -> f.etiqueta
-                    FiltroLecturaNotificaciones.NO_LEIDAS ->
-                        "${f.etiqueta} (${estado.contadorNoLeidasGlobal})"
-                    FiltroLecturaNotificaciones.LEIDAS ->
-                        "${f.etiqueta} (${estado.contadorLeidasGlobal})"
-                }
                 FilterChip(
                     selected = estado.filtroLectura == f,
                     onClick = { onFiltroLectura(f) },
                     enabled = estado.fase != FaseNotificaciones.CARGANDO,
-                    label = { Text(etiqueta) },
+                    label = { Text(f.etiqueta) },
                     modifier = Modifier.testTag("rf46.lectura.${f.api}"),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = Celeste,
@@ -262,6 +322,21 @@ fun NotificacionesScreen(
                         labelColor = Azul
                     )
                 )
+            }
+            if (estado.contadorNoLeidasGlobal > 0) {
+                TextButton(
+                    onClick = onMarcarTodas,
+                    enabled = !estado.marcandoTodas && estado.fase != FaseNotificaciones.CARGANDO,
+                    modifier = Modifier.testTag("rf46.marcarTodas"),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        if (estado.marcandoTodas) "Marcando…" else "Marcar como leídas",
+                        color = Celeste,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
         }
         Text("Categoría", style = MaterialTheme.typography.labelMedium, color = Color(0xFF6881A5))
@@ -308,7 +383,10 @@ fun NotificacionesScreen(
             }
             FaseNotificaciones.VACIO -> {
                 Card(
-                    modifier = Modifier.fillMaxWidth().testTag("rf46.vacio"),
+                    modifier = Modifier
+                        .weight(1f, fill = true)
+                        .fillMaxWidth()
+                        .testTag("rf46.vacio"),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -327,10 +405,11 @@ fun NotificacionesScreen(
                 }
             }
             FaseNotificaciones.LISTO -> {
+                // weight: evita altura 0 de LazyColumn con fillMaxSize dentro de Column.
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 24.dp),
-                    modifier = Modifier.fillMaxSize().testTag("rf46.lista")
+                    modifier = Modifier.weight(1f, fill = true).testTag("rf46.lista")
                 ) {
                     items(estado.items, key = { it.id }) { item ->
                         NotificacionCard(
@@ -445,6 +524,13 @@ private fun NotificacionCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
+                formatearEmisionNotificacion(item.fechaEmisionUtc)?.let { cuando ->
+                    Text(
+                        cuando,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF8A9BB5)
+                    )
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -538,6 +624,9 @@ private fun DetalleNotificacionModal(
                 }
                 HorizontalDivider(color = Color(0xFFE3ECF4))
                 BloqueDetalle("Información") {
+                    formatearEmisionNotificacion(detalle.fechaEmisionUtc)?.let {
+                        FilaDetalle("Fecha del aviso", it)
+                    }
                     detalle.fechaObjetivo?.let { FilaDetalle("Fecha objetivo", it) }
                     detalle.textoTemporal?.let { FilaDetalle("Plazo", it) }
                     detalle.textoKilometraje?.let { FilaDetalle("Kilometraje", it) }
@@ -647,4 +736,18 @@ private fun colorEstadoAlertaNotif(estado: String): Color = when (estado.upperca
     "PROXIMA" -> Color(0xFF007E98)
     "PROGRAMADA" -> Color(0xFF6881A5)
     else -> Azul
+}
+
+private val lima = ZoneId.of("America/Lima")
+private val fmtEmision = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale("es", "PE"))
+
+/** Ej.: «28/11/2026 15:40» en hora Lima. */
+private fun formatearEmisionNotificacion(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    val zdt = runCatching {
+        OffsetDateTime.parse(raw).atZoneSameInstant(lima)
+    }.recoverCatching {
+        Instant.parse(raw).atZone(lima)
+    }.getOrNull() ?: return null
+    return fmtEmision.format(zdt)
 }

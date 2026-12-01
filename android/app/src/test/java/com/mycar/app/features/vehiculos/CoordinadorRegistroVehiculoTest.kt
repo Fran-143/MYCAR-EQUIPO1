@@ -57,7 +57,9 @@ class CoordinadorRegistroVehiculoTest {
         r.alEnviar = { throw IOException("Timeout") }
         val c = CoordinadorRegistroVehiculo(r, s, DatosPruebaRf08.formulario); c.cargar(); c.guardar()
         val original = s.actual!!; c.comprobar(); assertTrue(c.estado.permiteReenviar); assertEquals(original, s.actual)
-        c.cambiar("color", "Rojo"); assertEquals(original.color, c.estado.formulario.color)
+        c.cambiar("color", "Rojo")
+        // El validador normaliza color a mayúsculas en la solicitud; el formulario UI conserva casing.
+        assertTrue(original.color.equals(c.estado.formulario.color, ignoreCase = true))
         r.alEnviar = { DatosPruebaRf08.resultado(it) }; c.reenviar()
         assertEquals(listOf(original, original), r.envios); assertEquals(FaseRegistro.CONFIRMADA, c.estado.fase)
     }

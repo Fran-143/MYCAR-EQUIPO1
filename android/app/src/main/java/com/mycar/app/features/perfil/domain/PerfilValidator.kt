@@ -10,7 +10,7 @@ import java.time.format.DateTimeParseException
 
 object PerfilValidator {
     private val iso = DateTimeFormatter.ISO_LOCAL_DATE
-    private val display = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+    private val display = DateTimeFormatter.ofPattern("dd-MM-uuuu")
     private val name = Regex("\\p{L}[\\p{L}\\p{M}]*(?:[ '\u2019-]\\p{L}[\\p{L}\\p{M}]*)*")
 
     fun isoToDisplay(isoDate: String): String {

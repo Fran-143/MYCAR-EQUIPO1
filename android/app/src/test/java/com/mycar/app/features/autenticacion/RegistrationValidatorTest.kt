@@ -14,7 +14,7 @@ class RegistrationValidatorTest {
     private val policy = PrivacyPolicyConfiguration("UNIT-TEST-NO-LEGAL", "https://example.invalid/privacy")
     private val clock = Clock.fixed(Instant.parse("2026-10-27T04:30:00Z"), ZoneOffset.UTC)
     private val form = RegistrationForm("Ana María", "D'Ávila", "persona@example.org",
-        "01/01/1995", "Aa1!abcd", "Aa1!abcd", true)
+        "01-01-1995", "Aa1!abcd", "Aa1!abcd", true)
     private fun errors(value: RegistrationForm) = RegistrationValidator.validate(value, policy, clock)
 
     @Test fun exactJsonContractWithoutInstallationOrSessionFields() {
@@ -57,18 +57,24 @@ class RegistrationValidatorTest {
         assertEquals("persona@example.org", RegistrationValidator.normalizedEmail("  Persona@Example.ORG  "))
     }
     @Test fun validLeapDayAndStrictInvalidDates() {
+        assertNotNull(RegistrationValidator.birthDate("29-02-2004"))
         assertNotNull(RegistrationValidator.birthDate("29/02/2004"))
-        for (date in listOf("29/02/2003", "31/04/1995", "1995-01-01", ""))
+        for (date in listOf("29-02-2003", "31-04-1995", "1995-01-01", ""))
             assertNull(date, RegistrationValidator.birthDate(date))
     }
+    @Test fun formatBirthDateInsertsHyphensWhileTyping() {
+        assertEquals("11-", RegistrationValidator.formatBirthDateInput("11"))
+        assertEquals("11-12-", RegistrationValidator.formatBirthDateInput("1112"))
+        assertEquals("11-12-2007", RegistrationValidator.formatBirthDateInput("11122007"))
+    }
     @Test fun minimumAgeUsesLimaRatherThanDeviceDay() {
-        assertFalse("fechaNacimiento" in errors(form.copy(fechaNacimiento = "26/10/2008")))
-        assertTrue("fechaNacimiento" in errors(form.copy(fechaNacimiento = "27/10/2008")))
+        assertFalse("fechaNacimiento" in errors(form.copy(fechaNacimiento = "26-10-2008")))
+        assertTrue("fechaNacimiento" in errors(form.copy(fechaNacimiento = "27-10-2008")))
     }
     @Test fun maximumAgeIs85CompletedYears() {
-        assertFalse("fechaNacimiento" in errors(form.copy(fechaNacimiento = "27/10/1940")))
-        assertTrue("fechaNacimiento" in errors(form.copy(fechaNacimiento = "26/10/1940")))
-        assertTrue("fechaNacimiento" in errors(form.copy(fechaNacimiento = "01/01/2030")))
+        assertFalse("fechaNacimiento" in errors(form.copy(fechaNacimiento = "27-10-1940")))
+        assertTrue("fechaNacimiento" in errors(form.copy(fechaNacimiento = "26-10-1940")))
+        assertTrue("fechaNacimiento" in errors(form.copy(fechaNacimiento = "01-01-2030")))
     }
     @Test fun passwordRequiresAllCategoriesAndLength() {
         for (value in listOf("", "Aa1!abc", "aa1!abcd", "AA1!ABCD", "Aa!!abcd", "Aa11abcd", "Aa1!" + "x".repeat(61)))

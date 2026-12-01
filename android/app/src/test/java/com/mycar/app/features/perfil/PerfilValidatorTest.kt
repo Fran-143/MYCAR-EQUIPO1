@@ -15,20 +15,21 @@ class PerfilValidatorTest {
     @Test
     fun acceptValidPersonalData() {
         val errors = PerfilValidator.validateEdition(
-            FormularioEdicionPerfil("Marcelo", "Lopez", "15/08/1998", "a@b.com"), clock)
+            FormularioEdicionPerfil("Marcelo", "Lopez", "15-08-1998", "a@b.com"), clock)
         assertTrue(errors.isEmpty())
     }
 
     @Test
     fun rejectYoungAge() {
         val errors = PerfilValidator.validateEdition(
-            FormularioEdicionPerfil("Ana", "Perez", "01/01/2015", "a@b.com"), clock)
+            FormularioEdicionPerfil("Ana", "Perez", "01-01-2015", "a@b.com"), clock)
         assertTrue(errors.containsKey("fechaNacimiento"))
     }
 
     @Test
     fun isoDisplayRoundTrip() {
-        assertEquals("15/08/1998", PerfilValidator.isoToDisplay("1998-08-15"))
+        assertEquals("15-08-1998", PerfilValidator.isoToDisplay("1998-08-15"))
+        assertEquals("1998-08-15", PerfilValidator.displayToIso("15-08-1998"))
         assertEquals("1998-08-15", PerfilValidator.displayToIso("15/08/1998"))
     }
 

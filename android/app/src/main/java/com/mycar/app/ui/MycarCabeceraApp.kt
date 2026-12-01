@@ -1,6 +1,5 @@
 package com.mycar.app.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -25,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -69,13 +67,11 @@ fun MycarCabeceraApp(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(R.drawable.mycar_brand_logo),
-                contentDescription = "MyCar",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
+            Icon(
+                painterResource(R.drawable.ic_vehiculo_predeterminado_rf08),
+                contentDescription = null,
+                tint = Tinta,
+                modifier = Modifier.size(32.dp)
             )
             Text(
                 buildAnnotatedString {

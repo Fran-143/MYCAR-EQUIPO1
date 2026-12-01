@@ -10,4 +10,5 @@ class ResumenInicioViewModel(repository: ResumenInicioRepository) : ViewModel() 
     fun cargar() { coordinador.cargar() }
     fun seleccionar(id: Long) { coordinador.seleccionar(id) }
     fun actualizarNombreUsuario(nombre: String?) { coordinador.actualizarNombreUsuario(nombre) }
+    fun reanclarTrasCambioPrincipal() { coordinador.reanclarTrasCambioPrincipal() }
 }

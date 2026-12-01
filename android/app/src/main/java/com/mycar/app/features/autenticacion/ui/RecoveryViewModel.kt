@@ -100,10 +100,16 @@ class RecoveryViewModel(private val repository: RecoveryRepository) : ViewModel(
                     val msg = e.campos["correo"] ?: e.message
                     mutable.value = mutable.value.copy(busy = false, errors = e.campos, message = msg)
                 }
-            } catch (_: Exception) {
+            } catch (e: java.io.IOException) {
                 mutable.value = mutable.value.copy(
                     busy = false,
-                    message = "No se pudo completar la operación. Revisa tu conexión e inténtalo de nuevo."
+                    message = "No pudimos contactar el servidor. Revisa tu conexión e inténtalo de nuevo."
+                )
+            } catch (e: Exception) {
+                android.util.Log.w("Recovery", "emitir falló: ${e.javaClass.simpleName}", e)
+                mutable.value = mutable.value.copy(
+                    busy = false,
+                    message = "No se pudo solicitar el código. Inténtalo de nuevo en unos segundos."
                 )
             }
         }

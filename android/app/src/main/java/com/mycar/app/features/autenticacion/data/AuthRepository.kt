@@ -272,6 +272,17 @@ class AuthRepository(
         else vault?.tokens?.let { AuthenticatedContext(it.idSesion, generation) }
     }
 
+    /**
+     * Credenciales mínimas para re-registrar FCM (permiso OS / onNewToken) sin renovar sesión.
+     * null si no hay sesión autenticada con access token.
+     */
+    fun peekPushCredentials(): Pair<String, String>? = synchronized(localLock) {
+        if (cleanupBlocked || mutableSession.value.phase != SessionPhase.AUTHENTICATED) return null
+        val tokens = vault?.tokens ?: return null
+        if (tokens.accessToken.isBlank()) return null
+        tokens.accessToken to load().installation
+    }
+
     /** Único emisor para los clientes del equipo. Serializa renovación; jamás reintenta su POST. */
     suspend fun authorization(context: AuthenticatedContext): String = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -319,9 +330,13 @@ class AuthRepository(
                     val response = api.login(LoginRequest(email.trim(), password, load().installation))
                     if (!response.isSuccessful) {
                         val raw = response.errorBody()?.string()
-                        val json = try { org.json.JSONObject(raw ?: "{}") } catch (_: Exception) { null }
-                        val codigo = json?.optString("codigo").orEmpty()
-                        val mensaje = json?.optString("mensaje")?.takeIf { it.isNotBlank() }
+                        // Gson (no org.json): fiable en unit tests JVM y en dispositivo.
+                        data class LoginErrorBody(val codigo: String? = null, val mensaje: String? = null)
+                        val err = try {
+                            Gson().fromJson(raw ?: "{}", LoginErrorBody::class.java)
+                        } catch (_: Exception) { null }
+                        val codigo = err?.codigo.orEmpty()
+                        val mensaje = err?.mensaje?.takeIf { it.isNotBlank() }
                         // Priorizar codigo tipado antes que HTTP genérico (401/403).
                         // No anexar timestamps UTC ni contadores exactos a la UI de login.
                         throw AuthProblem(when {

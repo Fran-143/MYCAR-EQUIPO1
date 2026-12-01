@@ -1,7 +1,10 @@
 package com.mycar.app.features.vehiculos
 
+import com.mycar.app.features.vehiculos.data.ConfirmarEliminacionBodyDto
+import com.mycar.app.features.vehiculos.data.ConfirmarEliminacionDto
 import com.mycar.app.features.vehiculos.data.DetalleVehiculoApi
 import com.mycar.app.features.vehiculos.data.DetalleVehiculoDto
+import com.mycar.app.features.vehiculos.data.PrepararEliminacionDto
 import com.mycar.app.features.vehiculos.data.RemoteDetalleVehiculosRepository
 import com.mycar.app.features.vehiculos.data.SolicitudActualizacionVehiculoDto
 import com.mycar.app.features.vehiculos.data.SolicitudEstadoVehiculoDto
@@ -19,6 +22,12 @@ class RemoteDetalleVehiculosRepositoryTest {
         override suspend fun actualizar(idVehiculo: Long, solicitud: SolicitudActualizacionVehiculoDto) = respuesta
         override suspend fun establecerPrincipal(idVehiculo: Long) = respuesta
         override suspend fun cambiarEstado(idVehiculo: Long, solicitud: SolicitudEstadoVehiculoDto) = respuesta
+        override suspend fun prepararEliminacion(idVehiculo: Long): Response<PrepararEliminacionDto> =
+            error("no usado en esta prueba")
+        override suspend fun confirmarEliminacion(
+            idVehiculo: Long,
+            body: ConfirmarEliminacionBodyDto
+        ): Response<ConfirmarEliminacionDto> = error("no usado en esta prueba")
     }
 
     private val dto = DetalleVehiculoDto(

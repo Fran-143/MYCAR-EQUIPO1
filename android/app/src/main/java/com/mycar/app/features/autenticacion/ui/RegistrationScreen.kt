@@ -50,9 +50,15 @@ internal fun RegistrationScreen(
     val legalReady = policy.available && !state.privacyStale
     DisposableEffect(context) {
         val window = (context as? Activity)?.window
-        val protegidaAntes = window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
-        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { if (!protegidaAntes) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        // Solo hotfix bloquea capturas en registro; APK general las permite.
+        if (com.mycar.app.BuildConfig.APPLICATION_ID.endsWith(".hotfix")) {
+            val protegidaAntes = window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
+            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            onDispose { if (!protegidaAntes) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            onDispose { }
+        }
     }
     BackHandler { if (!state.busy) onBack() }
     if (pickDate) {
@@ -63,7 +69,7 @@ internal fun RegistrationScreen(
                 TextButton(enabled = dateState.selectedDateMillis != null, onClick = {
                     dateState.selectedDateMillis?.let { millis ->
                         val date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                        onEdit { it.copy(fechaNacimiento = date.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))) }
+                        onEdit { it.copy(fechaNacimiento = date.format(DateTimeFormatter.ofPattern("dd-MM-uuuu"))) }
                     }
                     pickDate = false
                 }) { Text("Aceptar") }
@@ -89,9 +95,15 @@ internal fun RegistrationScreen(
                 keyboardType = KeyboardType.Email,
                 onValue = { value -> onEdit { it.copy(correo = value) } })
             RegistrationField("Fecha de nacimiento", form.fechaNacimiento, state.errors["fechaNacimiento"], !state.busy,
-                placeholder = "dd/mm/aaaa", keyboardType = KeyboardType.Text,
+                placeholder = "dd-mm-aaaa", keyboardType = KeyboardType.Number,
                 trailing = { TextButton(onClick = { keyboard?.hide(); pickDate = true }, enabled = !state.busy) { Text("Calendario") } },
-                onValue = { value -> onEdit { it.copy(fechaNacimiento = value) } })
+                onValue = { value ->
+                    onEdit {
+                        it.copy(
+                            fechaNacimiento = RegistrationValidator.formatBirthDateInput(value)
+                        )
+                    }
+                })
             RegistrationField("Contraseña", form.contrasena, state.errors["contrasena"], !state.busy,
                 keyboardType = KeyboardType.Password, passwordVisible = showPassword,
                 trailing = { TextButton(onClick = { showPassword = !showPassword }, enabled = !state.busy) {
@@ -115,12 +127,12 @@ internal fun RegistrationScreen(
                     Text("Política de Privacidad", fontWeight = FontWeight.SemiBold)
                     if (legalReady) {
                         Text(if (policy.localDocument != null)
-                            "Documento local para pruebas académicas. Pendiente de revisión legal antes de publicación pública."
+                            "Política de Privacidad académica de MyCar (documento informativo). Consúltala y acéptala para crear tu cuenta."
                             else "Consulta el documento aprobado antes de aceptar.")
                         Text("Versión: ${policy.version}", style = MaterialTheme.typography.bodySmall)
                     } else {
                         Text(if (state.privacyStale) "La configuración legal debe actualizarse para continuar."
-                            else "Pendiente: falta configurar el documento y la versión aprobados. El registro está bloqueado.")
+                            else "Pendiente: falta configurar el documento y la versión de privacidad. El registro está bloqueado.")
                     }
                     TextButton(onClick = onPolicy, enabled = legalReady && !state.busy) {
                         Text("Consultar Política de Privacidad")
