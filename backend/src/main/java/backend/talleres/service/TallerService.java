@@ -57,29 +57,21 @@ public class TallerService {
     }
 
     /**
-     * Lista Mis talleres según administración: cada taller_global ACTIVO se vincula
-     * solo (ASOCIADO). NOT_SUPPORTED evita que la TX de lectura no vea los inserts.
+     * Lista Mis talleres = manuales del usuario + oficiales ACTIVO de administración.
+     * Sync única en SQL; sin catálogo manual “Agregar a Mis talleres”.
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ListaTalleres listar(long idUsuario, String filtroOrigen) {
         exigirUsuario(idUsuario);
-        reconciliarAsociadosConCatalogo(idUsuario);
-        String f = normalizarFiltro(filtroOrigen);
-        var lista = dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
-                .map(this::sanitizarTaller).toList();
-        // Si faltan oficiales activos, reintenta vínculos una vez (sin tragar el error duro).
-        if ("TODOS".equals(f) || "ASOCIADO".equals(f)) {
-            var oficiales = dao.listarGlobalesActivos(idUsuario, null, idUsuarioPilotoDemo);
-            long vinculados = lista.stream().filter(t -> "ASOCIADO".equalsIgnoreCase(t.origen())).count();
-            if (vinculados < oficiales.size()) {
-                for (var global : oficiales) {
-                    ejecutarEnTxNueva(() -> vincularOReactivarOficial(idUsuario, global));
-                }
-                lista = dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
-                        .map(this::sanitizarTaller).toList();
-            }
+        try {
+            ejecutarEnTxNueva(() -> dao.sincronizarDesdeAdmin(idUsuario, idUsuarioPilotoDemo));
+        } catch (RuntimeException ignored) {
+            // Igual listamos lo que haya; no tumbar la pantalla Talleres.
         }
-        return new ListaTalleres(lista);
+        String f = normalizarFiltro(filtroOrigen);
+        return new ListaTalleres(
+                dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
+                        .map(this::sanitizarTaller).toList());
     }
 
     @Transactional(readOnly = true)
@@ -210,92 +202,12 @@ public class TallerService {
         }
     }
 
-    /**
-     * Admin = fuente de verdad de asociados:
-     * global ACTIVO → vínculo ACTIVO; global INACTIVO/demo no autorizado → se oculta.
-     */
-    private void reconciliarAsociadosConCatalogo(long idUsuario) {
-        Runnable baja = () -> dao.inactivarAsociadosObsoletos(idUsuario, idUsuarioPilotoDemo);
-        ejecutarEnTxNueva(baja);
-        for (var global : dao.listarGlobalesActivos(idUsuario, null, idUsuarioPilotoDemo)) {
-            ejecutarEnTxNueva(() -> vincularOReactivarOficial(idUsuario, global));
-        }
-    }
-
     private void ejecutarEnTxNueva(Runnable accion) {
         if (txNueva != null) {
-            try {
-                txNueva.executeWithoutResult(status -> accion.run());
-            } catch (RuntimeException ignored) {
-                // No tumbar el listado por un oficial conflictivo.
-            }
+            txNueva.executeWithoutResult(status -> accion.run());
         } else {
-            try {
-                accion.run();
-            } catch (RuntimeException ignored) {
-                // Tests / sin gestor de TX.
-            }
+            accion.run();
         }
-    }
-
-    private void vincularOReactivarOficial(long idUsuario, TallerGlobal global) {
-        String nombre = global.nombre() == null ? "" : global.nombre().trim();
-        if (nombre.isBlank()) {
-            return;
-        }
-        var previo = dao.vinculoAsociadoCualquierEstado(idUsuario, global.idTallerGlobal());
-        if (previo.isPresent()) {
-            long idExcluir = previo.get().idTaller();
-            String nombreFinal = nombre;
-            if (dao.existeNombreActivo(idUsuario, nombreFinal, idExcluir)) {
-                nombreFinal = nombreUnicoAsociado(idUsuario, nombreFinal);
-            }
-            if ("ACTIVO".equalsIgnoreCase(previo.get().estado())) {
-                // Ya vinculado: igualar ficha a lo que tiene el admin ahora.
-                dao.actualizarAsociadoDesdeGlobal(
-                        idUsuario, idExcluir, nombreFinal, global.telefono(),
-                        global.correo(), global.direccion(), global.tieneWhatsapp(),
-                        global.contactoAutorizado());
-                return;
-            }
-            dao.reactivarAsociado(
-                    idUsuario, idExcluir, nombreFinal, global.telefono(),
-                    global.correo(), global.direccion(), global.tieneWhatsapp(),
-                    global.contactoAutorizado());
-            return;
-        }
-        if (dao.existeVinculoAsociadoActivo(idUsuario, global.idTallerGlobal())) {
-            return;
-        }
-        String nombreAlta = nombre;
-        if (dao.existeNombreActivo(idUsuario, nombreAlta, 0)) {
-            nombreAlta = nombreUnicoAsociado(idUsuario, nombreAlta);
-        }
-        try {
-            dao.insertarAsociado(
-                    idUsuario, global.idTallerGlobal(), nombreAlta, global.telefono(),
-                    global.correo(), global.direccion(), global.tieneWhatsapp(),
-                    global.contactoAutorizado());
-        } catch (DataIntegrityViolationException ex) {
-            if (!dao.existeVinculoAsociadoActivo(idUsuario, global.idTallerGlobal())) {
-                throw ex;
-            }
-        }
-    }
-
-    private String nombreUnicoAsociado(long idUsuario, String base) {
-        for (int i = 2; i <= 99; i++) {
-            String sufijo = " (" + i + ")";
-            int maxBase = Math.max(1, 140 - sufijo.codePointCount(0, sufijo.length()));
-            String recortado = base.codePointCount(0, base.length()) <= maxBase
-                    ? base
-                    : base.substring(0, base.offsetByCodePoints(0, maxBase));
-            String candidato = recortado + sufijo;
-            if (!dao.existeNombreActivo(idUsuario, candidato, 0)) {
-                return candidato;
-            }
-        }
-        return (base.length() > 120 ? base.substring(0, 120) : base) + " MYCAR";
     }
 
     /** RF34 — solo MANUAL. */

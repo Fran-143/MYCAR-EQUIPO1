@@ -53,6 +53,12 @@ public interface TallerDao {
     /** Baja lógica de asociados cuyo global no está ACTIVO o es demo no autorizado. */
     int inactivarAsociadosObsoletos(long idUsuario, long idUsuarioPilotoDemo);
 
+    /**
+     * Una sola sync con admin: baja inactivos, reactiva/actualiza vigentes e inserta faltantes.
+     * Fuente de verdad = taller_global ACTIVO.
+     */
+    void sincronizarDesdeAdmin(long idUsuario, long idUsuarioPilotoDemo);
+
     /** Cascada admin: al desactivar un global, apaga vínculos de todos los usuarios. */
     int inactivarVinculosPorGlobal(long idTallerGlobal);
 

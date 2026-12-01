@@ -277,6 +277,67 @@ public class TallerJdbcDao implements TallerDao {
     }
 
     @Override
+    public void sincronizarDesdeAdmin(long idUsuario, long idUsuarioPilotoDemo) {
+        boolean verDemo = idUsuario > 0 && idUsuario == idUsuarioPilotoDemo;
+        // 1) Admin INACTIVO / demo → ocultar
+        inactivarAsociadosObsoletos(idUsuario, idUsuarioPilotoDemo);
+        // 2) Admin ACTIVO + vínculo previo → reactivar y copiar datos
+        jdbc.update("""
+                UPDATE mycar.taller t
+                SET estado = 'ACTIVO',
+                    nombre = CASE
+                        WHEN EXISTS (
+                            SELECT 1 FROM mycar.taller o
+                            WHERE o.id_usuario = t.id_usuario AND o.estado = 'ACTIVO'
+                              AND o.nombre = g.nombre AND o.id_taller <> t.id_taller
+                        ) THEN left(g.nombre, 120) || ' #' || g.id_taller_global::text
+                        ELSE g.nombre
+                    END,
+                    telefono = g.telefono,
+                    correo = g.correo,
+                    direccion = g.direccion,
+                    tiene_whatsapp = COALESCE(g.tiene_whatsapp, false),
+                    contacto_autorizado = COALESCE(g.contacto_autorizado, false),
+                    version_fila = t.version_fila + 1
+                FROM mycar.taller_global g
+                WHERE t.id_usuario = ?
+                  AND t.origen = 'ASOCIADO'
+                  AND t.id_taller_global = g.id_taller_global
+                  AND g.estado = 'ACTIVO'
+                  AND (COALESCE(g.es_demo, false) = false OR ?)
+                """, idUsuario, verDemo);
+        // 3) Admin ACTIVO sin vínculo → crear ASOCIADO
+        jdbc.update("""
+                INSERT INTO mycar.taller (
+                    id_usuario, nombre, telefono, correo, direccion, notas,
+                    estado, favorito, version_fila, origen, tiene_whatsapp,
+                    contacto_autorizado, id_taller_global)
+                SELECT
+                    ?,
+                    CASE
+                        WHEN EXISTS (
+                            SELECT 1 FROM mycar.taller o
+                            WHERE o.id_usuario = ? AND o.estado = 'ACTIVO' AND o.nombre = g.nombre
+                        ) THEN left(g.nombre, 120) || ' #' || g.id_taller_global::text
+                        ELSE g.nombre
+                    END,
+                    g.telefono, g.correo, g.direccion, NULL,
+                    'ACTIVO', false, 0, 'ASOCIADO',
+                    COALESCE(g.tiene_whatsapp, false),
+                    COALESCE(g.contacto_autorizado, false),
+                    g.id_taller_global
+                FROM mycar.taller_global g
+                WHERE g.estado = 'ACTIVO'
+                  AND (COALESCE(g.es_demo, false) = false OR ?)
+                  AND NOT EXISTS (
+                    SELECT 1 FROM mycar.taller t
+                    WHERE t.id_usuario = ? AND t.id_taller_global = g.id_taller_global
+                      AND t.origen = 'ASOCIADO'
+                  )
+                """, idUsuario, idUsuario, verDemo, idUsuario);
+    }
+
+    @Override
     public int inactivarVinculosPorGlobal(long idTallerGlobal) {
         return jdbc.update("""
                 UPDATE mycar.taller
