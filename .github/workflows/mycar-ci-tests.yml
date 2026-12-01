@@ -145,26 +145,36 @@ jobs:
           -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:5432/mycar_mvp
           -Dspring.datasource.username=mycar
           -Dspring.datasource.password=root
-          -Dspring.datasource.hikari.maximum-pool-size=8
+          -Dspring.datasource.hikari.maximum-pool-size=2
           -Dspring.datasource.hikari.minimum-idle=0
           -Dspring.datasource.hikari.connection-timeout=60000
-          -Dspring.test.context.cache.maxSize=16
+          -Dspring.test.context.cache.maxSize=8
       - name: Surefire summary
         if: always()
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET, sys
           t=f=e=s=0
+          bad=[]
           for path in glob.glob("target/surefire-reports/TEST-*.xml"):
               root=ET.parse(path).getroot()
-              t+=int(root.attrib.get("tests",0))
-              f+=int(root.attrib.get("failures",0))
-              e+=int(root.attrib.get("errors",0))
-              s+=int(root.attrib.get("skipped",0))
+              tf=int(root.attrib.get("failures",0)); te=int(root.attrib.get("errors",0))
+              t+=int(root.attrib.get("tests",0)); f+=tf; e+=te; s+=int(root.attrib.get("skipped",0))
+              if tf or te:
+                  bad.append(f"{path}: failures={tf} errors={te}")
           print(f"BACKEND tests={t} failures={f} errors={e} skipped={s}")
+          for line in bad[:40]:
+              print(line)
           if f or e:
               sys.exit(1)
           PY
+      - name: Upload surefire reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-surefire
+          path: backend/target/surefire-reports/
+          if-no-files-found: ignore
 
   android-unit:
     name: Android unit tests
@@ -180,24 +190,25 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
-      - name: Install Android cmdline-tools + platforms
+      - name: Prepare Android SDK licenses (AGP auto-download)
         working-directory: .
         env:
           ANDROID_HOME: ${{ runner.temp }}/android-sdk
         run: |
           set -e
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          mkdir -p "$ANDROID_HOME/licenses" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          # Licencias estándar aceptadas para CI (no secretos)
+          printf '%s\n' \
+            "24333f8a63b6825ea9c5514fbe79abe4" \
+            "d56f5187479451eabf01fb78af6dfcb131a6481e" \
+            "24333f8a63b6825ea9c5514fbe79abe4" > "$ANDROID_HOME/licenses/android-sdk-license"
+          printf '%s\n' "84831b94096441f7acd3bbff6baf477b570a480f" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/tmp/sdk-licenses.txt || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
-            "platform-tools" "platforms;android-35" "platforms;android-36" "platforms;android-37" "build-tools;35.0.0"
       - name: Gradle unit tests
         env:
           ANDROID_HOME: ${{ runner.temp }}/android-sdk
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
@@ -220,3 +231,10 @@ jobs:
           if fails or errs or tests == 0:
               sys.exit(1)
           PY
+      - name: Upload Android test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-results
+          path: android/app/build/test-results/
+          if-no-files-found: ignore

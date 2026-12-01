@@ -127,10 +127,10 @@ try {
     "-Dspring.datasource.url=jdbc:postgresql://127.0.0.1:5432/mycar_mvp" `
     "-Dspring.datasource.username=mycar" `
     "-Dspring.datasource.password=root" `
-    "-Dspring.datasource.hikari.maximum-pool-size=8" `
+    "-Dspring.datasource.hikari.maximum-pool-size=4" `
     "-Dspring.datasource.hikari.minimum-idle=0" `
     "-Dspring.datasource.hikari.connection-timeout=60000" `
-    "-Dspring.test.context.cache.maxSize=16"
+    "-Dspring.test.context.cache.maxSize=12"
   $code = $LASTEXITCODE
 } finally {
   Pop-Location
