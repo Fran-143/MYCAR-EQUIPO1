@@ -94,10 +94,11 @@ function Invoke-Flyway([string]$JdbcUrl) {
   }
 }
 
-# Migrar bases que los tests usan con flyway.enabled=false o JDBC directo
+# Migrar solo BD que NO deben quedar vacías.
+# MYCAR_TEST ($DbMvpTest) se deja vacía: MvpDatabaseTest exige 0 tablas mycar y migra ella misma.
+# V26/V27 se dejan vacías: migran con target parcial.
 foreach ($url in @(
   "jdbc:postgresql://127.0.0.1:5432/mycar_mvp",
-  "jdbc:postgresql://127.0.0.1:5432/$DbMvpTest",
   "jdbc:postgresql://127.0.0.1:5432/$DbCatalogo",
   "jdbc:postgresql://127.0.0.1:5432/$DbRf01",
   "jdbc:postgresql://127.0.0.1:5432/$DbRf02",
@@ -107,14 +108,28 @@ foreach ($url in @(
   Invoke-Flyway $url
 }
 
-# Smoke JDBC desde el host
-Write-Host "Smoke JDBC MYCAR_TEST..."
-docker exec $Container psql -U mycar -d $DbMvpTest -c "SELECT current_database(), count(*) FROM information_schema.tables WHERE table_schema='mycar';" | Out-Host
+$empty = docker exec $Container psql -U mycar -d $DbMvpTest -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='mycar'"
+Write-Host "MYCAR_TEST tablas mycar=$empty (debe ser 0)"
+if (($empty | Out-String).Trim() -ne "0") { throw "MYCAR_TEST no está vacía; MvpDatabaseTest fallará" }
 
 Push-Location (Join-Path $Root "backend")
 try {
-  Write-Host "Ejecutando mvn test con flags de integración..."
+  Write-Host "Fase 1: MvpDatabaseTest (migra MYCAR_TEST)..."
+  Remove-Item -Recurse -Force "target\surefire-reports" -ErrorAction SilentlyContinue
+  mvn -B test "-Dtest=MvpDatabaseTest" `
+    "-Dmycar.db.tests=true" `
+    "-Dspring.datasource.hikari.maximum-pool-size=4" `
+    "-Dspring.datasource.hikari.minimum-idle=0" `
+    "-Dspring.datasource.hikari.connection-timeout=60000" `
+    "-Dspring.test.context.cache.maxSize=12"
+  if ($LASTEXITCODE -ne 0) { throw "Fase 1 MvpDatabaseTest falló" }
+  New-Item -ItemType Directory -Force -Path "target\surefire-reports-phase1" | Out-Null
+  Copy-Item "target\surefire-reports\*" "target\surefire-reports-phase1\" -Force
+
+  Write-Host "Fase 2: suite integral sin re-ejecutar MvpDatabaseTest..."
+  Remove-Item -Recurse -Force "target\surefire-reports" -ErrorAction SilentlyContinue
   mvn -B test `
+    "-Dtest=!MvpDatabaseTest" `
     "-Dmycar.rf08.tests=true" `
     "-Dmycar.rf18.tests=true" `
     "-Dmycar.rf21.tests=true" `
@@ -132,6 +147,7 @@ try {
     "-Dspring.datasource.hikari.connection-timeout=60000" `
     "-Dspring.test.context.cache.maxSize=12"
   $code = $LASTEXITCODE
+  Copy-Item "target\surefire-reports-phase1\*" "target\surefire-reports\" -Force -ErrorAction SilentlyContinue
 } finally {
   Pop-Location
 }

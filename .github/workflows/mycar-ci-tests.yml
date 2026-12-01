@@ -31,6 +31,8 @@ jobs:
           POSTGRES_DB: mycar_mvp
           POSTGRES_USER: mycar
           POSTGRES_PASSWORD: root
+          # Capacidad para Hikari pool=4 × cache≈12 + overhead
+          POSTGRES_INITDB_ARGS: "-c max_connections=200"
         ports:
           - 5432:5432
         options: >-
@@ -39,8 +41,6 @@ jobs:
           --health-timeout 5s
           --health-retries 30
           --shm-size=256mb
-        # Más conexiones para múltiples ApplicationContext de IT
-        # (command vía options no siempre disponible; usamos ALTER en step)
     defaults:
       run:
         working-directory: backend
@@ -51,29 +51,21 @@ jobs:
       SPRING_DATASOURCE_USERNAME: mycar
       SPRING_DATASOURCE_PASSWORD: root
       MYCAR_SEGURIDAD_EXIGIR_DATASOURCE_LOCAL: "true"
-      # BD desechables (NO Neon). Nombres cumplen patrones @EnabledIf*
-      MYCAR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001
       MYCAR_TEST_USER: mycar
       MYCAR_TEST_PASSWORD: root
-      MYCAR_CATALOGO_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_rf17_c1d2e3f4
       MYCAR_CATALOGO_TEST_USER: mycar
       MYCAR_CATALOGO_TEST_PASSWORD: root
-      MYCAR_RF01_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_rf01_test_ci0001
       MYCAR_RF01_TEST_USER: mycar
       MYCAR_RF01_TEST_PASSWORD: root
-      MYCAR_RF02_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_rf02_test_ci0001
       MYCAR_RF02_TEST_USER: mycar
       MYCAR_RF02_TEST_PASSWORD: root
       MYCAR_RF02_TEST_SIGNING_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-      MYCAR_RF06_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_rf06_test_ci0001
       MYCAR_RF06_TEST_USER: mycar
       MYCAR_RF06_TEST_PASSWORD: root
       MYCAR_RF06_TEST_SIGNING_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       MYCAR_SESION_TEST_SIGNING_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-      MYCAR_V26_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_v26ci01
       MYCAR_V26_USER: mycar
       MYCAR_V26_PASSWORD: root
-      MYCAR_V27_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_v27ci01
       MYCAR_V27_USER: mycar
       MYCAR_V27_PASSWORD: root
     steps:
@@ -86,33 +78,47 @@ jobs:
       - name: Instalar cliente PostgreSQL
         working-directory: .
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
-      - name: Crear bases desechables aisladas
+      - name: Crear BD desechables (hex) y exportar URLs
         working-directory: .
         env:
           PGPASSWORD: root
         run: |
+          set -euo pipefail
           for i in $(seq 1 40); do
             pg_isready -h 127.0.0.1 -p 5432 -U mycar && break
             sleep 2
           done
-          for db in \
-            mycar_mvp \
-            mycar_mvp_test_ci0001 \
-            mycar_mvp_test_rf17_c1d2e3f4 \
-            mycar_rf01_test_ci0001 \
-            mycar_rf02_test_ci0001 \
-            mycar_rf06_test_ci0001 \
-            mycar_mvp_test_v26ci01 \
-            mycar_mvp_test_v27ci01
-          do
+          HEX8=$(openssl rand -hex 4)
+          SUFFIX=$(openssl rand -hex 5)
+          DB_MVP_TEST="mycar_mvp_test_${SUFFIX}"
+          DB_CATALOGO="mycar_mvp_test_rf17_${HEX8}"
+          DB_RF01="mycar_rf01_test_${SUFFIX}"
+          DB_RF02="mycar_rf02_test_${SUFFIX}"
+          DB_RF06="mycar_rf06_test_${SUFFIX}"
+          DB_V26="mycar_mvp_test_v26_${SUFFIX}"
+          DB_V27="mycar_mvp_test_v27_${SUFFIX}"
+          for db in mycar_mvp "$DB_MVP_TEST" "$DB_CATALOGO" "$DB_RF01" "$DB_RF02" "$DB_RF06" "$DB_V26" "$DB_V27"; do
             psql -h 127.0.0.1 -U mycar -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 \
               || psql -h 127.0.0.1 -U mycar -d postgres -c "CREATE DATABASE $db OWNER mycar;"
           done
-          # Intentar subir max_connections (requiere restart; si falla, pool Hikari=4 mitiga)
-          psql -h 127.0.0.1 -U mycar -d postgres -c "SHOW max_connections;" || true
-      - name: Flyway migrate bases (excepto V26/V27 aisladas)
+          {
+            echo "MYCAR_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/${DB_MVP_TEST}"
+            echo "MYCAR_CATALOGO_TEST_URL=jdbc:postgresql://127.0.0.1:5432/${DB_CATALOGO}"
+            echo "MYCAR_RF01_TEST_URL=jdbc:postgresql://127.0.0.1:5432/${DB_RF01}"
+            echo "MYCAR_RF02_TEST_URL=jdbc:postgresql://127.0.0.1:5432/${DB_RF02}"
+            echo "MYCAR_RF06_TEST_URL=jdbc:postgresql://127.0.0.1:5432/${DB_RF06}"
+            echo "MYCAR_V26_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/${DB_V26}"
+            echo "MYCAR_V27_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/${DB_V27}"
+            echo "MYCAR_DB_MVP_TEST=${DB_MVP_TEST}"
+            echo "MYCAR_DB_CATALOGO=${DB_CATALOGO}"
+          } >> "$GITHUB_ENV"
+          echo "max_connections=$(psql -h 127.0.0.1 -U mycar -d postgres -Atc 'SHOW max_connections;')"
+          echo "BD vacía MvpDatabaseTest/RF08 bootstrap: $DB_MVP_TEST"
+          echo "BD catálogo migrable: $DB_CATALOGO"
+          echo "BD V26/V27 vacías: $DB_V26 / $DB_V27"
+      - name: Flyway migrate (migradas; NO tocar MYCAR_TEST ni V26/V27)
         run: |
-          set -e
+          set -euo pipefail
           migrate() {
             echo "Flyway → $1"
             mvn -B -DskipTests flyway:migrate \
@@ -120,40 +126,85 @@ jobs:
               -Dflyway.user=mycar \
               -Dflyway.password=root
           }
+          # mycar_mvp + RF01/02/06 + catálogo: Spring/IT con esquema listo
+          # MYCAR_TEST_JDBC_URL se deja VACÍA: MvpDatabaseTest exige 0 tablas mycar
+          # V26/V27 se dejan VACÍAS: migran ellas mismas hasta target N
           for url in \
             "jdbc:postgresql://127.0.0.1:5432/mycar_mvp" \
-            "jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001" \
-            "jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_rf17_c1d2e3f4" \
-            "jdbc:postgresql://127.0.0.1:5432/mycar_rf01_test_ci0001" \
-            "jdbc:postgresql://127.0.0.1:5432/mycar_rf02_test_ci0001" \
-            "jdbc:postgresql://127.0.0.1:5432/mycar_rf06_test_ci0001"
+            "${MYCAR_CATALOGO_TEST_URL}" \
+            "${MYCAR_RF01_TEST_URL}" \
+            "${MYCAR_RF02_TEST_URL}" \
+            "${MYCAR_RF06_TEST_URL}"
           do
             migrate "$url"
           done
-      - name: Maven test con integración PG (fallar si failures/errors)
-        run: >
-          mvn -B test
-          -Dmycar.rf08.tests=true
-          -Dmycar.rf18.tests=true
-          -Dmycar.rf21.tests=true
-          -Dmycar.rf24.ea08.local=true
-          -Dmycar.rf34.tests=true
-          -Dmycar.db.tests=true
-          -Dmycar.catalogo.tests=true
-          -Dmycar.sesion.vehiculos.tests=true
-          -Dmycar.cuentas.rf.tests=true
-          -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:5432/mycar_mvp
-          -Dspring.datasource.username=mycar
-          -Dspring.datasource.password=root
-          -Dspring.datasource.hikari.maximum-pool-size=2
-          -Dspring.datasource.hikari.minimum-idle=0
-          -Dspring.datasource.hikari.connection-timeout=60000
-          -Dspring.test.context.cache.maxSize=8
+          verify_table() {
+            local db="$1" rel="$2"
+            local found
+            found=$(psql -h 127.0.0.1 -U mycar -d "$db" -Atc "SELECT to_regclass('$rel');")
+            echo "check $db.$rel => ${found:-NULL}"
+            test -n "$found" && test "$found" != ""
+          }
+          PGPASSWORD=root verify_table mycar_mvp mycar.usuario
+          PGPASSWORD=root verify_table "$MYCAR_DB_CATALOGO" mycar.usuario
+          PGPASSWORD=root verify_table "$MYCAR_DB_CATALOGO" mycar.tipo_motor
+          # MYCAR_TEST debe seguir vacía
+          empty=$(PGPASSWORD=root psql -h 127.0.0.1 -U mycar -d "$MYCAR_DB_MVP_TEST" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='mycar'")
+          echo "MYCAR_TEST tablas mycar=$empty (debe ser 0)"
+          test "$empty" = "0"
+      - name: Fase 1 — MvpDatabaseTest (BD vacía → migra MYCAR_TEST)
+        run: |
+          set -euo pipefail
+          rm -rf target/surefire-reports
+          mvn -B test -Dtest=MvpDatabaseTest \
+            -Dmycar.db.tests=true \
+            -Dspring.datasource.hikari.maximum-pool-size=4 \
+            -Dspring.datasource.hikari.minimum-idle=0 \
+            -Dspring.datasource.hikari.connection-timeout=60000 \
+            -Dspring.test.context.cache.maxSize=12
+          PGPASSWORD=root psql -h 127.0.0.1 -U mycar -d "$MYCAR_DB_MVP_TEST" -c \
+            "SELECT to_regclass('mycar.usuario') AS usuario, to_regclass('mycar.tipo_motor') AS tipo_motor, to_regclass('mycar.aseguradora_soat') AS soat;"
+          # Conservar XML de fase 1
+          mkdir -p target/surefire-reports-phase1
+          cp -a target/surefire-reports/. target/surefire-reports-phase1/
+      - name: Fase 2 — suite integral (sin re-ejecutar MvpDatabaseTest)
+        run: |
+          set -euo pipefail
+          rm -rf target/surefire-reports
+          mvn -B test \
+            -Dtest='!MvpDatabaseTest' \
+            -Dmycar.rf08.tests=true \
+            -Dmycar.rf18.tests=true \
+            -Dmycar.rf21.tests=true \
+            -Dmycar.rf24.ea08.local=true \
+            -Dmycar.rf34.tests=true \
+            -Dmycar.db.tests=true \
+            -Dmycar.catalogo.tests=true \
+            -Dmycar.sesion.vehiculos.tests=true \
+            -Dmycar.cuentas.rf.tests=true \
+            -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:5432/mycar_mvp \
+            -Dspring.datasource.username=mycar \
+            -Dspring.datasource.password=root \
+            -Dspring.datasource.hikari.maximum-pool-size=4 \
+            -Dspring.datasource.hikari.minimum-idle=0 \
+            -Dspring.datasource.hikari.connection-timeout=60000 \
+            -Dspring.test.context.cache.maxSize=12
+          # Fusionar reportes fase 1 + fase 2 (conteo íntegro, sin omitir)
+          cp -a target/surefire-reports-phase1/. target/surefire-reports/ || true
       - name: Surefire summary
         if: always()
         run: |
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET, sys, pathlib
+          # Unificar por si fase 2 falló antes del merge
+          p1 = pathlib.Path("target/surefire-reports-phase1")
+          p2 = pathlib.Path("target/surefire-reports")
+          if p1.exists():
+              p2.mkdir(parents=True, exist_ok=True)
+              for f in p1.glob("TEST-*.xml"):
+                  dest = p2 / f.name
+                  if not dest.exists():
+                      dest.write_bytes(f.read_bytes())
           t=f=e=s=0
           bad=[]
           details=[]
@@ -177,8 +228,12 @@ jobs:
               encoding="utf-8")
           for line in bad[:40]:
               print(line)
+              print("::error::" + line)
           if f or e:
               print("::error::" + summary)
+              sys.exit(1)
+          if t < 870:
+              print(f"::error::Conteo bajo tests={t} (esperado ~881 local); revisar omisiones/reportes")
               sys.exit(1)
           PY
       - name: Upload surefire reports
@@ -188,9 +243,9 @@ jobs:
           name: backend-surefire
           path: |
             backend/target/surefire-reports/
+            backend/target/surefire-reports-phase1/
             /tmp/backend-surefire-summary.txt
           if-no-files-found: ignore
-
   android-unit:
     name: Android unit tests
     runs-on: ubuntu-latest
