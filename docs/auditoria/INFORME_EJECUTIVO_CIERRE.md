@@ -3,7 +3,7 @@
 **Fecha:** 2026-12-01  
 **Rama:** `cierre/rubrica-estandar-esperado`  
 **PR:** https://github.com/Fran-143/MYCAR-EQUIPO1/pull/73  
-**SHA FINAL (tip):** `689f91355035fa451c3612424c8efbc1013aaa8a`  
+**SHA FINAL (tip):** `072375608829a91e51ac1145cb526f273650977e`  
 **Catálogo oficial:** 63 RF (numeración 1–66; ausentes RF26, RF49, RF57)
 
 ---
