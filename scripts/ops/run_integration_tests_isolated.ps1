@@ -6,27 +6,35 @@ $Container = $env:MYCAR_PG_CONTAINER
 if (-not $Container) {
   $Container = (docker ps --filter "ancestor=postgres:17" --format "{{.Names}}" | Select-Object -First 1)
 }
+if (-not $Container) {
+  $Container = (docker ps --filter "ancestor=postgres:17-alpine" --format "{{.Names}}" | Select-Object -First 1)
+}
 if (-not $Container) { throw "No hay contenedor postgres:17 en ejecución." }
 
 Write-Host "Usando contenedor: $Container"
 
 function New-Db([string]$name) {
-  docker exec $Container psql -U mycar -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='$name'" | ForEach-Object { $_.Trim() } | Out-Null
   $exists = docker exec $Container psql -U mycar -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='$name'"
   if (($exists | Out-String) -notmatch "1") {
-    docker exec $Container psql -U mycar -d postgres -c "CREATE DATABASE $name OWNER mycar;"
+    docker exec $Container psql -U mycar -d postgres -c "CREATE DATABASE $name OWNER mycar;" | Out-Host
   }
 }
 
-$suffix = -join ((48..57 + 97..102) | Get-Random -Count 10 | ForEach-Object { [char]$_ })
-$DbMvpTest = "mycar_mvp_test_cierre$suffix"
-$DbRf01 = "mycar_rf01_test_$suffix"
-$DbRf02 = "mycar_rf02_test_$suffix"
-$DbRf06 = "mycar_rf06_test_$suffix"
-$DbV26 = "mycar_v26_ci_$suffix"  # URL pattern for V26 may differ
-$DbV27 = "mycar_v27_ci_$suffix"
+# Sufijos hex de 8 chars (exigidos por varios regex de IT)
+$Hex8 = -join ((48..57 + 97..102) | Get-Random -Count 8 | ForEach-Object { [char]$_ })
+$Suffix = -join ((48..57 + 97..102) | Get-Random -Count 10 | ForEach-Object { [char]$_ })
 
-foreach ($d in @("mycar_mvp", $DbMvpTest, $DbRf01, $DbRf02, $DbRf06)) { New-Db $d }
+$DbMvpTest = "mycar_mvp_test_cierre$Suffix"
+$DbCatalogo = "mycar_mvp_test_rf17_$Hex8"   # satisface rf17/18/20/21/34
+$DbRf01 = "mycar_rf01_test_$Suffix"
+$DbRf02 = "mycar_rf02_test_$Suffix"
+$DbRf06 = "mycar_rf06_test_$Suffix"
+$DbV26 = "mycar_mvp_test_v26$Suffix"
+$DbV27 = "mycar_mvp_test_v27$Suffix"
+
+foreach ($d in @("mycar_mvp", $DbMvpTest, $DbCatalogo, $DbRf01, $DbRf02, $DbRf06, $DbV26, $DbV27)) {
+  New-Db $d
+}
 
 # Signing key 32 bytes base64 (fixture, no secreto de producción)
 $SigningKey = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 } | ForEach-Object { [byte]$_ }))
@@ -36,46 +44,79 @@ $env:POSTGRES_PASSWORD = "root"
 $env:SPRING_DATASOURCE_URL = "jdbc:postgresql://127.0.0.1:5432/mycar_mvp"
 $env:SPRING_DATASOURCE_USERNAME = "mycar"
 $env:SPRING_DATASOURCE_PASSWORD = "root"
+$env:MYCAR_SEGURIDAD_EXIGIR_DATASOURCE_LOCAL = "true"
+
 $env:MYCAR_TEST_JDBC_URL = "jdbc:postgresql://127.0.0.1:5432/$DbMvpTest"
 $env:MYCAR_TEST_USER = "mycar"
 $env:MYCAR_TEST_PASSWORD = "root"
+
+$env:MYCAR_CATALOGO_TEST_URL = "jdbc:postgresql://127.0.0.1:5432/$DbCatalogo"
+$env:MYCAR_CATALOGO_TEST_USER = "mycar"
+$env:MYCAR_CATALOGO_TEST_PASSWORD = "root"
+
 $env:MYCAR_RF01_TEST_URL = "jdbc:postgresql://127.0.0.1:5432/$DbRf01"
 $env:MYCAR_RF01_TEST_USER = "mycar"
 $env:MYCAR_RF01_TEST_PASSWORD = "root"
+
 $env:MYCAR_RF02_TEST_URL = "jdbc:postgresql://127.0.0.1:5432/$DbRf02"
 $env:MYCAR_RF02_TEST_USER = "mycar"
 $env:MYCAR_RF02_TEST_PASSWORD = "root"
 $env:MYCAR_RF02_TEST_SIGNING_KEY = $SigningKey
+
 $env:MYCAR_RF06_TEST_URL = "jdbc:postgresql://127.0.0.1:5432/$DbRf06"
 $env:MYCAR_RF06_TEST_USER = "mycar"
 $env:MYCAR_RF06_TEST_PASSWORD = "root"
 $env:MYCAR_RF06_TEST_SIGNING_KEY = $SigningKey
-$env:MYCAR_V26_JDBC_URL = "jdbc:postgresql://127.0.0.1:5432/$DbMvpTest"
-$env:MYCAR_V27_JDBC_URL = "jdbc:postgresql://127.0.0.1:5432/$DbMvpTest"
 
-Write-Host "BD desechable MVP test: $DbMvpTest"
-Write-Host "Aplicando Flyway a mycar_mvp y $DbMvpTest ..."
+$env:MYCAR_SESION_TEST_SIGNING_KEY = $SigningKey
+
+$env:MYCAR_V26_JDBC_URL = "jdbc:postgresql://127.0.0.1:5432/$DbV26"
+$env:MYCAR_V26_USER = "mycar"
+$env:MYCAR_V26_PASSWORD = "root"
+
+$env:MYCAR_V27_JDBC_URL = "jdbc:postgresql://127.0.0.1:5432/$DbV27"
+$env:MYCAR_V27_USER = "mycar"
+$env:MYCAR_V27_PASSWORD = "root"
+
+Write-Host "BD MVP test: $DbMvpTest"
+Write-Host "BD catalogo: $DbCatalogo"
+Write-Host "BD V26/V27: $DbV26 / $DbV27"
+
+function Invoke-Flyway([string]$JdbcUrl) {
+  Push-Location (Join-Path $Root "backend")
+  try {
+    mvn -q -DskipTests org.flywaydb:flyway-maven-plugin:10.22.0:migrate `
+      "-Dflyway.url=$JdbcUrl" `
+      "-Dflyway.user=mycar" `
+      "-Dflyway.password=root" `
+      "-Dflyway.schemas=mycar" `
+      "-Dflyway.defaultSchema=mycar" `
+      "-Dflyway.locations=classpath:db/mvp" `
+      "-Dflyway.createSchemas=true" 2>&1 | Select-Object -Last 8
+  } finally {
+    Pop-Location
+  }
+}
+
+# Migrar bases que los tests usan con flyway.enabled=false o JDBC directo
+foreach ($url in @(
+  "jdbc:postgresql://127.0.0.1:5432/mycar_mvp",
+  "jdbc:postgresql://127.0.0.1:5432/$DbMvpTest",
+  "jdbc:postgresql://127.0.0.1:5432/$DbCatalogo",
+  "jdbc:postgresql://127.0.0.1:5432/$DbRf01",
+  "jdbc:postgresql://127.0.0.1:5432/$DbRf02",
+  "jdbc:postgresql://127.0.0.1:5432/$DbRf06"
+)) {
+  Write-Host "Flyway migrate → $url"
+  Invoke-Flyway $url
+}
+
+# Smoke JDBC desde el host
+Write-Host "Smoke JDBC MYCAR_TEST..."
+docker exec $Container psql -U mycar -d $DbMvpTest -c "SELECT current_database(), count(*) FROM information_schema.tables WHERE table_schema='mycar';" | Out-Host
 
 Push-Location (Join-Path $Root "backend")
 try {
-  # Migrar mycar_mvp (gate LocalPostgres + CuentasRf)
-  mvn -q -DskipTests flyway:migrate `
-    "-Dflyway.url=jdbc:postgresql://127.0.0.1:5432/mycar_mvp" `
-    "-Dflyway.user=mycar" `
-    "-Dflyway.password=root" 2>&1 | Select-Object -Last 15
-
-  # Migrar BD desechable vía Spring Boot test bootstrap: usar flyway maven si plugin existe
-  $flywayOk = $true
-  try {
-    mvn -q -DskipTests flyway:migrate `
-      "-Dflyway.url=jdbc:postgresql://127.0.0.1:5432/$DbMvpTest" `
-      "-Dflyway.user=mycar" `
-      "-Dflyway.password=root" 2>&1 | Select-Object -Last 20
-  } catch {
-    $flywayOk = $false
-    Write-Host "Flyway plugin migrate falló; se usará spring.flyway en tests SpringBoot."
-  }
-
   Write-Host "Ejecutando mvn test con flags de integración..."
   mvn -B test `
     "-Dmycar.rf08.tests=true" `
@@ -86,15 +127,19 @@ try {
     "-Dmycar.db.tests=true" `
     "-Dmycar.catalogo.tests=true" `
     "-Dmycar.sesion.vehiculos.tests=true" `
+    "-Dmycar.cuentas.rf.tests=true" `
     "-Dspring.datasource.url=jdbc:postgresql://127.0.0.1:5432/mycar_mvp" `
     "-Dspring.datasource.username=mycar" `
-    "-Dspring.datasource.password=root"
+    "-Dspring.datasource.password=root" `
+    "-Dspring.datasource.hikari.maximum-pool-size=8" `
+    "-Dspring.datasource.hikari.minimum-idle=0" `
+    "-Dspring.datasource.hikari.connection-timeout=60000" `
+    "-Dspring.test.context.cache.maxSize=16"
   $code = $LASTEXITCODE
 } finally {
   Pop-Location
 }
 
-# Resumen surefire
 $tests=0;$fail=0;$err=0;$skip=0
 Get-ChildItem (Join-Path $Root "backend\target\surefire-reports\TEST-*.xml") -ErrorAction SilentlyContinue | ForEach-Object {
   [xml]$x = Get-Content $_.FullName
@@ -103,5 +148,7 @@ Get-ChildItem (Join-Path $Root "backend\target\surefire-reports\TEST-*.xml") -Er
   $err += [int]$x.testsuite.errors
   $skip += [int]$x.testsuite.skipped
 }
-"RESULTADO tests=$tests failures=$fail errors=$err skipped=$skip exit=$code" | Tee-Object -FilePath (Join-Path $Root "docs\auditoria\_backend_pg_integration.txt")
+$summary = "RESULTADO tests=$tests failures=$fail errors=$err skipped=$skip exit=$code"
+$summary | Tee-Object -FilePath (Join-Path $Root "docs\auditoria\_backend_pg_integration.txt")
+Write-Host $summary
 exit $code

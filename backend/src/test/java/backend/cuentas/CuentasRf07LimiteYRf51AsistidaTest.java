@@ -39,6 +39,7 @@ class CuentasRf07LimiteYRf51AsistidaTest {
         r.add("spring.datasource.password", () -> System.getenv().getOrDefault("POSTGRES_PASSWORD", "root"));
         r.add("mycar.seguridad.exigir-datasource-local", () -> "true");
         r.add("mycar.recuperacion.desarrollo", () -> "true");
+        r.add("mycar.verificacion.mail.modo", () -> "desarrollo");
         r.add("mycar.auth.login-auto-alta", () -> "false");
         r.add("spring.flyway.enabled", () -> "true");
         r.add("mycar.auth.jwt-secret-base64", () -> {
@@ -173,7 +174,7 @@ class CuentasRf07LimiteYRf51AsistidaTest {
         jdbc.update("DELETE FROM mycar.verificacion_reactivacion_asistida WHERE id_usuario=?", userId);
         // Limpieza de fixture IT: no borra historial de cuentas reales.
         jdbc.update("DELETE FROM mycar.solicitud_eliminacion WHERE id_usuario=?", userId);
-        jdbc.update("UPDATE mycar.codigo_recuperacion SET estado='INVALIDADO' WHERE id_usuario=? AND estado='ACTIVO'", userId);
+        jdbc.update("DELETE FROM mycar.codigo_recuperacion WHERE id_usuario=?", userId);
     }
 
     private long ensureUser(String correo, String nombre, String apellido, String rol, String estado) {

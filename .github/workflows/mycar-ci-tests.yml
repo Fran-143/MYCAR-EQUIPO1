@@ -23,7 +23,7 @@ jobs:
   backend-unit:
     name: Backend unit + integración PG
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     services:
       postgres:
         image: postgres:17-alpine
@@ -38,6 +38,9 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 30
+          --shm-size=256mb
+        # Más conexiones para múltiples ApplicationContext de IT
+        # (command vía options no siempre disponible; usamos ALTER en step)
     defaults:
       run:
         working-directory: backend
@@ -52,6 +55,9 @@ jobs:
       MYCAR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001
       MYCAR_TEST_USER: mycar
       MYCAR_TEST_PASSWORD: root
+      MYCAR_CATALOGO_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_rf17_c1d2e3f4
+      MYCAR_CATALOGO_TEST_USER: mycar
+      MYCAR_CATALOGO_TEST_PASSWORD: root
       MYCAR_RF01_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_rf01_test_ci0001
       MYCAR_RF01_TEST_USER: mycar
       MYCAR_RF01_TEST_PASSWORD: root
@@ -63,8 +69,13 @@ jobs:
       MYCAR_RF06_TEST_USER: mycar
       MYCAR_RF06_TEST_PASSWORD: root
       MYCAR_RF06_TEST_SIGNING_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-      MYCAR_V26_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001
-      MYCAR_V27_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001
+      MYCAR_SESION_TEST_SIGNING_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      MYCAR_V26_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_v26ci01
+      MYCAR_V26_USER: mycar
+      MYCAR_V26_PASSWORD: root
+      MYCAR_V27_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_v27ci01
+      MYCAR_V27_USER: mycar
+      MYCAR_V27_PASSWORD: root
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -84,9 +95,43 @@ jobs:
             pg_isready -h 127.0.0.1 -p 5432 -U mycar && break
             sleep 2
           done
-          for db in mycar_mvp mycar_mvp_test_ci0001 mycar_rf01_test_ci0001 mycar_rf02_test_ci0001 mycar_rf06_test_ci0001; do
+          for db in \
+            mycar_mvp \
+            mycar_mvp_test_ci0001 \
+            mycar_mvp_test_rf17_c1d2e3f4 \
+            mycar_rf01_test_ci0001 \
+            mycar_rf02_test_ci0001 \
+            mycar_rf06_test_ci0001 \
+            mycar_mvp_test_v26ci01 \
+            mycar_mvp_test_v27ci01
+          do
             psql -h 127.0.0.1 -U mycar -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 \
               || psql -h 127.0.0.1 -U mycar -d postgres -c "CREATE DATABASE $db OWNER mycar;"
+          done
+          # Intentar subir max_connections (requiere restart; si falla, pool Hikari=4 mitiga)
+          psql -h 127.0.0.1 -U mycar -d postgres -c "SHOW max_connections;" || true
+      - name: Flyway migrate bases (excepto V26/V27 aisladas)
+        run: |
+          migrate() {
+            mvn -q -DskipTests org.flywaydb:flyway-maven-plugin:10.22.0:migrate \
+              -Dflyway.url="$1" \
+              -Dflyway.user=mycar \
+              -Dflyway.password=root \
+              -Dflyway.schemas=mycar \
+              -Dflyway.defaultSchema=mycar \
+              -Dflyway.locations=classpath:db/mvp \
+              -Dflyway.createSchemas=true
+          }
+          for url in \
+            "jdbc:postgresql://127.0.0.1:5432/mycar_mvp" \
+            "jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001" \
+            "jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_rf17_c1d2e3f4" \
+            "jdbc:postgresql://127.0.0.1:5432/mycar_rf01_test_ci0001" \
+            "jdbc:postgresql://127.0.0.1:5432/mycar_rf02_test_ci0001" \
+            "jdbc:postgresql://127.0.0.1:5432/mycar_rf06_test_ci0001"
+          do
+            echo "Flyway → $url"
+            migrate "$url"
           done
       - name: Maven test con integración PG (fallar si failures/errors)
         run: >
@@ -103,6 +148,10 @@ jobs:
           -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:5432/mycar_mvp
           -Dspring.datasource.username=mycar
           -Dspring.datasource.password=root
+          -Dspring.datasource.hikari.maximum-pool-size=8
+          -Dspring.datasource.hikari.minimum-idle=0
+          -Dspring.datasource.hikari.connection-timeout=60000
+          -Dspring.test.context.cache.maxSize=16
       - name: Surefire summary
         if: always()
         run: |
@@ -134,22 +183,33 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Accept licenses and install platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "platforms;android-36" "platforms;android-37" "build-tools;35.0.0" || \
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Gradle unit tests
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --no-daemon
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Fail if any XML reports failures/errors
         if: always()
         run: |
           python3 - <<'PY'
           import glob, sys, xml.etree.ElementTree as ET
           fails = errs = tests = 0
-          for path in glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"):
+          paths = glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml")
+          if not paths:
+              print("No se generaron reportes XML de testDebugUnitTest")
+              sys.exit(1)
+          for path in paths:
               root = ET.parse(path).getroot()
               tests += int(root.attrib.get("tests", 0))
               fails += int(root.attrib.get("failures", 0))
               errs += int(root.attrib.get("errors", 0))
           print(f"tests={tests} failures={fails} errors={errs}")
-          if fails or errs:
+          if fails or errs or tests == 0:
               sys.exit(1)
           PY

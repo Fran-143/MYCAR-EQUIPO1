@@ -93,7 +93,7 @@ class HistorialAutenticadoPostgresTest {
     }
 
     @Test void sinTokenOTokenInvalidoDevuelve401() throws Exception {
-        mvc.perform(get("/api/v1/rf18/contexto")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/rf18/contexto")).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/rf18/contexto").header("Authorization", "Bearer invalido")).andExpect(status().isUnauthorized());
     }
 

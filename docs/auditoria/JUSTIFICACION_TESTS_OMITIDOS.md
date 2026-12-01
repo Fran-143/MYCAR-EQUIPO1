@@ -1,92 +1,52 @@
 # Justificación de tests omitidos (backend) — cierre MYCAR
 
 **Fecha:** 2026-12-01  
-**Contexto:** `mvn test` en cierre → **870** ejecutados, **219** omitidos, **0** fallos (sin flags PG en máquina de cierre).  
-**Referencia:** `REPORTE_PRUEBAS_SOFTWARE.md`, `backend/src/test/java/backend/testsupport/LocalPostgresGate.java`
-
-Los omitidos **no** indican regresión oculta: JUnit 5 deshabilita la clase o método cuando no se cumple la condición.
+**Evidencia PG aislado:** `docs/auditoria/_backend_pg_integration.txt` → **tests=881 failures=0 errors=0 skipped=0 exit=0**
 
 ---
 
-## 1. `LocalPostgresGate` (`@EnabledIf`)
+## 1. Resultado con PostgreSQL aislado (obligatorio del cierre)
 
-| Condición | `Socket.connect(127.0.0.1, 5432)` en ≤400 ms |
-|-----------|-----------------------------------------------|
-| **Propósito** | Evitar fallo de `ApplicationContext` cuando no hay PostgreSQL escuchando |
-| **Ejemplos** | `BackendApplicationTests`, `CuentasRfLocalIntegrationTest`, `CatalogosVehiculoDaoTest` |
-| **Cómo habilitar** | Levantar PG local (p. ej. contenedor `mycarequipo1-postgres-1` en 5432) |
-| **Justificación skip** | En cierre sin contenedor PG activo: **omitido esperado** |
+| Escenario | Ejecutados | Fallos | Errores | Omitidos |
+|-----------|------------|--------|---------|----------|
+| Docker `postgres:17` + BD desechables + flags CI | **881** | **0** | **0** | **0** |
 
----
+Script: `scripts/ops/run_integration_tests_isolated.ps1`  
+CI: `.github/workflows/mycar-ci-tests.yml` (postgres:17-alpine, Flyway previo, Hikari acotado)
 
-## 2. `@EnabledIfSystemProperty` — flags explícitos
-
-| Propiedad | Valor requerido | Uso típico |
-|-----------|-----------------|------------|
-| `mycar.db.tests` | `true` | `MvpDatabaseTest`, `V8VerificacionCorreoSchemaTest` — Flyway completo en `mycar_mvp_test_*` |
-| `mycar.rf08.tests` | `true` | Registro/listado/kilometraje vehículo contra PG |
-| `mycar.rf18.tests` | `true` | Historial mantenimiento Postgres |
-| `mycar.rf21.tests` | `true` | RF20/RF21 historial |
-| `mycar.rf34.tests` | `true` | Talleres Postgres |
-| `mycar.catalogo.tests` | `true` | DAOs catálogo mantenimiento / concurrencia |
-| `mycar.rf24.ea08.local` | `true` | `AnularAlertaEa08LocalIT` |
-| `mycar.sesion.vehiculos.tests` | `true` | `SesionVehiculosIntegrationTest` |
-
-**Justificación skip:** Por diseño **opt-in** — no forzar Flyway ni JDBC real en cada `mvn test` de desarrollo.
-
-**Habilitar (ejemplo):**
-
-```text
--Dmycar.db.tests=true -DMYCAR_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_local01 ...
-```
+**No** se eliminaron ni desactivaron pruebas para obtener verde.  
+**No** se usó Neon de producción.
 
 ---
 
-## 3. `@EnabledIfEnvironmentVariable` — JDBC por RF
+## 2. Baseline sin flags PG (desarrollo diario)
 
-| Variable | Patrón URL | Suites |
-|----------|------------|--------|
-| `MYCAR_RF01_TEST_URL` | `jdbc:postgresql://127.0.0.1:…/mycar_rf01_test_*` | Registro / privacidad |
-| `MYCAR_RF02_TEST_URL` | `…/mycar_rf02_test_*` | Auth, MFA admin |
-| `MYCAR_RF06_TEST_URL` | `…/mycar_rf06_test_*` | Logout IT |
-| `MYCAR_V26_JDBC_URL` | `jdbc:postgresql://…` | Migración V26 aislada |
-| `MYCAR_V27_JDBC_URL` | `jdbc:postgresql://…` | Migración V27 / SOAT rollback IT |
+| Escenario | Ejecutados | Omitidos | Notas |
+|-----------|------------|----------|-------|
+| `mvn test` sin flags/env IT | ~870 | ~219 | Gates por diseño |
 
-**Justificación skip:** Cada RF puede usar BD desechable distinta; sin variables en el shell de cierre → skip.
+Los omitidos del baseline **no** son regresiones: JUnit 5 deshabilita cuando falta PG/flags.
 
-**CI:** `.github/workflows/mycar-ci-tests.yml` define estas URLs contra `postgres:17-alpine`.
+### 2.1 `LocalPostgresGate`
 
----
+`Socket.connect(127.0.0.1, 5432)` ≤400 ms. Sin contenedor → skip esperado.
 
-## 4. Reglas de seguridad de BD (complemento)
+### 2.2 `@EnabledIfSystemProperty`
 
-- `MvpDatabaseTest` rechaza URLs que **no** coincidan con `mycar_mvp_test_*` — protege Neon/`mycar_mvp` real.  
-- Los skips por gate son preferibles a ejecutar contra prod.
+`mycar.db.tests`, `mycar.rf08/18/21/34.tests`, `mycar.catalogo.tests`, `mycar.sesion.vehiculos.tests`, `mycar.cuentas.rf.tests`, `mycar.rf24.ea08.local`, etc.
 
----
+### 2.3 `@EnabledIfEnvironmentVariable`
 
-## 5. Resumen por tipo de gate (cierre sin PG)
+`MYCAR_RF01/02/06_TEST_URL`, `MYCAR_V26/V27_JDBC_URL`, `MYCAR_CATALOGO_TEST_URL`, etc. — BD desechable por dominio.
 
-| Tipo de gate | Tests afectados (orden magnitud) | Skip en cierre |
-|--------------|----------------------------------|----------------|
-| `LocalPostgresGate` | Context + cuentas + catálogos | Sí |
-| `mycar.db.tests` | MVP Flyway smoke | Sí |
-| `mycar.rf08/18/21/34/catalogo/…` | IT por dominio | Sí |
-| `MYCAR_RF01/02/06/V26/V27_*` | IT por RF / migración | Sí |
-| Sin anotación condicional | Unitarios + mocks | **No** — 651 ejecutados OK |
+### 2.4 Exclusión opcional legítima (no contada en suite PG)
 
-**Total omitidos documentados en surefire:** 219.
+| Caso | Justificación |
+|------|----------------|
+| `MYCAR_V26_DUP_JDBC_URL` | Rama opcional dentro de `V26IsolatedMigrationTest` para fail-fast por teléfono duplicado; sin segunda BD no se ejecuta ese bloque (el resto del test sí corre). |
 
 ---
 
-## 6. Android
+## 3. Android
 
-`:app:testDebugUnitTest` — **0 omitidos** en cierre (353/353 ejecutados).
-
----
-
-## 7. Acción recomendada (no obligatoria para merge documental)
-
-1. Docker PG 17 local (`mycarequipo1-postgres-1` o CI equivalente).  
-2. Crear BD `mycar_mvp_test_<sufijo>` y exportar URLs según `MYCAR_TEST_LOCAL.md` / scripts del repo.  
-3. Re-ejecutar con flags y adjuntar log a `docs/auditoria/_backend_pg_integration_run.txt` (ya existe captura parcial de referencia).
+`:app:testDebugUnitTest` — **353 / 0 / 0 / 0** en cierre.

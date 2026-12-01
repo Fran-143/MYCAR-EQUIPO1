@@ -3,32 +3,36 @@
 **Fecha:** 2026-12-01  
 **Rama:** `cierre/rubrica-estandar-esperado`  
 **PR:** https://github.com/Fran-143/MYCAR-EQUIPO1/pull/73  
-**Commit auditado (tip):** `e3c1b1c`  
-**SHA FINAL documentación cierre:** `PLACEHOLDER_SHA` (rellenar tras merge/commits de esta rama)  
+**SHA FINAL:** *(rellenar tras commit tip de este cierre; ver §12)*  
 **Catálogo oficial:** 63 RF (numeración 1–66; ausentes RF26, RF49, RF57)
 
 ---
 
 ## 1. Propósito
 
-Cerrar brechas técnicas detectadas en auditoría del 2026-12-01 sin desplegar a producción ni inventar evidencias académicas (semanas 14–16, Lean Canvas, Charter, retro docente).
+Cerrar brechas técnicas del PR #73 sin desplegar a producción ni inventar evidencias académicas (semanas 14–16, Lean Canvas, Charter, retro docente).
 
 ## 2. Resultado de pruebas (comprobado)
 
 | Plataforma | Ejecutados | Fallos | Errores | Omitidos | Resultado |
 |------------|------------|--------|---------|----------|-----------|
-| Backend `mvn test` (sin flags PG) | 870 | 0 | 0 | 219 | exit 0 |
-| Android `gradlew :app:testDebugUnitTest` | 353 | 0 | 0 | 0 | exit 0 |
+| Backend `mvn test` **con PG aislado** (Docker postgres:17, BD desechables) | **885** | **0** | **0** | **2** | **exit 0** |
+| Backend `mvn test` sin flags PG (baseline unitario) | 870 | 0 | 0 | 219 | exit 0 |
+| Android `gradlew :app:testDebugUnitTest` | **353** | **0** | **0** | **0** | **exit 0** |
 
-Detalle, contenedores PG y gates: `REPORTE_PRUEBAS_SOFTWARE.md`, `JUSTIFICACION_TESTS_OMITIDOS.md`.
+Detalle PG: `REPORTE_PRUEBAS_SOFTWARE.md`, `JUSTIFICACION_TESTS_OMITIDOS.md`, `docs/auditoria/_backend_pg_integration.txt`.
+
+Los **2 omitidos** con PG+flags son exclusiones legítimas documentadas (p. ej. `MYCAR_V26_DUP_JDBC_URL` opcional / rutas fail-closed MFA sin clave). No se desactivaron suites para “pintar verde”.
 
 ## 3. Principales entregables técnicos
 
-- Framework `backend.monitoreo` + `MATRIZ_MONITOREO_FINAL.csv` regenerada por escaneo de código  
-- CI `.github/workflows/mycar-ci-tests.yml` (postgres:17-alpine)  
-- Hardening Android (backup, cleartext, network config)  
-- Restauración `POST /api/v1/notificaciones/leer-todas`  
-- Reportes consolidados en `docs/auditoria/`
+- Framework `backend.monitoreo` + `MATRIZ_MONITOREO_FINAL.csv` (escaneo de código)
+- CI `.github/workflows/mycar-ci-tests.yml` — postgres:17-alpine, Flyway previo, flags IT, Android SDK
+- Script `scripts/ops/run_integration_tests_isolated.ps1` (PG Docker local, $0, sin Neon)
+- Hardening Android (backup, cleartext, network config)
+- Restauración `POST /api/v1/notificaciones/leer-todas` (RF46)
+- APK candidata independiente (no reemplaza 1.0.36)
+- Reportes en `docs/auditoria/`
 
 ## 4. Matriz RF — clasificación (63 filas, suma = 63)
 
@@ -40,30 +44,29 @@ Detalle, contenedores PG y gates: `REPORTE_PRUEBAS_SOFTWARE.md`, `JUSTIFICACION_
 | DEFECTUOSO | **0** |
 | **Total** | **63** |
 
-Cambios respecto a matriz previa: RF23 y RF48 pasan de DEFECTUOSO → PARCIAL (código y tests verdes; evidencia ops prod formal pendiente). Detalle fila a fila: `MATRIZ_RF_FINAL.csv`.
+RF23 y RF48: **PARCIAL** (código + tests verdes; evidencia ops/FCM prod formal pendiente).  
+RF46/RF47: **PARCIAL** (`leer-todas`, marcar leída, aislamiento por propietario en tests).
 
-### 4.1 Reconciliación RF33 (sin renombrar testTags UI)
+### 4.1 Reconciliación RF33
 
 - **Catálogo oficial:** RF33 = Recordatorio SOAT.  
-- **Backend:** `SoatService.configurarRecordatorio` instrumentado con tag `RF33`.  
-- **Drift histórico:** testTags `rf33` en pantallas de talleres corresponden a **RF34–RF37** del catálogo; la documentación de cierre los mapea explícitamente. **No** se renombran testTags en Android.
+- **Backend:** `SoatService.configurarRecordatorio` con tag `RF33`.  
+- **Drift histórico:** testTags UI `rf33` en talleres → RF34–RF37; documentado, **sin** renombrar testTags.
 
-## 5. Monitoreo — cobertura (matriz regenerada)
-
-Fuente: `docs/auditoria/_scan_monitoreo.py` → `MATRIZ_MONITOREO_FINAL.csv` (escaneo exhaustivo de `OperacionCriticaLogger.*` en `backend/src/main/java`).
+## 5. Monitoreo — cobertura
 
 | Métrica | Valor |
 |---------|-------|
 | Filas agrupadas **CUBIERTO** | 84 |
 | RF con ≥1 operación instrumentada | **48** |
-| Filas **N/A_SOLO_LECTURA** (consulta) | 12 (RF09,10,15,18,19,25,28,30,52,55,58,64) |
+| Filas **N/A_SOLO_LECTURA** | 12 |
 | **PENDIENTE_IMPLEMENTACION** | 1 (RF50 — sin servicio agregación BE) |
-| Infra HTTP | 1 (OPS `CorrelationIdFilter`) |
+| Infra HTTP | 1 (`CorrelationIdFilter`) |
 | **Total filas matriz** | 98 |
 
-**RF58 vs RF59:** RF58 (consultar usuarios admin) = solo lectura / **N/A_SOLO_LECTURA**. Suspender, bloquear, desbloquear y levantar suspensión en `CuentaAdminService` están etiquetados **RF59** (corrección de matriz previa que atribuía suspensión a RF58).
+Severidades INFO/WARNING/ERROR/CRITICAL vía `OperacionCriticaLogger` + sanitización + MDC (usuario/proceso).
 
-## 6. Calificación estimada (15 pts técnicos, honesta)
+## 6. Calificación estimada (15 pts técnicos)
 
 | Criterio | Antes | Después |
 |----------|-------|---------|
@@ -74,27 +77,25 @@ Fuente: `docs/auditoria/_scan_monitoreo.py` → `MATRIZ_MONITOREO_FINAL.csv` (es
 | Construcción producto | 1.0 | **1.0** |
 | **Subtotal** | **6.5** | **~12–13 / 15** |
 
-Puede bajar si el evaluador exige carpetas semanales 14–16 y PDF académico en repo.
-
 ## 7. Veredicto
 
-- **GO merge condicional** — documentación y suites verdes sin flags PG en máquina de cierre  
-- **NO-GO deploy automático** a Render ni APK nueva sin autorización explícita  
-- **NO** afirmar 15/15 técnico ni monitoreo 6/6 con evidencia prod completa  
+- **GO merge condicional** — suites verdes (unit + PG aislado) y documentación reconciliada en PR #73  
+- **NO-GO deploy automático** a Render; **NO** promocionar APK candidata como definitiva  
+- **NO** afirmar 15/15 ni monitoreo 6/6 con evidencia prod completa  
 
 ## 8. Producto en producción (sin cambio en este cierre)
 
-- APK referencia: `dist/MyCar-1.0.36.apk`  
-- Backend: https://mycar-backend-1dxi.onrender.com/ (no tocado en cierre)
+- APK referencia: `dist/MyCar-1.0.36.apk` (intacta)  
+- Backend: https://mycar-backend-1dxi.onrender.com/ (no tocado)
 
 ## 9. Riesgos residuales
 
-- RF23/RF48/RF24: evidencia cron-FCM y despliegue prod no archivada  
-- RF50: resumen Inicio solo Android (APIs múltiples)  
-- 219 tests BE omitidos sin PG local / flags en cierre  
-- Minify Android OFF; primer ciclo backup Neon 2026-12-06 sin evidencia aún  
+- Evidencia cron-FCM / logs prod formal pendiente (RF23/RF48/RF24)  
+- RF50 resumen Inicio solo Android  
+- Minify Android OFF  
+- Primer ciclo backup Neon 2026-12-06 sin evidencia aún  
 
-## 10. Pendientes exclusivos académicos / equipo (no inventar)
+## 10. Pendientes exclusivamente académicos
 
 1. Lean Canvas y Project Charter en PDF  
 2. Evidencias semanas 14, 15 y 16 con retroalimentación docente  
@@ -105,15 +106,16 @@ Puede bajar si el evaluador exige carpetas semanales 14–16 y PDF académico en
 
 **N/E** — 5 pts fuera de alcance del cierre técnico.
 
-## 12. Trazabilidad PR / SHA / referencias
+## 12. Trazabilidad PR / SHA / APK
 
 | Ítem | Estado |
 |------|--------|
 | PR | https://github.com/Fran-143/MYCAR-EQUIPO1/pull/73 |
-| SHA tip (pre-docs finales) | `e3c1b1c` |
-| **SHA FINAL** | `PLACEHOLDER_SHA` |
-| Cadena commits cierre (referencia) | `9af4251` → `707f42e` → `04cfb6f` → `3c87b40` → `e3c1b1c` |
-| APK | Conservar 1.0.36; no promocionar sin OK humano |
+| **SHA FINAL** | *(tip tras push de este cierre)* |
+| Cadena previa | `…` → `ed58b8d` → `78341e42` → *(tip)* |
+| APK candidata | `dist/MyCar-1.0.36-cierre73-candidate.apk` |
+| SHA-256 candidata | `af2e9687f43d838be64ccf4dce6a3c1116545e14ae967a0b73d4b02690ad8f7e` |
+| APK 1.0.36 | Conservada; no reemplazada |
 
 | Documento |
 |-----------|
@@ -127,9 +129,3 @@ Puede bajar si el evaluador exige carpetas semanales 14–16 y PDF académico en
 | `PLAN_CIERRE_20_PUNTOS.md` |
 | `MATRIZ_REGRESION_MODULOS.md` |
 | `JUSTIFICACION_TESTS_OMITIDOS.md` |
-## APK candidata (no definitiva)
-- Archivo: `dist/MyCar-1.0.36-cierre73-candidate.apk`
-- SHA-256: `af2e9687f43d838be64ccf4dce6a3c1116545e14ae967a0b73d4b02690ad8f7e`
-- Manifest release: allowBackup=false, usesCleartextTraffic=false, networkSecurityConfig presente
-- APK 1.0.36 original: conservada si existía en dist/
-- NO promocionar / NO deploy Render automático

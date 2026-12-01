@@ -14,10 +14,11 @@
 |------------|---------|---------|------------|--------|---------|----------|-----------|
 | Backend | Antes (auditoría inicial) | `mvn test` (suite amplia) | 714 | 6 | 8 | 73 | BUILD FAILURE |
 | Backend | **Después (cierre, sin flags PG)** | `mvn test` | **870** | **0** | **0** | **219** | **exit 0** |
+| Backend | **Después (PG aislado Docker)** | `scripts/ops/run_integration_tests_isolated.ps1` | **881** | **0** | **0** | **0** | **exit 0** |
 | Android unit | Antes | `gradlew :app:testDebugUnitTest` | 353 | 12 | 0 | 0 | BUILD FAILURE |
 | Android unit | **Después** | `gradlew :app:testDebugUnitTest` | **353** | **0** | **0** | **0** | **exit 0** |
 
-La suite unitaria y de integración **mock/H2** del backend queda **verde sin** `-Dmycar.*.tests=true` ni variables `MYCAR_*_TEST_URL` en el entorno de cierre.
+Con PostgreSQL local aislado (no Neon) y flags IT, la suite ejecuta las IT previamente omitidas: **881/0/0/0**. Evidencia: `_backend_pg_integration.txt`.
 
 ---
 

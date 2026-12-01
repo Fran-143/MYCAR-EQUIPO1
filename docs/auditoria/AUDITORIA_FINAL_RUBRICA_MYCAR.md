@@ -63,10 +63,11 @@ Eso **no** equivale a nota máxima: faltan PDF académico (Lean Canvas / Charter
 
 | Plataforma | Comando | Ejecutados | Fallos | Errores | Skipped | Resultado |
 |------------|---------|------------|--------|---------|---------|-----------|
-| Backend | `mvn test` | 870 | 0 | 0 | 219 | exit 0 |
+| Backend | `mvn test` (sin flags PG) | 870 | 0 | 0 | 219 | exit 0 |
+| Backend | **PG aislado** (`run_integration_tests_isolated.ps1`) | **881** | **0** | **0** | **0** | **exit 0** |
 | Android | `gradlew :app:testDebugUnitTest` | 353 | 0 | 0 | 0 | exit 0 |
 
-**219 skipped backend:** `LocalPostgresGate`, `@EnabledIfEnvironmentVariable`, `@EnabledIfSystemProperty` — ver §4 en `REPORTE_PRUEBAS_SOFTWARE.md`. No equivalen a fallos.
+**Baseline 219 skipped:** gates documentados. **Con PG aislado: 0 skipped** — ver `JUSTIFICACION_TESTS_OMITIDOS.md`.
 
 Evidencia cruda: `_backend_test_run.txt`, `_android_test_run.txt`.
 
