@@ -41,6 +41,8 @@ _tmp_rf_extract/
 **/neon_mycar_full_*.sql
 AGE-SECRET-KEY*
 **/mycar-neon-backup-age.key
+**/mycar-supabase-storage-age.key
+**/mycar-supabase-storage-age.recipient.txt
 
 
 # Logs locales de instalación Android

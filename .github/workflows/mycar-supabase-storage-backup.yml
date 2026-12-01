@@ -6,8 +6,13 @@ on:
   pull_request:
     paths:
       - "scripts/ops/supabase_storage_backup.py"
+      - "scripts/ops/supabase_backup_auth_user.py"
+      - "scripts/ops/supabase_backup_auth_user_*.py"
+      - "scripts/ops/m3_supabase_isolation_probe.py"
       - "scripts/ops/test_supabase_storage_backup.py"
+      - "scripts/ops/test_supabase_backup_auth_user_m0.py"
       - "scripts/ops/sync_supabase_storage_backup.ps1"
+      - "scripts/ops/probe_supabase_m3_isolation.ps1"
       - "scripts/ops/register_supabase_storage_task.ps1"
       - "scripts/ops/store_supabase_backup_credential.ps1"
       - "docs/ops/BACKUP_SUPABASE*.md"
@@ -16,7 +21,9 @@ on:
     branches: [main]
     paths:
       - "scripts/ops/supabase_storage_backup.py"
+      - "scripts/ops/supabase_backup_auth_user.py"
       - "scripts/ops/test_supabase_storage_backup.py"
+      - "scripts/ops/test_supabase_backup_auth_user_m0.py"
       - ".github/workflows/mycar-supabase-storage-backup.yml"
   workflow_dispatch:
 
@@ -50,16 +57,48 @@ jobs:
           age --version
           command -v age-keygen
 
-      - name: Run synthetic + age lab tests
+      - name: Run storage backup synthetic + age lab tests
         run: |
           set -euo pipefail
           python3 scripts/ops/test_supabase_storage_backup.py -v
+
+      - name: Run auth_user A′ + M3 synthetic isolation tests
+        run: |
+          set -euo pipefail
+          python3 scripts/ops/test_supabase_backup_auth_user_m0.py -v
 
       - name: Refuse real mode without flag
         run: |
           set -euo pipefail
           set +e
           python3 scripts/ops/supabase_storage_backup.py --vault-root /tmp/mycar-sb-refuse
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+
+      - name: Refuse elevated_secret auth mode
+        run: |
+          set -euo pipefail
+          set +e
+          python3 scripts/ops/supabase_storage_backup.py \
+            --vault-root /tmp/mycar-sb-elev \
+            --allow-real \
+            --auth-mode elevated_secret \
+            --use-synthetic-crypto
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+
+      - name: Refuse auth_user without tokens
+        run: |
+          set -euo pipefail
+          unset MYCAR_SUPABASE_BACKUP_URL MYCAR_SUPABASE_BACKUP_PUBLISHABLE MYCAR_SUPABASE_BACKUP_ACCESS_TOKEN || true
+          set +e
+          python3 scripts/ops/supabase_storage_backup.py \
+            --vault-root /tmp/mycar-sb-auth \
+            --allow-real \
+            --auth-mode auth_user \
+            --use-synthetic-crypto
           rc=$?
           set -e
           test "$rc" -eq 2

@@ -624,6 +624,99 @@ class SupabaseStorageBackupTests(unittest.TestCase):
             )
         self.assertEqual(reads["n"], 0)
 
+    def test_38_auth_user_client_headers_and_blocks_secret(self) -> None:
+        with self.assertRaises(ValueError):
+            m.AuthUserReadOnlyClient(
+                "https://lab.supabase.co",
+                "sb_secret_nope",
+                "eyJabc.def.ghi",
+                [BUCKET_F],
+            )
+        with self.assertRaises(ValueError):
+            m.AuthUserReadOnlyClient(
+                "https://lab.supabase.co",
+                "sb_publishable_lab",
+                "sb_secret_nope",
+                [BUCKET_F],
+            )
+        client = m.AuthUserReadOnlyClient(
+            "https://lab.supabase.co",
+            "sb_publishable_lab",
+            "eyJabc.def.ghi",
+            [BUCKET_F, BUCKET_D],
+        )
+        hdrs = client._headers()
+        self.assertEqual(hdrs["apikey"], "sb_publishable_lab")
+        self.assertEqual(hdrs["Authorization"], "Bearer eyJabc.def.ghi")
+        with self.assertRaises(PermissionError):
+            client._assert_safe("DELETE", "/storage/v1/object/x")
+        with self.assertRaises(PermissionError):
+            client._assert_safe("POST", "/storage/v1/object/mycar-fotos-privadas/x")
+
+    def test_40_checkpoint_done_entries_resume_without_prior_manifest(self) -> None:
+        """Primer full interrumpido: done_entries evita re-descarga."""
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"RESUME-A" * 20)
+            fake.put(BUCKET_F, "perfil/1/b.jpg", b"RESUME-B" * 20)
+            eng = _engine(vault, fake)
+            # Simula primer objeto ya persistido en checkpoint
+            eng.ensure_layout()
+            data = b"RESUME-A" * 20
+            sha = m.sha256_bytes(data)
+            rel, age_sha = eng._store_object_encrypted(data, sha)
+            entry = m.ManifestEntry(
+                bucket=BUCKET_F,
+                key="perfil/1/a.jpg",
+                size=len(data),
+                content_sha256=sha,
+                age_relpath=rel,
+                age_sha256=age_sha,
+            )
+            eng._save_checkpoint(
+                {
+                    "stamp": "20261201_000000",
+                    "done_fps": [entry.fp],
+                    "done_entries": [entry.to_dict()],
+                }
+            )
+            before = fake.download_count
+            log = eng.run(stamp="20261201_000001")
+            self.assertEqual(log["status"], "ok")
+            self.assertEqual(log["reused"], 1)
+            self.assertEqual(log["downloaded"], 1)
+            self.assertEqual(fake.download_count, before + 1)
+
+    def test_39_cli_refuses_elevated_and_auth_user_without_env(self) -> None:
+        code = m.main(
+            [
+                "--vault-root",
+                tempfile.mkdtemp(),
+                "--allow-real",
+                "--auth-mode",
+                "elevated_secret",
+                "--use-synthetic-crypto",
+            ]
+        )
+        self.assertEqual(code, 2)
+        import os
+
+        os.environ.pop("MYCAR_SUPABASE_BACKUP_URL", None)
+        os.environ.pop("MYCAR_SUPABASE_BACKUP_PUBLISHABLE", None)
+        os.environ.pop("MYCAR_SUPABASE_BACKUP_ACCESS_TOKEN", None)
+        code2 = m.main(
+            [
+                "--vault-root",
+                tempfile.mkdtemp(),
+                "--allow-real",
+                "--auth-mode",
+                "auth_user",
+                "--use-synthetic-crypto",
+            ]
+        )
+        self.assertEqual(code2, 2)
+
 
 @unittest.skipUnless(m.age_available(), "age CLI not installed")
 class AgeLabTests(unittest.TestCase):
