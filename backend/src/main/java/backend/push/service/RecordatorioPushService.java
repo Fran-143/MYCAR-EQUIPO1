@@ -98,8 +98,7 @@ public class RecordatorioPushService {
     }
 
     /**
-     * Tras RF23 COMPLETO o sync de vehículo: solo encola (idempotente).
-     * No envía FCM aquí; OutboxPushWorker / cron despachan en ventana.
+     * Tras RF23 COMPLETO (cron): solo encola. El cron 05:00 / worker despachan en ventana.
      */
     public ResultadoProgramado encolarCandidatosTrasEvaluacion() {
         if (!enCurso.compareAndSet(false, true)) {
@@ -113,11 +112,27 @@ public class RecordatorioPushService {
         }
     }
 
+    /**
+     * Tras sync con transiciones reales (p. ej. pasa a VENCIDA): encola y despacha FCM al momento.
+     * Criterio estable pre-cierre (512cfeb0): no esperar al lote 05:00.
+     */
+    public ResultadoProgramado encolarYDespacharTrasCambio() {
+        if (!enCurso.compareAndSet(false, true)) {
+            log.info("Despacho push omitido: ejecución en curso");
+            return new ResultadoProgramado(true, 0, 0, 0, 0);
+        }
+        try {
+            return encolarYDespachar(true);
+        } finally {
+            enCurso.set(false);
+        }
+    }
+
+    /**
+     * Tras RF14: entrada de estado de mantenimiento → FCM inmediato (también de noche).
+     */
     @Transactional
     public int encolarInmediatosPorKm(long idVehiculo) {
-        if (!forzarVentana && !ventana.enVentanaInmediataKm()) {
-            return 0;
-        }
         LocalDate hoy = ventana.hoyLima();
         int encolados = 0;
         for (AlertaActiva a : alertas.listarActivasVehiculo(idVehiculo)) {
