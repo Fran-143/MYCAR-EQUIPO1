@@ -119,12 +119,15 @@ jobs:
       - name: Flyway migrate (migradas; NO tocar MYCAR_TEST ni V26/V27)
         run: |
           set -euo pipefail
+          # classpath:db/mvp exige resources en target/; filesystem evita el no-op "up to date"
+          mvn -B -DskipTests process-resources -q
           migrate() {
             echo "Flyway → $1"
             mvn -B -DskipTests flyway:migrate \
               -Dflyway.url="$1" \
               -Dflyway.user=mycar \
-              -Dflyway.password=root
+              -Dflyway.password=root \
+              -Dflyway.locations=filesystem:src/main/resources/db/mvp
           }
           # mycar_mvp + RF01/02/06 + catálogo: Spring/IT con esquema listo
           # MYCAR_TEST_JDBC_URL se deja VACÍA: MvpDatabaseTest exige 0 tablas mycar
@@ -148,7 +151,7 @@ jobs:
           PGPASSWORD=root verify_table mycar_mvp mycar.usuario
           PGPASSWORD=root verify_table "$MYCAR_DB_CATALOGO" mycar.usuario
           PGPASSWORD=root verify_table "$MYCAR_DB_CATALOGO" mycar.tipo_motor
-          # MYCAR_TEST debe seguir vacía
+          # MYCAR_TEST debe seguir vacía (solo flyway_schema_history ausente / sin tablas de negocio)
           empty=$(PGPASSWORD=root psql -h 127.0.0.1 -U mycar -d "$MYCAR_DB_MVP_TEST" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname='mycar'")
           echo "MYCAR_TEST tablas mycar=$empty (debe ser 0)"
           test "$empty" = "0"

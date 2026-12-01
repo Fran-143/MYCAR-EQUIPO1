@@ -85,10 +85,13 @@ Write-Host "BD V26/V27: $DbV26 / $DbV27"
 function Invoke-Flyway([string]$JdbcUrl) {
   Push-Location (Join-Path $Root "backend")
   try {
+    # filesystem: evita no-op cuando target/classes aún no tiene db/mvp
     mvn -B -DskipTests flyway:migrate `
       "-Dflyway.url=$JdbcUrl" `
       "-Dflyway.user=mycar" `
-      "-Dflyway.password=root" 2>&1 | Select-Object -Last 12
+      "-Dflyway.password=root" `
+      "-Dflyway.locations=filesystem:src/main/resources/db/mvp" 2>&1 | Select-Object -Last 12
+    if ($LASTEXITCODE -ne 0) { throw "Flyway migrate falló para $JdbcUrl" }
   } finally {
     Pop-Location
   }
