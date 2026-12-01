@@ -1,13 +1,11 @@
 ﻿# Sync local de Supabase Storage → C:\Proyectos\MyCarSecure\SupabaseStorage
-# Independiente del vault Neon. Real mode OFF salvo -AllowReal (requiere autorización).
+# Independiente del vault Neon. Modo A′ (auth_user + publishable + refresh_token).
+# Real mode OFF salvo -AllowReal (requiere autorización). Sin service_role.
 #
-#   # Solo inventario dry-run (aún requiere -AllowReal + credencial; NO usar hasta autorizar datos)
-#   # Pruebas sintéticas:
 #   python scripts/ops/test_supabase_storage_backup.py
-#
-#   # Real (SOLO tras autorización explícita del operador):
+#   powershell -File scripts/ops/sync_supabase_storage_backup.ps1 -Synthetic
+#   # Real (SOLO tras autorización explícita):
 #   powershell -File scripts/ops/sync_supabase_storage_backup.ps1 -AllowReal -DryRun
-#   powershell -File scripts/ops/sync_supabase_storage_backup.ps1 -AllowReal
 param(
     [string]$VaultRoot = "C:\Proyectos\MyCarSecure\SupabaseStorage",
     [string]$RepoRoot = "",
@@ -38,10 +36,10 @@ function Write-TaskLog([string]$msg) {
     Add-Content -LiteralPath $logFile -Value ((Get-Date -Format o) + " " + $msg)
 }
 
-# CredWrite helper (misma API que store_*)
 $credApi = @"
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 public class MyCarCredUtilRead {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
   public struct CREDENTIAL {
@@ -52,6 +50,8 @@ public class MyCarCredUtilRead {
   }
   [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
   public static extern bool CredRead(string target, int type, int reservedFlag, out IntPtr credentialPtr);
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  public static extern bool CredWrite(ref CREDENTIAL userCredential, uint flags);
   [DllImport("advapi32.dll", SetLastError = true)]
   public static extern bool CredFree(IntPtr cred);
   public static string[] ReadGeneric(string target) {
@@ -64,6 +64,22 @@ public class MyCarCredUtilRead {
       return new string[] { c.UserName, secret };
     } finally { CredFree(p); }
   }
+  public static void WriteGeneric(string target, string user, string secret) {
+    byte[] byteArray = Encoding.Unicode.GetBytes(secret);
+    IntPtr blob = Marshal.AllocHGlobal(byteArray.Length);
+    try {
+      Marshal.Copy(byteArray, 0, blob, byteArray.Length);
+      CREDENTIAL c = new CREDENTIAL();
+      c.Type = 1;
+      c.TargetName = target;
+      c.UserName = user;
+      c.CredentialBlob = blob;
+      c.CredentialBlobSize = byteArray.Length;
+      c.Persist = 2;
+      if (!CredWrite(ref c, 0))
+        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+    } finally { Marshal.FreeHGlobal(blob); }
+  }
 }
 "@
 if (-not ([System.Management.Automation.PSTypeName]'MyCarCredUtilRead').Type) {
@@ -74,12 +90,12 @@ $argList = @(
     $py,
     "--vault-root", $VaultRoot,
     "--max-run-bytes", "$MaxRunBytes",
-    "--max-month-bytes", "$MaxMonthBytes"
+    "--max-month-bytes", "$MaxMonthBytes",
+    "--auth-mode", "auth_user"
 )
 if ($DryRun) { $argList += "--dry-run" }
 if ($ApplyAcl) {
     $argList += "--apply-acl"
-    # ACL fallará con exit 5 si no se puede proteger el vault (no continuar en silencio)
 }
 
 if ($Synthetic) {
@@ -87,17 +103,54 @@ if ($Synthetic) {
     $argList += "--use-synthetic-crypto"
 } elseif ($AllowReal) {
     $pair = [MyCarCredUtilRead]::ReadGeneric($CredentialTarget)
-    $env:MYCAR_SUPABASE_BACKUP_URL = $pair[0]
-    $env:MYCAR_SUPABASE_BACKUP_SECRET = $pair[1]
+    $projectUrl = $pair[0]
+    $credBlob = $pair[1]
+    if ($credBlob -match '^sb_secret_' -or ($credBlob.StartsWith("eyJ") -and $credBlob -notmatch '"kind"')) {
+        throw "REFUSE: credencial legacy secret/JWT. Re-guarda con store_supabase_backup_credential.ps1 (auth_user)."
+    }
+
+    $refreshPy = Join-Path $RepoRoot "scripts\ops\supabase_backup_auth_user_refresh.py"
+    if (!(Test-Path -LiteralPath $refreshPy)) { throw "Falta $refreshPy" }
+
+    $env:MYCAR_SB_REFRESH_URL = $projectUrl
+    $env:MYCAR_SB_REFRESH_BLOB = $credBlob
+    try {
+        $refreshOut = & py -3 $refreshPy 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Refresh Auth fallo (exit=$LASTEXITCODE). Revisa Cred Manager localmente."
+        }
+        $sess = $refreshOut | ConvertFrom-Json
+        $access = [string]$sess.access_token
+        $newBlob = [string]$sess.credential_blob
+        $publishable = [string]$sess.publishable
+        if ([string]::IsNullOrWhiteSpace($access) -or [string]::IsNullOrWhiteSpace($publishable)) {
+            throw "Refresh incompleto"
+        }
+        if ($newBlob -and $newBlob -ne $credBlob) {
+            [MyCarCredUtilRead]::WriteGeneric($CredentialTarget, $projectUrl, $newBlob)
+            Write-TaskLog "CRED_REFRESH_ROTATED"
+        }
+        $env:MYCAR_SUPABASE_BACKUP_URL = $projectUrl
+        $env:MYCAR_SUPABASE_BACKUP_PUBLISHABLE = $publishable
+        $env:MYCAR_SUPABASE_BACKUP_ACCESS_TOKEN = $access
+    } finally {
+        Remove-Item Env:MYCAR_SB_REFRESH_URL -ErrorAction SilentlyContinue
+        Remove-Item Env:MYCAR_SB_REFRESH_BLOB -ErrorAction SilentlyContinue
+    }
+
     $argList += "--allow-real"
-    if (-not [string]::IsNullOrWhiteSpace($AgeRecipient)) {
+    if ($DryRun) {
+        # Inventario sin descarga: no requiere age; crypto sintético solo para satisfacer CLI
+        $argList += "--use-synthetic-crypto"
+        Write-Host "DryRun inventory: no download, no age required"
+    } elseif (-not [string]::IsNullOrWhiteSpace($AgeRecipient)) {
         $argList += @("--age-recipient", $AgeRecipient)
     } elseif (-not [string]::IsNullOrWhiteSpace($env:MYCAR_SUPABASE_AGE_RECIPIENT)) {
         $argList += @("--age-recipient", $env:MYCAR_SUPABASE_AGE_RECIPIENT)
     } else {
-        throw "Falta AgeRecipient / MYCAR_SUPABASE_AGE_RECIPIENT para cifrado age real"
+        throw "Falta AgeRecipient / MYCAR_SUPABASE_AGE_RECIPIENT para cifrado age real (no DryRun)"
     }
-    if (-not [string]::IsNullOrWhiteSpace($AgeIdentity)) {
+    if (-not $DryRun -and -not [string]::IsNullOrWhiteSpace($AgeIdentity)) {
         $argList += @("--age-identity", $AgeIdentity)
     }
 } else {
@@ -106,8 +159,8 @@ if ($Synthetic) {
     exit 2
 }
 
-Write-Host "VaultRoot=$VaultRoot DryRun=$DryRun AllowReal=$AllowReal Synthetic=$Synthetic"
-Write-TaskLog "START dry_run=$DryRun allow_real=$AllowReal synthetic=$Synthetic"
+Write-Host "VaultRoot=$VaultRoot DryRun=$DryRun AllowReal=$AllowReal Synthetic=$Synthetic AuthMode=auth_user"
+Write-TaskLog "START dry_run=$DryRun allow_real=$AllowReal synthetic=$Synthetic auth=auth_user"
 
 $python = $null
 foreach ($cand in @("py", "python")) {
@@ -125,6 +178,8 @@ try {
     $code = $LASTEXITCODE
 } finally {
     Remove-Item Env:MYCAR_SUPABASE_BACKUP_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:MYCAR_SUPABASE_BACKUP_PUBLISHABLE -ErrorAction SilentlyContinue
+    Remove-Item Env:MYCAR_SUPABASE_BACKUP_ACCESS_TOKEN -ErrorAction SilentlyContinue
     Remove-Item Env:MYCAR_SUPABASE_BACKUP_SECRET -ErrorAction SilentlyContinue
 }
 

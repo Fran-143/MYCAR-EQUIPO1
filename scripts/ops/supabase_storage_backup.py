@@ -162,6 +162,10 @@ class ManifestEntry:
     remote_id: Optional[str] = None
     tombstone: bool = False
 
+    @property
+    def fp(self) -> str:
+        return key_fingerprint(self.key)
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "bucket": self.bucket,
@@ -767,6 +771,39 @@ class ReadOnlySupabaseClient:
         )
 
 
+class AuthUserReadOnlyClient(ReadOnlySupabaseClient):
+    """Cliente A′: publishable + JWT de usuario Auth (sin sb_secret_/service_role)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        publishable: str,
+        access_token: str,
+        allowed_buckets: Iterable[str],
+        *,
+        opener: Optional[urllib.request.OpenerDirector] = None,
+    ) -> None:
+        # Import local evita dependencia circular en carga
+        import supabase_backup_auth_user as auth
+
+        auth.assert_no_service_secret(publishable, access_token)
+        if not access_token.startswith("eyJ"):
+            raise ValueError("access_token must be user JWT (eyJ…)")
+        if publishable.startswith("sb_secret_") or publishable.startswith("eyJ"):
+            raise ValueError("publishable key required (not secret/JWT service_role)")
+        self.base_url = validate_backup_url(base_url)
+        self._publishable = publishable
+        self._access_token = access_token
+        self.allowed_buckets = frozenset(allowed_buckets)
+        self._opener = opener if opener is not None else _build_no_redirect_opener()
+        self._secret = ""  # unused; satisfied for any legacy refs
+
+    def _headers(self) -> Dict[str, str]:
+        import supabase_backup_auth_user as auth
+
+        return auth.build_user_auth_headers(self._publishable, self._access_token)
+
+
 # ---------------------------------------------------------------------------
 # Egress + mutex
 # ---------------------------------------------------------------------------
@@ -1010,6 +1047,55 @@ class StorageBackupEngine:
     def _clear_checkpoint(self) -> None:
         (self.state_dir / "checkpoint.json").unlink(missing_ok=True)
 
+    def _emit_progress(
+        self,
+        *,
+        phase: str,
+        processed: int,
+        total: int,
+        downloaded: int,
+        reused: int,
+        bytes_run: int,
+        bytes_planned: int = 0,
+        fp: str = "",
+        declared: Optional[int] = None,
+    ) -> None:
+        """Progreso visible en stderr (sin object keys). También escribe progress.json."""
+        pct = (100.0 * processed / total) if total else 0.0
+        mb_run = bytes_run / (1024 * 1024)
+        mb_plan = bytes_planned / (1024 * 1024) if bytes_planned else 0.0
+        line = (
+            f"PROGRESS phase={phase} files={processed}/{total} ({pct:.1f}%) "
+            f"downloaded={downloaded} reused={reused} "
+            f"MB_run={mb_run:.2f}/{mb_plan:.2f} egress_month_MB="
+            f"{self.meter.month_bytes / (1024 * 1024):.2f}"
+        )
+        if fp:
+            line += f" fp={fp[:12]}"
+        if declared is not None:
+            line += f" next_MB={declared / (1024 * 1024):.2f}"
+        print(line, file=sys.stderr, flush=True)
+        try:
+            prog = {
+                "utc": utc_now().isoformat(),
+                "phase": phase,
+                "processed": processed,
+                "total": total,
+                "pct": round(pct, 2),
+                "downloaded": downloaded,
+                "reused": reused,
+                "bytes_run": bytes_run,
+                "bytes_planned": bytes_planned,
+                "month_bytes": self.meter.month_bytes,
+                "fp": fp[:12] if fp else "",
+            }
+            p = self.state_dir / "progress.json"
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(prog, indent=2) + "\n", encoding="utf-8")
+            tmp.replace(p)
+        except OSError:
+            pass
+
     def _store_object_encrypted(self, content: bytes, content_sha: str) -> Tuple[str, str]:
         rel = object_age_relpath(content_sha)
         dest = self.vault / rel
@@ -1144,22 +1230,66 @@ class StorageBackupEngine:
         prev_idx = self.index_from_manifest(prev_man)
         checkpoint = self._load_checkpoint()
         done_fps = set(checkpoint.get("done_fps", []))
+        # Entradas parciales del checkpoint (permite reanudar el primer full sin manifiesto previo)
+        ck_entries: Dict[Tuple[str, str], ManifestEntry] = {}
+        for raw in checkpoint.get("done_entries", []) or []:
+            if not isinstance(raw, dict):
+                continue
+            try:
+                ent = ManifestEntry.from_dict(raw)
+            except Exception:  # noqa: BLE001
+                continue
+            ck_entries[(ent.bucket, ent.key)] = ent
+            done_fps.add(ent.fp)
 
         entries: List[ManifestEntry] = []
         remote_keys = {(m.bucket, m.key) for m in remote}
+        total_remote = len(remote)
+        planned_bytes = sum(int(m.declared_size or 0) for m in remote)
+        self._emit_progress(
+            phase="inventory_done",
+            processed=0,
+            total=total_remote,
+            downloaded=0,
+            reused=0,
+            bytes_run=0,
+            bytes_planned=planned_bytes,
+        )
+
+        def _persist_checkpoint(*, extra: Optional[Dict[str, Any]] = None) -> None:
+            payload: Dict[str, Any] = {
+                "stamp": stamp,
+                "done_fps": sorted(done_fps),
+                "done_entries": [e.to_dict() for e in ck_entries.values()],
+            }
+            if extra:
+                payload.update(extra)
+            self._save_checkpoint(payload)
 
         for meta in remote:
             fp = meta.fp
-            prev = prev_idx.get((meta.bucket, meta.key))
+            prev = prev_idx.get((meta.bucket, meta.key)) or ck_entries.get((meta.bucket, meta.key))
             need_download = True
             if prev and not prev.tombstone and not metadata_suggests_change(prev, meta):
                 age_path = self.vault / prev.age_relpath
                 if age_path.is_file() and (self.dry_run or sha256_file(age_path) == prev.age_sha256):
                     entries.append(prev)
+                    ck_entries[(prev.bucket, prev.key)] = prev
+                    done_fps.add(prev.fp)
                     self.log["reused"] += 1
                     need_download = False
 
             if not need_download:
+                self._emit_progress(
+                    phase="reused",
+                    processed=len(entries),
+                    total=total_remote,
+                    downloaded=self.log["downloaded"],
+                    reused=self.log["reused"],
+                    bytes_run=self.meter.run_bytes,
+                    bytes_planned=planned_bytes,
+                    fp=fp,
+                )
                 continue
 
             if self.dry_run:
@@ -1181,7 +1311,18 @@ class StorageBackupEngine:
 
             if fp in done_fps and prev and (self.vault / prev.age_relpath).is_file():
                 entries.append(prev)
+                ck_entries[(prev.bucket, prev.key)] = prev
                 self.log["reused"] += 1
+                self._emit_progress(
+                    phase="checkpoint_reuse",
+                    processed=len(entries),
+                    total=total_remote,
+                    downloaded=self.log["downloaded"],
+                    reused=self.log["reused"],
+                    bytes_run=self.meter.run_bytes,
+                    bytes_planned=planned_bytes,
+                    fp=fp,
+                )
                 continue
 
             declared = meta.declared_size
@@ -1190,13 +1331,20 @@ class StorageBackupEngine:
                 self.log["status"] = "paused_egress"
                 self.log["paused_egress"] = True
                 self.log["errors"].append("egress limit — run paused; snapshot not published")
-                self._save_checkpoint(
-                    {"stamp": stamp, "done_fps": sorted(done_fps), "paused_utc": utc_now().isoformat()}
-                )
+                _persist_checkpoint(extra={"paused_utc": utc_now().isoformat()})
                 self._finalize_meter()
                 self._registry_append(
                     f"{utc_now().isoformat()},status=paused_egress,run_bytes={self.meter.run_bytes},"
                     f"month_bytes={self.meter.month_bytes},dry_run={self.dry_run}"
+                )
+                self._emit_progress(
+                    phase="paused_egress",
+                    processed=len(entries),
+                    total=total_remote,
+                    downloaded=self.log["downloaded"],
+                    reused=self.log["reused"],
+                    bytes_run=self.meter.run_bytes,
+                    bytes_planned=planned_bytes,
                 )
                 return self.log
             if declared is None and self.meter.remaining() <= 0:
@@ -1204,17 +1352,28 @@ class StorageBackupEngine:
                 self.log["status"] = "paused_egress"
                 self.log["paused_egress"] = True
                 self.log["errors"].append("egress limit — unknown size refused")
-                self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
+                _persist_checkpoint()
                 self._finalize_meter()
                 return self.log
 
+            self._emit_progress(
+                phase="downloading",
+                processed=len(entries),
+                total=total_remote,
+                downloaded=self.log["downloaded"],
+                reused=self.log["reused"],
+                bytes_run=self.meter.run_bytes,
+                bytes_planned=planned_bytes,
+                fp=fp,
+                declared=declared,
+            )
             try:
                 data = self._download_with_retries(meta)
             except EgressLimitError as e:
                 self.log["status"] = "paused_egress"
                 self.log["paused_egress"] = True
                 self.log["errors"].append(redact_msg(str(e))[:160])
-                self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
+                _persist_checkpoint()
                 self._finalize_meter()
                 self._registry_append(
                     f"{utc_now().isoformat()},status=paused_egress,fp={fp},dry_run={self.dry_run}"
@@ -1222,7 +1381,7 @@ class StorageBackupEngine:
                 return self.log
             except Exception as e:  # noqa: BLE001
                 self.log["errors"].append(f"download_fail fp={fp} err={redact_msg(str(e))[:120]}")
-                self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
+                _persist_checkpoint()
                 self.log["status"] = "partial_failure"
                 self._finalize_meter()
                 self._registry_append(
@@ -1241,27 +1400,37 @@ class StorageBackupEngine:
             except Exception as e:  # noqa: BLE001
                 self.log["errors"].append(f"encrypt_fail fp={fp} err={redact_msg(str(e))[:120]}")
                 self.log["status"] = "partial_failure"
-                self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
+                _persist_checkpoint()
                 self._finalize_meter()
                 return self.log
 
-            entries.append(
-                ManifestEntry(
-                    bucket=meta.bucket,
-                    key=meta.key,
-                    size=len(data),
-                    content_sha256=content_sha,
-                    age_relpath=age_rel,
-                    age_sha256=age_sha,
-                    updated_at=meta.updated_at,
-                    etag=meta.etag or sha256_bytes(data)[:16],
-                    remote_id=meta.id,
-                    tombstone=False,
-                )
+            entry = ManifestEntry(
+                bucket=meta.bucket,
+                key=meta.key,
+                size=len(data),
+                content_sha256=content_sha,
+                age_relpath=age_rel,
+                age_sha256=age_sha,
+                updated_at=meta.updated_at,
+                etag=meta.etag or sha256_bytes(data)[:16],
+                remote_id=meta.id,
+                tombstone=False,
             )
+            entries.append(entry)
+            ck_entries[(entry.bucket, entry.key)] = entry
             done_fps.add(fp)
             self.log["downloaded"] += 1
-            self._save_checkpoint({"stamp": stamp, "done_fps": sorted(done_fps)})
+            _persist_checkpoint()
+            self._emit_progress(
+                phase="stored",
+                processed=len(entries),
+                total=total_remote,
+                downloaded=self.log["downloaded"],
+                reused=self.log["reused"],
+                bytes_run=self.meter.run_bytes,
+                bytes_planned=planned_bytes,
+                fp=fp,
+            )
 
         for (bucket, key), prev in prev_idx.items():
             if (bucket, key) in remote_keys:
@@ -1283,11 +1452,47 @@ class StorageBackupEngine:
             self.log["tombstones"] += 1
 
         if self.dry_run:
+            by_bucket: Dict[str, Dict[str, Any]] = {}
+            total_known = 0
+            unknown = 0
+            for meta in remote:
+                b = by_bucket.setdefault(
+                    meta.bucket, {"count": 0, "bytes_known": 0, "bytes_unknown_count": 0}
+                )
+                b["count"] += 1
+                if meta.declared_size is None:
+                    b["bytes_unknown_count"] += 1
+                    unknown += 1
+                else:
+                    b["bytes_known"] += int(meta.declared_size)
+                    total_known += int(meta.declared_size)
+            evidence = {
+                "phase": "inventory_dry_run",
+                "stamp": stamp,
+                "created_utc": utc_now().isoformat(),
+                "inventory_count": len(remote),
+                "total_bytes_known": total_known,
+                "total_bytes_unknown_count": unknown,
+                "by_bucket": by_bucket,
+                "downloaded": 0,
+                "egress_run_bytes": self.meter.run_bytes,
+                "max_run_bytes": self.meter.max_run_bytes,
+                "max_month_bytes": self.meter.max_month_bytes,
+                "month_bytes_used": self.meter.month_bytes,
+                "budget_run_remaining": self.meter.remaining(),
+            }
+            ev_path = self.registry_dir / f"inventory_dry_run_{stamp}.json"
+            ev_path.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
             self.log["status"] = "dry_run_ok"
             self.log["inventory_count"] = len(remote)
+            self.log["total_bytes_known"] = total_known
+            self.log["total_bytes_unknown_count"] = unknown
+            self.log["inventory_by_bucket"] = by_bucket
+            self.log["inventory_evidence"] = str(ev_path)
             self._finalize_meter()
             self._registry_append(
                 f"{utc_now().isoformat()},status=dry_run_ok,inventory={len(remote)},"
+                f"bytes_known={total_known},bytes_unknown={unknown},"
                 f"reused={self.log['reused']},tombstones={self.log['tombstones']}"
             )
             return self.log
@@ -1532,6 +1737,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--use-synthetic-crypto", action="store_true")
     p.add_argument("--stamp", default="")
     p.add_argument("--apply-acl", action="store_true")
+    p.add_argument(
+        "--auth-mode",
+        choices=("auth_user", "elevated_secret"),
+        default="auth_user",
+        help="auth_user=A′ (default). elevated_secret=sb_secret_/service_role (no usar en M3).",
+    )
     return p
 
 
@@ -1569,13 +1780,31 @@ def main(argv: Optional[List[str]] = None) -> int:
         client = FakeStorageClient()
         print("SYNTHETIC_EMPTY: use test_supabase_storage_backup.py for fixtures", file=sys.stderr)
     else:
+        if args.auth_mode != "auth_user":
+            print(
+                "REFUSE: elevated_secret mode disabled for M3/A′ policy",
+                file=sys.stderr,
+            )
+            return 2
         url = os.environ.get("MYCAR_SUPABASE_BACKUP_URL", "").strip()
-        secret = os.environ.get("MYCAR_SUPABASE_BACKUP_SECRET", "").strip()
-        if not url or not secret:
-            print("REFUSE: missing MYCAR_SUPABASE_BACKUP_URL/SECRET in env", file=sys.stderr)
+        if not url:
+            print("REFUSE: missing MYCAR_SUPABASE_BACKUP_URL", file=sys.stderr)
             return 2
         try:
-            client = ReadOnlySupabaseClient(url, secret, buckets)
+            pub = os.environ.get("MYCAR_SUPABASE_BACKUP_PUBLISHABLE", "").strip()
+            access = os.environ.get("MYCAR_SUPABASE_BACKUP_ACCESS_TOKEN", "").strip()
+            if not pub or not access:
+                print(
+                    "REFUSE: auth_user mode needs PUBLISHABLE + ACCESS_TOKEN in env",
+                    file=sys.stderr,
+                )
+                return 2
+            # Defensa: no aceptar secret por variables legacy
+            legacy = os.environ.get("MYCAR_SUPABASE_BACKUP_SECRET", "").strip()
+            if legacy.startswith("sb_secret_"):
+                print("REFUSE: sb_secret_ not allowed in auth_user mode", file=sys.stderr)
+                return 2
+            client = AuthUserReadOnlyClient(url, pub, access, buckets)
         except ValueError as e:
             print(f"REFUSE: {redact_msg(str(e))}", file=sys.stderr)
             return 2
@@ -1612,6 +1841,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             "paused_egress",
             "snapshot",
             "inventory_count",
+            "total_bytes_known",
+            "total_bytes_unknown_count",
+            "inventory_by_bucket",
+            "inventory_evidence",
             "inventory_failed",
             "gc_aborted",
             "errors",

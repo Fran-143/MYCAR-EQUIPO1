@@ -29,13 +29,20 @@ $logFile = Join-Path $logDir "task_scheduler.log"
 
 $enabledXml = if ($Enable) { "true" } else { "false" }
 
+$ageRecipFile = Join-Path $env:USERPROFILE "MyCarSecure\mycar-supabase-storage-age.recipient.txt"
+$ageIdent = Join-Path $env:USERPROFILE "MyCarSecure\mycar-supabase-storage-age.key"
 $wrapper = Join-Path $logDir "run_supabase_backup_task.ps1"
 $wrapperContent = @"
 `$ErrorActionPreference = 'Stop'
 `$ts = Get-Date -Format o
 Add-Content -LiteralPath '$logFile' -Value ("`$ts TASK_START")
 try {
-  powershell -NoProfile -ExecutionPolicy Bypass -File '$sync' -VaultRoot '$VaultRoot' -AllowReal -ApplyAcl
+  `$recipFile = '$ageRecipFile'
+  `$ident = '$ageIdent'
+  if (!(Test-Path -LiteralPath `$recipFile)) { throw "Falta recipient age: `$recipFile" }
+  if (!(Test-Path -LiteralPath `$ident)) { throw "Falta identity age: `$ident" }
+  `$recip = (Get-Content -Raw -LiteralPath `$recipFile).Trim()
+  powershell -NoProfile -ExecutionPolicy Bypass -File '$sync' -VaultRoot '$VaultRoot' -AllowReal -ApplyAcl -AgeRecipient `$recip -AgeIdentity `$ident
   `$code = `$LASTEXITCODE
   if (`$code -ne 0) {
     Add-Content -LiteralPath '$logFile' -Value ((Get-Date -Format o) + ' TASK_FAIL exit=' + `$code)

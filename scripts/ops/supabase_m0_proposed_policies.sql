@@ -1,0 +1,6 @@
+-- =============================================================================
+-- DEPRECADO como fuente principal — usar:
+--   scripts/ops/supabase_m2_backup_select_policies.sql
+-- =============================================================================
+-- Este archivo se mantiene solo como puntero. No ejecutar.
+-- Guía: docs/ops/BACKUP_SUPABASE_M2_GUIA.md
