@@ -55,6 +55,9 @@ class OutboxPushServiceTest {
                         true, true, true, "CONCEDIDO")));
         when(jdbc.query(contains("SELECT estado FROM mycar.alerta"), any(org.springframework.jdbc.core.ResultSetExtractor.class), anyLong()))
                 .thenReturn("PENDIENTE");
+        // sigueVigenteParaEnvio usa EXISTS (alerta+vehículo o notificación); sin stub → OMITIDO.
+        when(jdbc.query(contains("SELECT EXISTS"), any(org.springframework.jdbc.core.ResultSetExtractor.class), anyLong()))
+                .thenReturn(Boolean.TRUE);
         servicio = new OutboxPushService(
                 outbox, dispositivos, sender, jdbc, preferencias,
                 ctrlProv, new VentanaPushLima(), false);

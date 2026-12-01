@@ -1,6 +1,7 @@
 package backend.vehiculos.dao;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
         properties = "spring.flyway.enabled=false"
 )
+@EnabledIf("backend.testsupport.LocalPostgresGate#available")
 @Transactional(readOnly = true)
 /** RF08 — TDD del DAO de catálogos (Arrange / Act / Assert). */
 class CatalogosVehiculoDaoTest {

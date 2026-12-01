@@ -97,4 +97,17 @@ class NotificacionInternaServiceTest {
         assertEquals("PENDIENTE", r.estadoGestion());
         verify(dao).marcarLeida(12L, 5L);
     }
+
+    @Test
+    void marcarTodasLeidasEsIdempotentePorUsuario() {
+        when(dao.marcarTodasLeidas(12L)).thenReturn(4);
+        when(dao.contarNoLeidas(12L)).thenReturn(0);
+        when(dao.contarLeidas(12L)).thenReturn(4);
+        var r = servicio.marcarTodasLeidas(12L);
+        assertEquals(4, r.marcadas());
+        assertEquals(0, r.contadorNoLeidasGlobal());
+        assertEquals(4, r.contadorLeidasGlobal());
+        verify(dao).marcarTodasLeidas(12L);
+        verify(dao, never()).marcarTodasLeidas(eq(99L));
+    }
 }

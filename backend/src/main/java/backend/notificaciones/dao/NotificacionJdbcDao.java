@@ -88,16 +88,23 @@ public class NotificacionJdbcDao {
             long usuario, long idAlerta, Long idVehiculo,
             String categoria, String estadoGestion, String titulo, String cuerpo) {
         String cat = (categoria == null || categoria.isBlank()) ? "MANTENIMIENTO" : categoria;
+        String destino = switch (cat.toUpperCase(java.util.Locale.ROOT)) {
+            case "SOAT" -> "SOAT";
+            case "LICENCIA" -> "LICENCIA";
+            case "KILOMETRAJE" -> "ACTUALIZAR_KILOMETRAJE";
+            default -> "DETALLE_ALERTA";
+        };
         jdbc.update("""
                 INSERT INTO mycar.notificacion(
                     id_usuario, categoria, id_alerta, id_vehiculo,
                     estado_gestion, leida, titulo, cuerpo, destino,
                     fecha_emision_utc, fecha_actualizacion_utc)
-                VALUES (?, ?, ?, ?, ?, FALSE, ?, ?, 'DETALLE_ALERTA',
+                VALUES (?, ?, ?, ?, ?, FALSE, ?, ?, ?,
                         clock_timestamp(), clock_timestamp())
                 ON CONFLICT (id_usuario, id_alerta) WHERE id_alerta IS NOT NULL
                 DO UPDATE SET
                     categoria = EXCLUDED.categoria,
+                    destino = EXCLUDED.destino,
                     estado_gestion = EXCLUDED.estado_gestion,
                     titulo = EXCLUDED.titulo,
                     cuerpo = EXCLUDED.cuerpo,
@@ -112,7 +119,7 @@ public class NotificacionJdbcDao {
                         ELSE mycar.notificacion.fecha_emision_utc
                     END,
                     fecha_actualizacion_utc = clock_timestamp()
-                """, usuario, cat, idAlerta, idVehiculo, estadoGestion, titulo, cuerpo);
+                """, usuario, cat, idAlerta, idVehiculo, estadoGestion, titulo, cuerpo, destino);
     }
 
     public int marcarGestionSiActiva(long idAlerta, String estadoGestion) {
@@ -374,6 +381,15 @@ public class NotificacionJdbcDao {
                 SET leida = TRUE, fecha_actualizacion_utc = clock_timestamp()
                 WHERE id_usuario = ? AND id_notificacion = ? AND leida = FALSE
                 """, usuario, idNotificacion);
+    }
+
+    /** RF46 — aislamiento por id_usuario; idempotente si ya están leídas. */
+    public int marcarTodasLeidas(long usuario) {
+        return jdbc.update("""
+                UPDATE mycar.notificacion
+                SET leida = TRUE, fecha_actualizacion_utc = clock_timestamp()
+                WHERE id_usuario = ? AND leida = FALSE
+                """, usuario);
     }
 
     public record AlertaContexto(

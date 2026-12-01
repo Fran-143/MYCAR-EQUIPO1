@@ -1,5 +1,8 @@
 package backend.notificaciones.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.notificaciones.api.dto.ContratoNotificaciones;
 import backend.notificaciones.dao.NotificacionJdbcDao;
 import backend.notificaciones.model.ErrorNotificaciones;
@@ -95,32 +98,70 @@ public class NotificacionInternaService {
 
     @Transactional
     public ContratoNotificaciones.LeerResponse marcarLeida(long usuario, long idNotificacion) {
-        var actual = dao.obtenerPropia(usuario, idNotificacion)
-                .orElseThrow(() -> new ErrorNotificaciones(
-                        "NOTIFICACION_NO_ENCONTRADA", "No se pudo cargar esta notificación."));
-        if (!actual.leida()) {
-            dao.marcarLeida(usuario, idNotificacion);
+        try {
+            var actual = dao.obtenerPropia(usuario, idNotificacion)
+                    .orElseThrow(() -> new ErrorNotificaciones(
+                            "NOTIFICACION_NO_ENCONTRADA", "No se pudo cargar esta notificación."));
+            if (!actual.leida()) {
+                dao.marcarLeida(usuario, idNotificacion);
+            }
+            var refresco = dao.obtenerPropia(usuario, idNotificacion)
+                    .orElseThrow(() -> new ErrorNotificaciones(
+                            "NOTIFICACION_NO_ENCONTRADA", "No se pudo cargar esta notificación."));
+            var resp = new ContratoNotificaciones.LeerResponse(
+                    refresco.idNotificacion(),
+                    refresco.leida(),
+                    refresco.estadoGestion(),
+                    refresco.destino(),
+                    refresco.idAlerta(),
+                    refresco.idVehiculo());
+            OperacionCriticaLogger.info("notificaciones", "RF46", "marcar notificación leída",
+                    "Notificación marcada como leída",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
+            return resp;
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.error("notificaciones", "RF46", "marcar notificación leída",
+                    "No se pudo marcar la notificación como leída",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
         }
-        var refresco = dao.obtenerPropia(usuario, idNotificacion)
-                .orElseThrow(() -> new ErrorNotificaciones(
-                        "NOTIFICACION_NO_ENCONTRADA", "No se pudo cargar esta notificación."));
-        return new ContratoNotificaciones.LeerResponse(
-                refresco.idNotificacion(),
-                refresco.leida(),
-                refresco.estadoGestion(),
-                refresco.destino(),
-                refresco.idAlerta(),
-                refresco.idVehiculo());
+    }
+
+    /** RF46 — idempotente: solo filas propias no leídas del usuario autenticado. */
+    @Transactional
+    public ContratoNotificaciones.LeerTodasResponse marcarTodasLeidas(long usuario) {
+        try {
+            int marcadas = dao.marcarTodasLeidas(usuario);
+            var resp = new ContratoNotificaciones.LeerTodasResponse(
+                    marcadas, dao.contarNoLeidas(usuario), dao.contarLeidas(usuario));
+            OperacionCriticaLogger.info("notificaciones", "RF46", "marcar todas leídas",
+                    "Bandeja marcada en bloque (" + marcadas + " filas)",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
+            return resp;
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.error("notificaciones", "RF46", "marcar todas leídas",
+                    "No se pudo marcar todas como leídas",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** Detalle vigente (relee alerta/KM); no muta LEÍDA. */
     @Transactional(readOnly = true)
     public ContratoNotificaciones.DetalleNotificacionDto consultarDetalle(long usuario, long idNotificacion) {
-        var raw = dao.obtenerDetalleRaw(usuario, idNotificacion)
-                .orElseThrow(() -> new ErrorNotificaciones(
-                        "NOTIFICACION_NO_ENCONTRADA", "No se pudo cargar esta notificación."));
-        return DetalleNotificacionAssembler.ensamblar(raw, java.time.LocalDate.now(
-                java.time.ZoneId.of("America/Lima")));
+        try {
+            var raw = dao.obtenerDetalleRaw(usuario, idNotificacion)
+                    .orElseThrow(() -> new ErrorNotificaciones(
+                            "NOTIFICACION_NO_ENCONTRADA", "No se pudo cargar esta notificación."));
+            return DetalleNotificacionAssembler.ensamblar(raw, java.time.LocalDate.now(
+                    java.time.ZoneId.of("America/Lima")));
+        } catch (ErrorNotificaciones ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new ErrorNotificaciones(
+                    "ERROR_INTERNO",
+                    "No se pudo armar el detalle del aviso.");
+        }
     }
 
     private void sincronizarContexto(NotificacionJdbcDao.AlertaContexto ctx) {

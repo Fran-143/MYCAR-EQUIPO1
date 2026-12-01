@@ -145,7 +145,8 @@ public class AseguradoraCatalogoService {
 
     public CatalogoAseguradorasSoat.PerfilValidacionPoliza perfil(String codigoONombre) {
         Entrada e = resolver(codigoONombre);
-        if (e == null) return CatalogoAseguradorasSoat.perfil(codigoONombre);
+        // No reentrar CatalogoAseguradorasSoat.perfil (runtime → aquí): recursión infinita fuera de catálogo.
+        if (e == null) return null;
         return new CatalogoAseguradorasSoat.PerfilValidacionPoliza(
                 e.codigo(), e.nombre(),
                 e.ayudaPoliza() == null ? "Validación general." : e.ayudaPoliza(),

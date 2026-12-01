@@ -231,7 +231,8 @@ public final class ValidadorSoat {
             }
             i += Character.charCount(cp);
         }
-        if (!limpio.matches("^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\\-/. ]*$")) {
+        // Escapar '-' y '/' para evitar rango ilegal en la clase de caracteres (PatternSyntaxException).
+        if (!limpio.matches("^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9][A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\\-/\\. ]*$")) {
             throw new ErrorSoat("DATOS_INVALIDOS", MSG_POLIZA, Set.of("numeroPoliza"));
         }
         int alfanum = 0;

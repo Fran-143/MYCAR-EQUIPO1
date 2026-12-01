@@ -87,4 +87,23 @@ class NotificacionesControllerTest {
         mvc.perform(post("/api/v1/notificaciones/8/leer").principal(auth))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void leerTodasOk() throws Exception {
+        when(servicio.marcarTodasLeidas(12L))
+                .thenReturn(new ContratoNotificaciones.LeerTodasResponse(3, 0, 5));
+        mvc.perform(post("/api/v1/notificaciones/leer-todas").principal(auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marcadas").value(3))
+                .andExpect(jsonPath("$.contadorNoLeidasGlobal").value(0))
+                .andExpect(jsonPath("$.contadorLeidasGlobal").value(5));
+        verify(servicio).marcarTodasLeidas(12L);
+    }
+
+    @Test
+    void leerTodasSinSesion401() throws Exception {
+        mvc.perform(post("/api/v1/notificaciones/leer-todas"))
+                .andExpect(status().isUnauthorized());
+        verify(servicio, never()).marcarTodasLeidas(anyLong());
+    }
 }
