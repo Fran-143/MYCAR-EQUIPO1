@@ -19,6 +19,12 @@ concurrency:
   group: mycar-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+  issues: write
+
 jobs:
   backend-unit:
     name: Backend unit + integración PG
@@ -308,9 +314,13 @@ jobs:
           if [ "$gradle_rc" -ne 0 ]; then
             echo "## Android Gradle failure (tail)" >> "$GITHUB_STEP_SUMMARY"
             tail -n 120 /tmp/android-gradle.log >> "$GITHUB_STEP_SUMMARY"
-            # Resumen corto en annotation
-            echo "::error::Android Gradle falló; ver step summary"
-            tail -n 40 /tmp/android-gradle.log
+            # Anotaciones visibles vía API pública (sin gh auth)
+            grep -E 'FAILED|FAILURE|What went wrong|License|license|Could not|error:|SDK|platforms;|build-tools;|Exception|Execution failed' /tmp/android-gradle.log \
+              | tail -n 30 \
+              | while IFS= read -r line; do
+                  echo "::error::$line"
+                done
+            tail -n 60 /tmp/android-gradle.log
             exit "$gradle_rc"
           fi
       - name: Fail if any XML reports failures/errors
