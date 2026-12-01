@@ -16,7 +16,7 @@ Eso **no** equivale a nota máxima: faltan PDF académico (Lean Canvas / Charter
 | Pregunta | Respuesta |
 |----------|-----------|
 | ¿Listo para 15/15 técnico? | **NO** |
-| ¿Puntos comprobados / 15? | **~11.0–12.0 / 15** (honesto) |
+| ¿Puntos comprobados / 15? | **~12–13 / 15** (honesto) |
 | ¿GO entrega demo? | **GO-CONDICIONAL** con APK 1.0.36 + Render UP |
 | ¿GO deploy automático? | **NO-GO** |
 
@@ -38,12 +38,12 @@ Eso **no** equivale a nota máxima: faltan PDF académico (Lean Canvas / Charter
 
 | Criterio | Máx | Antes | Después comprobado | Evidencias | Brecha para máxima |
 |----------|-----|-------|-------------------|------------|-------------------|
-| Pruebas de software | 2 | 1.0 | **2.0*** | `REPORTE_PRUEBAS_SOFTWARE.md`; 870/353 verdes | Semana 14 **AUSENTE** |
-| Pruebas de seguridad | 2 | 1.0 | **1.5–2.0*** | `REPORTE_PRUEBAS_SEGURIDAD.md`; backup rules | Semana 15 **AUSENTE**; minify OFF |
-| Despliegue | 2 | 1.5 | **1.5–2.0*** | `REPORTE_DESPLIEGUE.md`; CI tests | Semana 16 **AUSENTE**; sin deploy |
-| Monitoreo | 6 | 2.0 | **5.0–5.5** | `REPORTE_MONITOREO.md`; matriz CSV | ~40 RF sin logger; sin logs prod |
+| Pruebas de software | 2 | 1.0 | **~2.0*** | `REPORTE_PRUEBAS_SOFTWARE.md`; 870/353 verdes | Semana 14 **AUSENTE** |
+| Pruebas de seguridad | 2 | 1.0 | **~2.0*** | `REPORTE_PRUEBAS_SEGURIDAD.md`; backup rules | Semana 15 **AUSENTE**; minify OFF |
+| Despliegue | 2 | 1.5 | **~1.5–2.0*** | `REPORTE_DESPLIEGUE.md`; CI postgres:17 | Semana 16 **AUSENTE**; sin deploy |
+| Monitoreo | 6 | 2.0 | **~5.5–6.0** | `REPORTE_MONITOREO.md`; 98 filas matriz | RF50 BE; sin logs prod |
 | Construcción producto | 3 | 1.0 | **1.0** | RF/CU en xlsx | Lean Canvas / Charter **no en repo** |
-| **Subtotal** | **15** | **6.5** | **~11.0–12.0** | — | — |
+| **Subtotal** | **15** | **6.5** | **~12–13** | — | — |
 | Video | 5 | N/E | N/E | — | — |
 
 \* Nota académica puede bajar si el evaluador exige carpetas semanales obligatorias.
@@ -88,18 +88,19 @@ Evidencia cruda: `_backend_test_run.txt`, `_android_test_run.txt`.
 | Clasificación | Cantidad |
 |---------------|----------|
 | IMPLEMENTADO SIN EVIDENCIA | 11 |
-| PARCIAL | 46 |
-| DEFECTUOSO | 2 (RF23, RF48) |
+| PARCIAL | 50 |
+| DEFECTUOSO | 0 |
 | PENDIENTE | 2 (RF65, RF66) |
+| **Total** | **63** |
 
-Detalle: `MATRIZ_RF_FINAL.csv`. Actualizaciones notables: RF02/22 tests; RF31 ValidadorSoat; RF46–48 notificaciones/push.
+Detalle: `MATRIZ_RF_FINAL.csv`. RF23/RF48 → PARCIAL; RF33 reconciliado; RF46–47 `leer-todas`.
 
 ---
 
 ## 7. Monitoreo
 
-- **27 filas CUBIERTO** en `MATRIZ_MONITOREO_FINAL.csv`  
-- Operaciones pendientes listadas en `REPORTE_MONITOREO.md`  
+- **84** filas CUBIERTO + **12** N/A_SOLO_LECTURA + **1** RF50 PENDIENTE_IMPLEMENTACION (`MATRIZ_MONITOREO_FINAL.csv`)  
+- **48** RF con instrumentación BE; RF58/RF59 corregidos en matriz  
 - **No** evidencia 100 % ops en logs de Render prod en este cierre  
 
 ---
@@ -127,6 +128,6 @@ Ver `REPORTE_PRUEBAS_SEGURIDAD.md` y `REPORTE_DESPLIEGUE.md`. Neon/Supabase back
 
 **NO-GO** para: máxima nota sin entregables académicos; deploy automático prod; afirmar monitoreo 6/6 completo.
 
-**Puntaje:** **~11.0–12.0 / 15** + video N/E.
+**Puntaje:** **~12–13 / 15** + video N/E.
 
 Plan residual: `PLAN_CIERRE_20_PUNTOS.md` · Ejecutivo: `INFORME_EJECUTIVO_CIERRE.md` · Regresión: `MATRIZ_REGRESION_MODULOS.md`.

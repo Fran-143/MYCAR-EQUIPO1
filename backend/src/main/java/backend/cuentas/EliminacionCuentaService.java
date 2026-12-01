@@ -1,5 +1,8 @@
 package backend.cuentas;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,6 +37,7 @@ public class EliminacionCuentaService {
 
     @Transactional
     public Map<String, Object> iniciar(long userId, Instant now) {
+        try {
         var u = requireActiva(userId);
         Integer vigentes = jdbc.queryForObject(
                 "SELECT count(*) FROM mycar.solicitud_eliminacion WHERE id_usuario=? AND estado='VIGENTE'",
@@ -47,7 +51,16 @@ public class EliminacionCuentaService {
         out.put("resultado", "OTP_ENVIADO");
         out.put("venceOtpMinutos", 10);
         if (emit.codigoDesarrollo() != null) out.put("codigoDesarrollo", emit.codigoDesarrollo());
+        OperacionCriticaLogger.info("cuentas", "RF07", "iniciar eliminación cuenta",
+                "OTP de eliminación enviado",
+                IdentificadorMonitoreo.deUsuario(userId), Resultado.OK);
         return out;
+        } catch (CuentaException ex) {
+            OperacionCriticaLogger.warn("cuentas", "RF07", "iniciar eliminación cuenta",
+                    "Inicio de eliminación rechazado",
+                    IdentificadorMonitoreo.deUsuario(userId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /**
@@ -78,6 +91,7 @@ public class EliminacionCuentaService {
 
     @Transactional
     public Map<String, Object> confirmar(long userId, String codigo, String motivoCodigo, String motivoTexto, Instant now) {
+        try {
         var u = requireActiva(userId);
         otp.consumir(userId, CuentaEstados.FINALIDAD_ELIMINAR, codigo, now);
         Integer vigentes = jdbc.queryForObject(
@@ -109,7 +123,16 @@ public class EliminacionCuentaService {
         out.put("idSolicitud", idSol);
         out.put("venceUtc", vence.toString());
         out.put("dias", 30);
+        OperacionCriticaLogger.info("cuentas", "RF07", "confirmar eliminación cuenta",
+                "Solicitud de eliminación registrada",
+                IdentificadorMonitoreo.deUsuario(userId), Resultado.OK);
         return out;
+        } catch (CuentaException ex) {
+            OperacionCriticaLogger.warn("cuentas", "RF07", "confirmar eliminación cuenta",
+                    "Confirmación de eliminación rechazada",
+                    IdentificadorMonitoreo.deUsuario(userId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private record UserMail(String correo, String estado) { }

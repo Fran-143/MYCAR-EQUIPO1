@@ -64,6 +64,7 @@ public class FotoPerfilService {
 
     @Transactional
     public void actualizar(long idUsuario, byte[] bytes, String contentTypeDeclarado) {
+        try {
         exigirCuentaActiva(idUsuario);
         MetaRef actual = leerMeta(idUsuario);
         if (actual == null || actual.objectKey() == null || actual.objectKey().isBlank()) {
@@ -93,10 +94,20 @@ public class FotoPerfilService {
             throw FotoException.conflict("La foto cambió en otra sesión. Vuelve a intentarlo.");
         }
         borrarSeguro(anterior);
+        OperacionCriticaLogger.info("fotos", "RF39", "actualizar foto perfil",
+                "Foto de perfil actualizada",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        } catch (FotoException ex) {
+            OperacionCriticaLogger.warn("fotos", "RF39", "actualizar foto perfil",
+                    "Actualización no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public void eliminar(long idUsuario) {
+        try {
         exigirCuentaActiva(idUsuario);
         MetaRef actual = leerMeta(idUsuario);
         if (actual == null || actual.objectKey() == null || actual.objectKey().isBlank()) {
@@ -116,6 +127,15 @@ public class FotoPerfilService {
             throw FotoException.conflict("La foto cambió en otra sesión. Vuelve a intentarlo.");
         }
         borrarSeguro(anterior);
+        OperacionCriticaLogger.info("fotos", "RF40", "eliminar foto perfil",
+                "Foto de perfil eliminada",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        } catch (FotoException ex) {
+            OperacionCriticaLogger.warn("fotos", "RF40", "eliminar foto perfil",
+                    "Eliminación no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)

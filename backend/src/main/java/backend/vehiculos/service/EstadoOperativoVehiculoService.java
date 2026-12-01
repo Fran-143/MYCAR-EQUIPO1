@@ -1,5 +1,8 @@
 package backend.vehiculos.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.vehiculos.dao.CondicionesRegistroVehiculoDao;
 import backend.vehiculos.dao.VehiculoDao;
 import backend.vehiculos.domain.ErrorRegistroVehiculo;
@@ -33,6 +36,7 @@ public class EstadoOperativoVehiculoService {
 
     @Transactional
     public DatosDetalleVehiculo establecerPrincipal(long idUsuario, long idVehiculo) {
+        try {
         if (idVehiculo <= 0) {
             throw new ErrorRegistroVehiculo("VEHICULO_NO_ENCONTRADO");
         }
@@ -52,11 +56,22 @@ public class EstadoOperativoVehiculoService {
         }
 
         vehiculos.transferirPrincipal(idUsuario, idVehiculo);
-        return consultas.consultarDetalle(idUsuario, idVehiculo);
+        var detalle = consultas.consultarDetalle(idUsuario, idVehiculo);
+        OperacionCriticaLogger.info("vehiculos", "RF13", "establecer principal",
+                "Vehículo principal actualizado",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        return detalle;
+        } catch (ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("vehiculos", "RF13", "establecer principal",
+                    "Operación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public DatosDetalleVehiculo cambiarEstado(long idUsuario, long idVehiculo, String estadoSolicitado) {
+        try {
         if (idVehiculo <= 0) {
             throw new ErrorRegistroVehiculo("VEHICULO_NO_ENCONTRADO");
         }
@@ -102,6 +117,16 @@ public class EstadoOperativoVehiculoService {
             }
         }
 
-        return consultas.consultarDetalle(idUsuario, idVehiculo);
+        var detalle = consultas.consultarDetalle(idUsuario, idVehiculo);
+        OperacionCriticaLogger.info("vehiculos", "RF12", "cambiar estado vehículo",
+                "Estado operativo actualizado",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        return detalle;
+        } catch (ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("vehiculos", "RF12", "cambiar estado vehículo",
+                    "Cambio de estado rechazado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 }

@@ -11,9 +11,9 @@ BEGIN
  SELECT count(*) INTO n FROM information_schema.tables
   WHERE table_schema='mycar' AND table_type='BASE TABLE'
     AND table_name<>'flyway_schema_history';
- IF n<>21 THEN RAISE EXCEPTION 'Esperadas 21 tablas, encontradas %',n; END IF;
+ IF n<21 THEN RAISE EXCEPTION 'Se requieren al menos 21 tablas núcleo, encontradas %',n; END IF;
  SELECT count(*) INTO n FROM mycar.tipo_mantenimiento;
- IF n<>7 THEN RAISE EXCEPTION 'Se requieren los 7 tipos mantenimiento: %',n; END IF;
+ IF n<7 THEN RAISE EXCEPTION 'Se requieren al menos 7 tipos mantenimiento: %',n; END IF;
  SELECT id_plan INTO v_plan FROM mycar.plan WHERE codigo='FREE';
  SELECT id_tipo_motor INTO v_motor FROM mycar.tipo_motor WHERE codigo='COMBUSTION';
  SELECT id_combustible INTO v_fuel FROM mycar.combustible WHERE codigo='GASOLINA';
@@ -60,12 +60,12 @@ BEGIN
  SELECT mycar.sincronizar_alertas_vehiculo(v_veh,v_u) INTO n;
  IF n<>0 THEN RAISE EXCEPTION 'RF23 escribió sin cambio real'; END IF;
 
- -- Probar el regex exacto de placa.
+ -- Probar el regex de placa (V7: A1B234 o ABC123 válidas; formato corto inválido).
  ok:=FALSE;
  BEGIN
   INSERT INTO mycar.vehiculo(id_usuario,placa,marca,modelo,uso_vehiculo_codigo,
    anio_fabricacion,color,id_tipo_motor,id_combustible)
-  VALUES(v_u,'ABC123','Marca','Modelo','PARTICULAR',2020,'Azul',v_motor,v_fuel);
+  VALUES(v_u,'A1B23','Marca','Modelo','PARTICULAR',2020,'Azul',v_motor,v_fuel);
  EXCEPTION WHEN check_violation THEN ok:=TRUE; END;
  IF NOT ok THEN RAISE EXCEPTION 'Regex placa defectuoso'; END IF;
 

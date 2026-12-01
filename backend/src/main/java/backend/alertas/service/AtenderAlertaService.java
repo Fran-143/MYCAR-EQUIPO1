@@ -56,6 +56,7 @@ public class AtenderAlertaService {
     @Transactional
     public ContratoRf22.AtenderResponse atender(long usuario, long vehiculo, long idAlerta,
                                                 ContratoRf22.AtenderRequest body) {
+        try {
         if (body == null || body.idOperacion() == null) {
             throw new ErrorAlertas("DATOS_INVALIDOS", "La operación de atención es obligatoria.");
         }
@@ -97,14 +98,24 @@ public class AtenderAlertaService {
                     n.marcarAtendidaPorAlerta(idAlerta);
                 }
             }
-            return new ContratoRf22.AtenderResponse(
+            var respuesta = new ContratoRf22.AtenderResponse(
                     idAlerta, "REALIZADA", resultado.idMantenimiento(), body.idOperacion());
+            OperacionCriticaLogger.info("alertas", "RF24", "atender alerta",
+                    "Alerta atendida",
+                    IdentificadorMonitoreo.deEntidad("alt", idAlerta), Resultado.OK);
+            return respuesta;
         } catch (ConflictoOperacionMantenimientoException ex) {
             throw new ErrorAlertas("CONFLICTO_IDEMPOTENCIA",
                     "Esta operación de mantenimiento ya existe con otros datos.");
         } catch (TallerNoDisponible ex) {
             throw new ErrorAlertas("TALLER_NO_DISPONIBLE",
                     "El taller no está disponible o no te pertenece.");
+        }
+        } catch (ErrorAlertas ex) {
+            OperacionCriticaLogger.warn("alertas", "RF24", "atender alerta",
+                    "Atención rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
         }
     }
 

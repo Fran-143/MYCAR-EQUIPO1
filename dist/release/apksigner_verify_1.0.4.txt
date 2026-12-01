@@ -1,0 +1,4 @@
+APK: dist/release/MyCar-v1.0.4-release.apk
+package: com.mycar.app versionCode=75 versionName=1.0.4
+SHA-256: 1e628c3f7a2ce4392e7781ade7d7e942d55a3c3a316e5ce8a5617e99ce7f2232
+apksigner: Verifies; v2 scheme=true

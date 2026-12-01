@@ -3,7 +3,7 @@
 **Fecha actualización:** 2026-12-01  
 **Rama:** `cierre/rubrica-estandar-esperado`  
 **Puntaje comprobado anterior:** 6.5 / 15  
-**Puntaje comprobado posterior (honesto):** **~11.0–12.0 / 15**  
+**Puntaje comprobado posterior (honesto):** **~12–13 / 15**  
 **Veredicto:** **GO-CONDICIONAL** técnico; **NO** 15/15; **NO-GO** deploy automático.
 
 ---
@@ -14,8 +14,8 @@
 
 | # | Ítem | Estado |
 |---|------|--------|
-| 1 | Matriz RF → operaciones en `docs/auditoria/` | **HECHO** — `MATRIZ_MONITOREO_FINAL.csv` |
-| 2 | Logger en operaciones críticas P0 | **HECHO** — 24 clases; ver matriz |
+| 1 | Matriz RF → operaciones en `docs/auditoria/` | **HECHO** — `MATRIZ_MONITOREO_FINAL.csv` (98 filas, `_scan_monitoreo.py`) |
+| 2 | Logger en operaciones críticas P0 | **HECHO** — 37 archivos; 48 RF instrumentados |
 | 3 | Niveles INFO/WARN/ERROR/CRITICAL | **HECHO** — marker `CRITICAL` |
 | 4 | Campos mínimos MDC + timestamp | **HECHO** — `OperacionCriticaLogger`, `logback-spring.xml` |
 | 5 | Política no secretos + tests | **HECHO** — `LogSanitizer`, `OperacionCriticaLoggerTest` |
@@ -44,8 +44,8 @@
 
 | # | Ítem | Estado |
 |---|------|--------|
-| 1 | Drift RF33 (SOAT vs talleres) | **PENDIENTE** — sin alineación en este cierre |
-| 2 | FCM RF23/RF48 prod formal | **PENDIENTE** — RF48 sigue DEFECTUOSO en matriz RF |
+| 1 | Drift RF33 (SOAT vs talleres) | **DOCUMENTADO** — reconciliación en `MATRIZ_RF_FINAL.csv` / informe (sin renombrar testTags) |
+| 2 | FCM RF23/RF48 prod formal | **PENDIENTE ops** — RF23/RF48 **PARCIAL** en matriz (código OK) |
 | 3 | Render V26 talleres Live | **PENDIENTE** verificación ops |
 | 4 | `backup_rules` Android | **HECHO** |
 | 5 | Primer ciclo backup Neon 2026-12-06 | **PENDIENTE verificación** |

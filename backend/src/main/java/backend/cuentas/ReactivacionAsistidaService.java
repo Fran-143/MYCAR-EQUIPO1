@@ -1,6 +1,9 @@
 package backend.cuentas;
 
 import backend.localtest.SimulatedMailInbox;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.registro.verificacion.MailGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -263,6 +266,8 @@ public class ReactivacionAsistidaService {
     public Map<String, Object> confirmarTitular(String correoRaw, String codigo, Instant now) {
         String correo = normalize(correoRaw);
         if (correo == null) throw CuentaException.validation(Map.of("correo", "Ingresa un correo válido."));
+        long userIdLog = 0L;
+        try {
         var rows = jdbc.query("""
                 SELECT id_usuario, estado_cuenta FROM mycar.usuario WHERE lower(btrim(correo))=?
                 """, (r, n) -> new Object[]{r.getLong(1), r.getString(2)}, correo);
@@ -271,6 +276,7 @@ public class ReactivacionAsistidaService {
             throw CuentaException.validation(Map.of("credenciales", "No se pudo confirmar la verificación."));
         }
         long userId = (Long) rows.getFirst()[0];
+        userIdLog = userId;
         var ver = jdbc.query("""
                 SELECT id_verificacion, expira_utc FROM mycar.verificacion_reactivacion_asistida
                  WHERE id_usuario=? AND estado='PENDIENTE' FOR UPDATE
@@ -291,12 +297,23 @@ public class ReactivacionAsistidaService {
         auditoria.registrar(userId, null, userId, "CONFIRMAR_TITULAR_REACTIVACION_ASISTIDA",
                 CuentaEstados.PENDIENTE_ELIMINACION, CuentaEstados.PENDIENTE_ELIMINACION,
                 "TITULAR", null, "OK");
+        OperacionCriticaLogger.info("cuentas", "RF53", "confirmar titular reactivación",
+                "Titular verificado para reactivación asistida",
+                IdentificadorMonitoreo.deUsuario(userId), Resultado.OK);
         return Map.of("resultado", "TITULAR_VERIFICADO",
                 "mensaje", "Identidad confirmada. Soporte podrá completar la reactivación.");
+        } catch (CuentaException ex) {
+            OperacionCriticaLogger.warn("cuentas", "RF53", "confirmar titular reactivación",
+                    "Confirmación no completada",
+                    userIdLog > 0 ? IdentificadorMonitoreo.deUsuario(userIdLog)
+                            : IdentificadorMonitoreo.deProceso("rf53-reactivacion"), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public Map<String, Object> reactivarAdmin(long adminId, long targetId, String motivo, String observacion, Instant now) {
+        try {
         if (motivo == null || motivo.strip().length() < 3) {
             throw CuentaException.validation(Map.of("motivo", "El motivo administrativo es obligatorio."));
         }
@@ -379,7 +396,16 @@ public class ReactivacionAsistidaService {
         out.put("mensaje", CuentaEstados.SUSPENDIDA.equals(destino)
                 ? "Cuenta recuperada. La suspensión administrativa sigue vigente."
                 : "Cuenta recuperada. El titular debe iniciar una sesión nueva.");
+        OperacionCriticaLogger.info("cuentas", "RF53", "reactivar cuenta asistida",
+                "Cuenta reactivada por administración asistida",
+                IdentificadorMonitoreo.deUsuario(targetId), Resultado.OK);
         return out;
+        } catch (CuentaException ex) {
+            OperacionCriticaLogger.warn("cuentas", "RF53", "reactivar cuenta asistida",
+                    "Reactivación asistida no completada",
+                    IdentificadorMonitoreo.deUsuario(targetId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** Expone OTP solo al titular en modo desarrollo tras identificar correo con verificación pendiente. */

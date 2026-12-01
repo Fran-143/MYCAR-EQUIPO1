@@ -1,5 +1,8 @@
 package backend.push.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.push.PushNotificationSender;
 import backend.push.PushNotificationSender.MensajePush;
 import backend.push.PushNotificationSender.ResultadoEnvio;
@@ -23,6 +26,7 @@ public class DispositivoPushService {
 
     @Transactional
     public void registrar(long usuario, UUID instalacion, String proveedor, String token) {
+        try {
         if (instalacion == null) {
             throw new IllegalArgumentException("id_instalacion requerido");
         }
@@ -36,14 +40,33 @@ public class DispositivoPushService {
         dao.upsert(usuario, instalacion, prov, token.trim());
         // Tras recuperar token activo, reencolar omisiones recientes por sin_tokens (misma TX).
         dao.reencolarOmitidosSinTokens(usuario);
+        OperacionCriticaLogger.info("push", "RF48", "registrar dispositivo push",
+                "Dispositivo push registrado",
+                IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("push", "RF48", "registrar dispositivo push",
+                    "Registro de dispositivo no completado",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public void desvincular(long usuario, UUID instalacion) {
+        try {
         if (instalacion == null) {
             throw new IllegalArgumentException("id_instalacion requerido");
         }
         dao.desactivarPorInstalacion(usuario, instalacion);
+        OperacionCriticaLogger.info("push", "RF06", "desvincular dispositivo push",
+                "Dispositivo push desvinculado",
+                IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("push", "RF06", "desvincular dispositivo push",
+                    "Desvinculación no completada",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /**

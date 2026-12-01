@@ -5,11 +5,19 @@ import backend.soat.model.ErrorSoat;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ValidadorSoatTest {
+
+    @BeforeEach
+    @AfterEach
+    void sinCatalogoDbRuntime() {
+        CatalogoAseguradorasSoat.clearRuntime();
+    }
 
     @Test
     void rf30Ea01RechazaVencimientoIgualOAnterior() {

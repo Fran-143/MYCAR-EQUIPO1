@@ -73,6 +73,7 @@ public class ManageProfile {
 
     @Transactional
     public void changePassword(long userId, String currentPassword, String newPassword, String confirmation) {
+        try {
         Map<String, String> errors = new LinkedHashMap<>();
         if (currentPassword == null || currentPassword.isEmpty()) {
             errors.put("contrasenaActual", "Ingresa tu contraseña actual.");
@@ -101,6 +102,15 @@ public class ManageProfile {
         }
         if (store.updatePasswordHash(userId, passwords.encode(newPassword)) != 1) {
             throw ProfileException.notFound();
+        }
+        OperacionCriticaLogger.info("perfil", "RF05", "cambiar contraseña",
+                "Contraseña actualizada",
+                IdentificadorMonitoreo.deUsuario(userId), Resultado.OK);
+        } catch (ProfileException ex) {
+            OperacionCriticaLogger.warn("perfil", "RF05", "cambiar contraseña",
+                    "Cambio de contraseña rechazado",
+                    IdentificadorMonitoreo.deUsuario(userId), Resultado.FALLO);
+            throw ex;
         }
     }
 }

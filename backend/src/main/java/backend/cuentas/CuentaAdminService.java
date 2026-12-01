@@ -321,7 +321,7 @@ public class CuentaAdminService {
         sesiones.revocarTodas(targetId, now);
         sesiones.desactivarPush(targetId);
         auditoria.registrar(targetId, null, actorId, "SUSPENDER", anterior, CuentaEstados.SUSPENDIDA, motivo, null, "OK");
-        OperacionCriticaLogger.warn("cuentas", "RF58", "suspender cuenta",
+        OperacionCriticaLogger.warn("cuentas", "RF59", "suspender cuenta",
                 "Cuenta suspendida por administración",
                 IdentificadorMonitoreo.deUsuario(targetId), Resultado.OK);
         return Map.of("estado", CuentaEstados.SUSPENDIDA, "resultado", "OK");
@@ -329,6 +329,7 @@ public class CuentaAdminService {
 
     @Transactional
     public Map<String, Object> levantarSuspension(long actorId, long targetId, String motivo) {
+        try {
         if (actorId == targetId) throw CuentaException.forbidden("Operación no permitida sobre tu cuenta.");
         requireMotivo(motivo);
         var u = lockUser(targetId);
@@ -344,11 +345,21 @@ public class CuentaAdminService {
                 """, motivo, targetId);
         auditoria.registrar(targetId, null, actorId, "LEVANTAR_SUSPENSION",
                 CuentaEstados.SUSPENDIDA, CuentaEstados.ACTIVA, motivo, null, "OK");
+        OperacionCriticaLogger.info("cuentas", "RF59", "levantar suspensión",
+                "Suspensión administrativa levantada",
+                IdentificadorMonitoreo.deUsuario(targetId), Resultado.OK);
         return Map.of("estado", CuentaEstados.ACTIVA, "resultado", "OK", "ahoraUtc", now.toString());
+        } catch (CuentaException ex) {
+            OperacionCriticaLogger.warn("cuentas", "RF59", "levantar suspensión",
+                    "Levantamiento de suspensión no completado",
+                    IdentificadorMonitoreo.deUsuario(targetId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public Map<String, Object> bloquear(long actorId, long targetId, String motivo, int duracionMinutos, String observacion) {
+        try {
         if (actorId == targetId) throw CuentaException.forbidden("No puedes bloquear tu propia cuenta.");
         requireMotivo(motivo);
         if (duracionMinutos < 1 || duracionMinutos > 60 * 24 * 30) {
@@ -372,12 +383,22 @@ public class CuentaAdminService {
         sesiones.revocarTodas(targetId, now);
         auditoria.registrar(targetId, null, actorId, "BLOQUEAR_ADMIN", u.estado, CuentaEstados.BLOQUEADA,
                 motivo, "{\"hasta\":\"" + hasta + "\"}", "OK");
+        OperacionCriticaLogger.info("cuentas", "RF59", "bloquear cuenta",
+                "Cuenta bloqueada por administración",
+                IdentificadorMonitoreo.deUsuario(targetId), Resultado.OK);
         return Map.of("estado", CuentaEstados.BLOQUEADA, "tipo", CuentaEstados.BLOQUEO_ADMIN,
                 "desbloqueoUtc", hasta.toString(), "resultado", "OK");
+        } catch (CuentaException ex) {
+            OperacionCriticaLogger.warn("cuentas", "RF59", "bloquear cuenta",
+                    "Bloqueo no completado",
+                    IdentificadorMonitoreo.deUsuario(targetId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public Map<String, Object> desbloquear(long actorId, long targetId, String motivo) {
+        try {
         if (actorId == targetId) throw CuentaException.forbidden("Operación no permitida sobre tu cuenta.");
         requireMotivo(motivo);
         var u = lockUser(targetId);
@@ -402,7 +423,16 @@ public class CuentaAdminService {
                 """, motivo, targetId);
         auditoria.registrar(targetId, null, actorId, "DESBLOQUEAR",
                 CuentaEstados.BLOQUEADA, CuentaEstados.ACTIVA, motivo, null, "OK");
+        OperacionCriticaLogger.info("cuentas", "RF59", "desbloquear cuenta",
+                "Cuenta desbloqueada",
+                IdentificadorMonitoreo.deUsuario(targetId), Resultado.OK);
         return Map.of("estado", CuentaEstados.ACTIVA, "resultado", "OK");
+        } catch (CuentaException ex) {
+            OperacionCriticaLogger.warn("cuentas", "RF59", "desbloquear cuenta",
+                    "Desbloqueo no completado",
+                    IdentificadorMonitoreo.deUsuario(targetId), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     public Map<String, Object> asistenciaRecuperacion(long targetId) {

@@ -50,3 +50,7 @@ android/install-err.txt
 android/install-out.txt
 android/install-out-ui.xml
 
+
+node_modules/
+.wrangler/
+__pycache__/

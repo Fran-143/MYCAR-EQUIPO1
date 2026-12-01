@@ -2,7 +2,8 @@
 
 **Fecha:** 2026-12-01  
 **Rama:** `cierre/rubrica-estandar-esperado`  
-**Matriz:** `docs/auditoria/MATRIZ_MONITOREO_FINAL.csv`
+**Matriz:** `docs/auditoria/MATRIZ_MONITOREO_FINAL.csv`  
+**Generación:** `docs/auditoria/_scan_monitoreo.py` (escaneo `OperacionCriticaLogger.*`)
 
 ---
 
@@ -21,28 +22,32 @@ Logger dedicado: `backend.monitoreo.operacion`.
 
 ---
 
-## 2. Cobertura por RF (instrumentación en código)
+## 2. Cobertura comprobada (matriz regenerada)
 
-**CUBIERTO** en matriz (27 filas operativas): RF02, RF03, RF04, RF08, RF14, RF16, RF17, RF21, RF22, RF23, RF24, RF29, RF31, RF34, RF38, RF41, RF42, RF44 (×2), RF46 (×2), RF48, RF51, RF58, RF63 + filter HTTP.
+| Estado | Filas | Descripción |
+|--------|-------|-------------|
+| **CUBIERTO** | 84 | Operaciones agrupadas por (RF, módulo, operación, clase, método) con ≥1 llamada `OperacionCriticaLogger` |
+| **N/A_SOLO_LECTURA** | 12 | RF09, RF10, RF15, RF18, RF19, RF25, RF28, RF30, RF52, RF55, **RF58**, RF64 |
+| **PENDIENTE_IMPLEMENTACION** | 1 | RF50 (sin servicio agregación BE) |
+| **OPS** | 1 | `CorrelationIdFilter` |
+| **Total** | **98** | |
 
-**PENDIENTE** (operaciones críticas sin `OperacionCriticaLogger` en main — muestra, no exhaustivo):
+**48 RF** del catálogo tienen al menos una operación mutante instrumentada en backend (lista en salida del script `_scan_monitoreo.py`).
 
-| RF | Operación esperada | Brecha |
-|----|--------------------|--------|
-| RF01 | Registro de usuario | Solo logging ad hoc / mail gateway |
-| RF05–07 | Contraseña, cierre sesión, eliminación cuenta | Sin helper unificado |
-| RF06 | Cerrar sesión | Tests IT condicionales; sin logger central |
-| RF09–13 | Consulta / detalle / principal vehículo | Sin trazas críticas |
-| RF18–20 | Historial / modificar mantenimiento | Solo RF21 anulación instrumentada |
-| RF25–28, RF30 | Historial integral, PDF, planes consulta | Sin instrumentación |
-| RF32–33, RF35–37 | SOAT actualización, talleres CRUD secundario | Parcial o nulo |
-| RF39–40, RF43, RF45 | Fotos secundarias, eliminar imagen | Sin logger |
-| RF47 | Marcar una (aislado de RF46) | Lógica en mismo servicio — cubierto en RF46 parcialmente |
-| RF50 | Resumen Inicio | Solo Android; sin BE |
-| RF52–56, RF59–62, RF64–66 | Licencia consulta, TIVE, admin, incidencias | Mayoría sin CRITICAL path log |
-| OPS backup | Jobs Neon/Supabase | Logs CI, no `OperacionCriticaLogger` |
+### RF58 vs RF59 (corrección documental)
 
-**No se afirma cobertura 100 %** de las 63 operaciones del catálogo ni evidencia de todos los logs en Render prod.
+| RF | Rol | Monitoreo |
+|----|-----|-----------|
+| **RF58** | Consultar usuarios admin | **N/A_SOLO_LECTURA** — listados sin mutación |
+| **RF59** | Suspensión / bloqueo administrativo | **CUBIERTO** — `CuentaAdminService` (`suspender`, `levantarSuspensión`, `bloquear`, `desbloquear`) con tag `RF59` |
+
+La matriz anterior atribuía erróneamente `suspender cuenta` a RF58.
+
+### RF50
+
+Resumen Inicio se arma en Android (`HomeScreen.kt`) contra APIs existentes; **no** hay `OperacionCriticaLogger` ni servicio de agregación dedicado en `backend/src/main/java` → fila **PENDIENTE_IMPLEMENTACION**.
+
+**No se afirma** cobertura 100 % de las 63 operaciones del catálogo ni evidencia de todos los logs en Render prod.
 
 ---
 
@@ -51,13 +56,15 @@ Logger dedicado: `backend.monitoreo.operacion`.
 | Métrica | Antes | Después |
 |---------|-------|---------|
 | Convención CRITICAL | No | Sí (marker + severity MDC) |
-| Matriz versionada | Diagnóstico parcial | CSV con columnas rúbrica |
-| Clases BE con `OperacionCriticaLogger` | ~0 formal | **24** archivos main + tests |
-| Cobertura estimada ops críticas BE | ~28–35 % | **~40–50 %** (26 RF tocados / 63) |
+| Matriz versionada | Diagnóstico parcial (~27 filas manuales) | **98 filas** CSV + escaneo código |
+| Archivos main con `OperacionCriticaLogger` | ~0 formal | **37** archivos |
+| RF con instrumentación BE | ~26 estimados | **48** comprobados |
 | Evidencia logs prod sanitizados | No adjunta | **Pendiente** captura manual post-deploy |
 
 ---
 
-## 4. Puntaje monitoreo (honesto)
+## 4. Brecha residual (muestra)
 
-**5.0–5.5 / 6.0** — framework, matriz, tests de sanitización y cobertura sustancial en flujos P0; **no** 6/6 hasta instrumentar RFs restantes y evidenciar operación en prod.
+Consultas puras cubiertas como N/A; mutaciones sin logger en catálogo secundario (p. ej. algunos listados con side-effects menores) y jobs Neon/Supabase permanecen fuera de `OperacionCriticaLogger`. Ver filas CUBIERTO en CSV para inventario positivo.
+
+**Evidencia prod:** pendiente autorización de deploy (`INFORME_EJECUTIVO_CIERRE.md` §7).

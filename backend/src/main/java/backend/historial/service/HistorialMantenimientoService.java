@@ -76,6 +76,7 @@ public class HistorialMantenimientoService {
     @Transactional
     public DetalleMantenimiento modificar(long usuario, long idVehiculo, long idMantenimiento,
                                           ModificarMantenimientoRequest body) {
+        try {
         exigirUsuario(usuario);
         if (idVehiculo <= 0 || idMantenimiento <= 0) {
             throw new IllegalArgumentException("Identificadores inválidos");
@@ -116,8 +117,18 @@ public class HistorialMantenimientoService {
         if (!dao.modificarCamposAutorizados(usuario, idVehiculo, idMantenimiento, costo, obs, idTaller, nombreTaller)) {
             throw new MantenimientoNoDisponible();
         }
-        return dao.detallePropio(usuario, idVehiculo, idMantenimiento)
+        var modificado = dao.detallePropio(usuario, idVehiculo, idMantenimiento)
                 .orElseThrow(MantenimientoNoDisponible::new);
+        OperacionCriticaLogger.info("mantenimiento", "RF20", "modificar mantenimiento",
+                "Mantenimiento actualizado",
+                IdentificadorMonitoreo.deEntidad("mnt", idMantenimiento), OperacionCriticaLogger.Resultado.OK);
+        return modificado;
+        } catch (MantenimientoNoDisponible | HistorialNoDisponible | IllegalArgumentException ex) {
+            OperacionCriticaLogger.warn("mantenimiento", "RF20", "modificar mantenimiento",
+                    "Modificación no completada",
+                    IdentificadorMonitoreo.deUsuario(usuario), OperacionCriticaLogger.Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** RF21: anulación lógica; bloquea si hay alerta activa referenciando. */

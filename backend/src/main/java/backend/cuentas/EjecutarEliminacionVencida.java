@@ -1,5 +1,8 @@
 package backend.cuentas;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,9 +40,17 @@ public class EjecutarEliminacionVencida {
         List<Long> ok = new ArrayList<>();
         for (Long id : ids) {
             try {
-                if (eliminacion.ejecutarSupresion(id, now)) ok.add(id);
+                if (eliminacion.ejecutarSupresion(id, now)) {
+                    ok.add(id);
+                    OperacionCriticaLogger.info("cuentas", "RF07", "ejecutar eliminación vencida",
+                            "Supresión de cuenta ejecutada",
+                            IdentificadorMonitoreo.deUsuario(id), Resultado.OK);
+                }
             } catch (Exception ex) {
                 log.warn("supresion_fallo userId={} err={}", id, ex.toString());
+                OperacionCriticaLogger.warn("cuentas", "RF07", "ejecutar eliminación vencida",
+                        "Supresión no completada",
+                        IdentificadorMonitoreo.deUsuario(id), Resultado.FALLO);
             }
         }
         return Map.of("procesadas", ok.size(), "ids", ok, "nota",

@@ -15,6 +15,8 @@
 | Inicio / resumen | Orden alertas | Sort en reglas | Prioridad vencidas/proximas | `ReglasResumenInicioTest` | OK |
 | Registro vehículo UI | Color case-sensitive | Normalización case | Reenvío 404 consistente | `CoordinadorRegistroVehiculoTest` | OK |
 | Notificaciones RF46 | BE sin `leer-todas` | Controller + service + DAO | Contrato REST completo | `NotificacionesControllerTest` | OK |
-| Monitoreo backend | Sin framework | `OperacionCriticaLogger` + filter + logback | 24 servicios instrumentados | `OperacionCriticaLoggerTest` | OK |
+| Monitoreo backend | Sin framework | `OperacionCriticaLogger` + filter + logback | 37 archivos; matriz 98 filas (`_scan_monitoreo.py`) | `OperacionCriticaLoggerTest` | OK |
+| Matriz RF cierre | RF23/48 DEFECTUOSO | PARCIAL (ops prod pendiente) | 11+50+2=63 | `MATRIZ_RF_FINAL.csv` | OK |
+| RF58 monitoreo | suspender → RF58 | RF59 CUBIERTO; RF58 N/A lectura | Matriz regenerada | `CuentaAdminService` | OK |
 | Seguridad Android | backup/cleartext permisivos | Manifest + network XML + rules | Hardening P0 | Revisión manifest + config | OK |
 | CI | Sin tests obligatorios | `mycar-ci-tests.yml` | PR/push ejecutan suites | Workflow YAML | Configurado |

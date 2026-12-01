@@ -1,5 +1,8 @@
 package backend.vehiculos.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.vehiculos.dao.CatalogosVehiculoDao;
 import backend.vehiculos.dao.CondicionesRegistroVehiculoDao;
 import backend.vehiculos.dao.VehiculoDao;
@@ -46,6 +49,7 @@ public class ActualizacionVehiculoService {
     public DatosDetalleVehiculo actualizar(
             long idUsuarioAutenticado, long idVehiculo, DatosActualizacionVehiculo datos
     ) {
+        try {
         if (datos == null) {
             throw new ErrorRegistroVehiculo("DATOS_INVALIDOS", Set.of("solicitud"));
         }
@@ -97,7 +101,17 @@ public class ActualizacionVehiculoService {
             throw new ErrorRegistroVehiculo("VIN_DUPLICADO", Set.of("numeroVin"));
         }
 
-        return consultas.consultarDetalle(idUsuarioAutenticado, idVehiculo);
+        var detalle = consultas.consultarDetalle(idUsuarioAutenticado, idVehiculo);
+        OperacionCriticaLogger.info("vehiculos", "RF11", "actualizar vehículo",
+                "Datos del vehículo actualizados",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        return detalle;
+        } catch (ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("vehiculos", "RF11", "actualizar vehículo",
+                    "Actualización rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuarioAutenticado), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private static boolean mismosDatosGenerales(

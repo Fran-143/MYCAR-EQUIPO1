@@ -87,6 +87,11 @@ public final class CatalogoAseguradorasSoat {
         runtime = service;
     }
 
+    /** Limpia el runtime (p. ej. tests unitarios tras contextos Spring con catálogo DB). */
+    public static void clearRuntime() {
+        runtime = null;
+    }
+
     /** Fallback para tests sin DB V44. */
     public static List<Entrada> activasFallback() {
         Map<String, Entrada> unicas = new LinkedHashMap<>();

@@ -65,6 +65,7 @@ public class FotoVehiculoService {
 
     @Transactional
     public void actualizar(long idUsuario, long idVehiculo, byte[] bytes, String contentTypeDeclarado) {
+        try {
         VehiculoRef ref = exigirPropio(idUsuario, idVehiculo);
         exigirActivoParaMutacion(ref);
         if (ref.objectKey() == null || ref.objectKey().isBlank()) {
@@ -94,10 +95,20 @@ public class FotoVehiculoService {
             throw new ErrorRegistroVehiculo("VEHICULO_INACTIVO");
         }
         borrarSeguro(anterior);
+        OperacionCriticaLogger.info("fotos", "RF43", "actualizar imagen vehículo",
+                "Imagen de vehículo actualizada",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        } catch (FotoException | ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("fotos", "RF43", "actualizar imagen vehículo",
+                    "Actualización no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public void eliminar(long idUsuario, long idVehiculo) {
+        try {
         VehiculoRef ref = exigirPropio(idUsuario, idVehiculo);
         exigirActivoParaMutacion(ref);
         if (ref.objectKey() == null || ref.objectKey().isBlank()) {
@@ -117,6 +128,15 @@ public class FotoVehiculoService {
             throw new ErrorRegistroVehiculo("VEHICULO_INACTIVO");
         }
         borrarSeguro(anterior);
+        OperacionCriticaLogger.info("fotos", "RF45", "eliminar imagen vehículo",
+                "Imagen de vehículo eliminada",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        } catch (FotoException | ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("fotos", "RF45", "eliminar imagen vehículo",
+                    "Eliminación no completada",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)

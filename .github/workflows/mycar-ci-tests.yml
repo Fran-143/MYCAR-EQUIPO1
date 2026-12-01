@@ -21,12 +21,50 @@ concurrency:
 
 jobs:
   backend-unit:
-    name: Backend unit tests
+    name: Backend unit + integración PG
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: mycar_mvp
+          POSTGRES_USER: mycar
+          POSTGRES_PASSWORD: root
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mycar -d mycar_mvp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     defaults:
       run:
         working-directory: backend
+    env:
+      POSTGRES_USER: mycar
+      POSTGRES_PASSWORD: root
+      SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp
+      SPRING_DATASOURCE_USERNAME: mycar
+      SPRING_DATASOURCE_PASSWORD: root
+      MYCAR_SEGURIDAD_EXIGIR_DATASOURCE_LOCAL: "true"
+      # BD desechables (NO Neon). Nombres cumplen patrones @EnabledIf*
+      MYCAR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001
+      MYCAR_TEST_USER: mycar
+      MYCAR_TEST_PASSWORD: root
+      MYCAR_RF01_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_rf01_test_ci0001
+      MYCAR_RF01_TEST_USER: mycar
+      MYCAR_RF01_TEST_PASSWORD: root
+      MYCAR_RF02_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_rf02_test_ci0001
+      MYCAR_RF02_TEST_USER: mycar
+      MYCAR_RF02_TEST_PASSWORD: root
+      MYCAR_RF02_TEST_SIGNING_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      MYCAR_RF06_TEST_URL: jdbc:postgresql://127.0.0.1:5432/mycar_rf06_test_ci0001
+      MYCAR_RF06_TEST_USER: mycar
+      MYCAR_RF06_TEST_PASSWORD: root
+      MYCAR_RF06_TEST_SIGNING_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      MYCAR_V26_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001
+      MYCAR_V27_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_ci0001
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -34,13 +72,53 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Maven test (fallar si hay failures/errors)
-        run: mvn -B test
+      - name: Instalar cliente PostgreSQL
+        working-directory: .
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Crear bases desechables aisladas
+        working-directory: .
+        env:
+          PGPASSWORD: root
+        run: |
+          for i in $(seq 1 40); do
+            pg_isready -h 127.0.0.1 -p 5432 -U mycar && break
+            sleep 2
+          done
+          for db in mycar_mvp mycar_mvp_test_ci0001 mycar_rf01_test_ci0001 mycar_rf02_test_ci0001 mycar_rf06_test_ci0001; do
+            psql -h 127.0.0.1 -U mycar -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 \
+              || psql -h 127.0.0.1 -U mycar -d postgres -c "CREATE DATABASE $db OWNER mycar;"
+          done
+      - name: Maven test con integración PG (fallar si failures/errors)
+        run: >
+          mvn -B test
+          -Dmycar.rf08.tests=true
+          -Dmycar.rf18.tests=true
+          -Dmycar.rf21.tests=true
+          -Dmycar.rf24.ea08.local=true
+          -Dmycar.rf34.tests=true
+          -Dmycar.db.tests=true
+          -Dmycar.catalogo.tests=true
+          -Dmycar.sesion.vehiculos.tests=true
+          -Dmycar.cuentas.rf.tests=true
+          -Dspring.datasource.url=jdbc:postgresql://127.0.0.1:5432/mycar_mvp
+          -Dspring.datasource.username=mycar
+          -Dspring.datasource.password=root
       - name: Surefire summary
         if: always()
         run: |
-          echo "=== Surefire ==="
-          find target/surefire-reports -name '*.txt' -print0 2>/dev/null | head -z -n 5 | xargs -0 -r tail -n 20 || true
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET, sys
+          t=f=e=s=0
+          for path in glob.glob("target/surefire-reports/TEST-*.xml"):
+              root=ET.parse(path).getroot()
+              t+=int(root.attrib.get("tests",0))
+              f+=int(root.attrib.get("failures",0))
+              e+=int(root.attrib.get("errors",0))
+              s+=int(root.attrib.get("skipped",0))
+          print(f"BACKEND tests={t} failures={f} errors={e} skipped={s}")
+          if f or e:
+              sys.exit(1)
+          PY
 
   android-unit:
     name: Android unit tests

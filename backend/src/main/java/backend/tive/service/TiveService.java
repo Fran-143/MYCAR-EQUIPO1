@@ -1,5 +1,8 @@
 package backend.tive.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.documentos.AlmacenamientoDocumentos;
 import backend.documentos.ErrorAlmacenamiento;
 import backend.documentos.RutasDocumentoTive;
@@ -96,6 +99,7 @@ public class TiveService {
 
     @Transactional
     public ContratoTive.RegistrarResponse registrar(long usuario, long vehiculo, ContratoTive.RegistrarRequest req) {
+        try {
         ValidadorTive.exigirRegistro(req);
         // Motor/serie ya no se capturan en el formulario TIVE ni se sincronizan al vehículo.
         String motor = ValidadorTive.normalizarMotorOpcional(req.numeroMotor());
@@ -157,6 +161,9 @@ public class TiveService {
                     doc == null ? null : doc.nombreOriginal()));
             var resp = new ContratoTive.RegistrarResponse(req.idOperacion(), idTive);
             confirmarOperacion(req.idOperacion(), usuario, TIPO_REGISTRAR, huella, resp);
+            OperacionCriticaLogger.info("tive", "RF54", "registrar TIVE",
+                    "TIVE registrada",
+                    IdentificadorMonitoreo.deEntidad("veh", vehiculo), Resultado.OK);
             return resp;
         } catch (DataIntegrityViolationException ex) {
             throw IntegridadTive.mapear(ex);
@@ -176,11 +183,18 @@ public class TiveService {
                     "TIVE_GUARDAR_FALLIDO",
                     "No pudimos guardar la TIVE por un problema interno. Inténtalo de nuevo.");
         }
+        } catch (ErrorTive ex) {
+            OperacionCriticaLogger.warn("tive", "RF54", "registrar TIVE",
+                    "Registro rechazado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional
     public ContratoTive.ActualizarResponse actualizar(long usuario, long vehiculo, long idTive,
             ContratoTive.ActualizarRequest req) {
+        try {
         ValidadorTive.exigirActualizar(req);
         String titulo = req.numeroTitulo().strip().toUpperCase(Locale.ROOT);
         String codigo = req.codigoVerificacion().strip().toUpperCase(Locale.ROOT);
@@ -217,7 +231,17 @@ public class TiveService {
         limpiarDocumentoAnteriorSiCorresponde(actual.storageObjectKey(), doc.objectKey(), req.accionDocumento());
         var actualizado = dao.obtenerPropio(usuario, vehiculo, idTive).orElseThrow();
         dao.insertarCambio(idTive, usuario, antes, serializar(actualizado));
-        return new ContratoTive.ActualizarResponse(idTive, actualizado.versionFila());
+        var respuesta = new ContratoTive.ActualizarResponse(idTive, actualizado.versionFila());
+        OperacionCriticaLogger.info("tive", "RF56", "actualizar TIVE",
+                "TIVE actualizada",
+                IdentificadorMonitoreo.deEntidad("tive", idTive), Resultado.OK);
+        return respuesta;
+        } catch (ErrorTive ex) {
+            OperacionCriticaLogger.warn("tive", "RF56", "actualizar TIVE",
+                    "Actualización rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)

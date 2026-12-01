@@ -39,9 +39,20 @@ public class RecordatorioKmService {
 
     @Transactional
     public ContratoRecordatoriosKm.ConfiguracionResponse actualizarGlobal(long idUsuario, String estadoRaw) {
+        try {
         String estado = normalizarEstado(estadoRaw);
         dao.actualizarEstadoGlobal(idUsuario, estado);
-        return consultar(idUsuario);
+        var respuesta = consultar(idUsuario);
+        OperacionCriticaLogger.info("recordatorioskm", "RF44", "actualizar estado global KM",
+                "Estado global de recordatorios KM actualizado",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        return respuesta;
+        } catch (ErrorRecordatorioKm ex) {
+            OperacionCriticaLogger.warn("recordatorioskm", "RF44", "actualizar estado global KM",
+                    "Actualización rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional

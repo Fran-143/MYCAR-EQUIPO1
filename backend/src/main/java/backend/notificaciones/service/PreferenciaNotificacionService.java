@@ -1,5 +1,8 @@
 package backend.notificaciones.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.notificaciones.api.dto.ContratoPreferenciasNotificacion;
 import backend.notificaciones.dao.PreferenciaNotificacionJdbcDao;
 import backend.notificaciones.model.ErrorNotificaciones;
@@ -35,6 +38,7 @@ public class PreferenciaNotificacionService {
     @Transactional
     public ContratoPreferenciasNotificacion.PreferenciasResponse guardar(
             long usuario, ContratoPreferenciasNotificacion.PreferenciasRequest req) {
+        try {
         if (req == null
                 || req.mantenimiento() == null
                 || req.soat() == null
@@ -45,16 +49,37 @@ public class PreferenciaNotificacionService {
                     "DATOS_INVALIDOS", "Indica mantenimiento, SOAT y kilometraje (ON/OFF).");
         }
         String permiso = normalizarPermiso(req.permisoDispositivo());
-        return dao.actualizar(
+        var respuesta = dao.actualizar(
                 usuario, req.mantenimiento(), req.soat(), req.kilometraje(), permiso);
+        OperacionCriticaLogger.info("notificaciones", "RF48", "guardar preferencias",
+                "Preferencias de notificación guardadas",
+                IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
+        return respuesta;
+        } catch (ErrorNotificaciones ex) {
+            OperacionCriticaLogger.warn("notificaciones", "RF48", "guardar preferencias",
+                    "Guardado rechazado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     /** EA04: reconciliar permiso OS sin cambiar categorías. */
     @Transactional
     public ContratoPreferenciasNotificacion.PreferenciasResponse actualizarPermisoDispositivo(
             long usuario, String permisoRaw) {
+        try {
         String permiso = normalizarPermiso(permisoRaw);
-        return dao.actualizarSoloPermiso(usuario, permiso);
+        var respuesta = dao.actualizarSoloPermiso(usuario, permiso);
+        OperacionCriticaLogger.info("notificaciones", "RF48", "actualizar permiso dispositivo",
+                "Permiso de notificaciones actualizado",
+                IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
+        return respuesta;
+        } catch (ErrorNotificaciones ex) {
+            OperacionCriticaLogger.warn("notificaciones", "RF48", "actualizar permiso dispositivo",
+                    "Actualización de permiso rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private static String normalizarPermiso(String raw) {
