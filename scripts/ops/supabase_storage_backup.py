@@ -28,7 +28,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Protocol, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Protocol, Tuple
 
 DEFAULT_BUCKETS = ("mycar-fotos-privadas", "mycar-documentos-privados")
 DEFAULT_MAX_RUN_BYTES = 250 * 1024 * 1024
@@ -45,6 +45,9 @@ BLOCKED_PATH_MARKERS = (
 SNAP_WEEKLY_RE = re.compile(r"^snap_(\d{8}_\d{6})\.json\.age$")
 SNAP_MONTHLY_RE = re.compile(r"^snap_(\d{6})_monthly\.json\.age$")
 CHUNK = 64 * 1024
+# Cargo conservador si falla un intento sin haber recibido cuerpo y el size es desconocido
+# (alineado al techo típico MyCar de un solo documento; no 1 byte).
+UNKNOWN_SIZE_FAIL_CHARGE = 1 * 1024 * 1024
 
 
 class InventoryError(RuntimeError):
@@ -195,7 +198,67 @@ class StorageClient(Protocol):
         self, bucket: str, prefix: str, *, limit: int, offset: int
     ) -> List[Dict[str, Any]]: ...
 
-    def download(self, bucket: str, key: str) -> bytes: ...
+    def download_stream(
+        self,
+        bucket: str,
+        key: str,
+        *,
+        max_bytes: int,
+        on_chunk: Callable[[int], None],
+    ) -> bytes: ...
+
+
+def build_auth_headers(secret: str) -> Dict[str, str]:
+    """Cabeceras según docs Supabase API keys.
+
+    - sb_secret_*: solo ``apikey`` (no son JWT; Bearer puede causar Invalid JWT).
+    - JWT service_role (eyJ…): ``Authorization: Bearer`` + ``apikey``.
+    """
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "MyCar-SupabaseStorageBackup/1.0",
+    }
+    if secret.startswith("sb_secret_"):
+        headers["apikey"] = secret
+        return headers
+    if secret.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {secret}"
+        headers["apikey"] = secret
+        return headers
+    raise ValueError("secret format not accepted")
+
+
+def read_bounded_chunks(
+    read_exact: Callable[[int], bytes],
+    *,
+    max_bytes: int,
+    on_chunk: Callable[[int], None],
+    content_length: Optional[int] = None,
+) -> bytes:
+    """Lee el cuerpo en bloques respetando presupuesto.
+
+    - Si Content-Length > max_bytes: aborta sin leer cuerpo.
+    - Durante la lectura: on_chunk por cada byte recibido.
+    - Si hay más datos tras agotar presupuesto: cuenta el peek y lanza EgressLimitError.
+    """
+    if max_bytes < 0:
+        raise EgressLimitError("invalid budget")
+    if content_length is not None and content_length > max_bytes:
+        raise EgressLimitError("content-length exceeds remaining budget")
+    buf = bytearray()
+    while len(buf) < max_bytes:
+        need = min(CHUNK, max_bytes - len(buf))
+        chunk = read_exact(need)
+        if not chunk:
+            # Solo un read vacío es EOF; short reads son normales en TCP/chunking.
+            return bytes(buf)
+        on_chunk(len(chunk))
+        buf.extend(chunk)
+    extra = read_exact(1)
+    if extra:
+        on_chunk(len(extra))
+        raise EgressLimitError("transfer exceeds budget mid-stream")
+    return bytes(buf)
 
 
 class Encryptor(Protocol):
@@ -363,11 +426,14 @@ class FakeStorageClient:
     def __init__(self) -> None:
         self._objs: Dict[Tuple[str, str], Dict[str, Any]] = {}
         self.fail_downloads: set[Tuple[str, str]] = set()
+        self.fail_download_after_bytes: Dict[Tuple[str, str], int] = {}
         self.fail_list_prefixes: set[Tuple[str, str]] = set()
         self.download_count = 0
+        self.bytes_streamed = 0
         self.list_page_count = 0
         self.auth_ok = True
         self.page_size_override: Optional[int] = None
+        self.chunk_size = CHUNK
 
     def put(
         self,
@@ -447,7 +513,14 @@ class FakeStorageClient:
         ps = self.page_size_override or page_size
         return list_bucket_recursive(self, bucket, page_size=ps)
 
-    def download(self, bucket: str, key: str) -> bytes:
+    def download_stream(
+        self,
+        bucket: str,
+        key: str,
+        *,
+        max_bytes: int,
+        on_chunk: Callable[[int], None],
+    ) -> bytes:
         if not self.auth_ok:
             raise PermissionError("auth failed")
         if (bucket, key) in self.fail_downloads:
@@ -456,7 +529,39 @@ class FakeStorageClient:
         obj = self._objs.get((bucket, key))
         if obj is None:
             raise FileNotFoundError(f"missing {bucket}/{key_fingerprint(key)}")
-        return obj["data"]
+        data: bytes = obj["data"]
+        fail_after = self.fail_download_after_bytes.get((bucket, key))
+        offset = 0
+
+        def read_exact(n: int) -> bytes:
+            nonlocal offset
+            if fail_after is not None and offset >= fail_after:
+                raise ConnectionError("injected mid-stream failure")
+            if offset >= len(data):
+                return b""
+            take = min(n, len(data) - offset, self.chunk_size)
+            if fail_after is not None:
+                take = min(take, max(0, fail_after - offset))
+                if take <= 0:
+                    raise ConnectionError("injected mid-stream failure")
+            chunk = data[offset : offset + take]
+            offset += take
+            self.bytes_streamed += len(chunk)
+            return chunk
+
+        # Sin Content-Length forzado: las pruebas ejercen el corte mid-stream.
+        # El cliente HTTP real sí usa Content-Length cuando el servidor lo envía.
+        return read_bounded_chunks(
+            read_exact,
+            max_bytes=max_bytes,
+            on_chunk=on_chunk,
+            content_length=None,
+        )
+
+    def download(self, bucket: str, key: str) -> bytes:
+        return self.download_stream(
+            bucket, key, max_bytes=DEFAULT_MAX_MONTH_BYTES, on_chunk=lambda _n: None
+        )
 
 
 class HttpSimulatedStorage:
@@ -495,8 +600,22 @@ class HttpSimulatedStorage:
     ) -> List[Dict[str, Any]]:
         return self.inner.list_page(bucket, prefix, limit=limit, offset=offset)
 
+    def download_stream(
+        self,
+        bucket: str,
+        key: str,
+        *,
+        max_bytes: int,
+        on_chunk: Callable[[int], None],
+    ) -> bytes:
+        # Simula wire HTTP pero reutiliza el stream acotado del fake
+        self.requests.append(("GET", f"/storage/v1/object/{bucket}/…"))
+        return self.fake.download_stream(bucket, key, max_bytes=max_bytes, on_chunk=on_chunk)
+
     def download(self, bucket: str, key: str) -> bytes:
-        return self.inner.download(bucket, key)
+        return self.download_stream(
+            bucket, key, max_bytes=DEFAULT_MAX_MONTH_BYTES, on_chunk=lambda _n: None
+        )
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -528,13 +647,7 @@ class ReadOnlySupabaseClient:
         self._opener = opener if opener is not None else _build_no_redirect_opener()
 
     def _headers(self) -> Dict[str, str]:
-        # Preferencia docs: sb_secret_ en apikey; Authorization Bearer sigue soportado
-        return {
-            "Authorization": f"Bearer {self._secret}",
-            "apikey": self._secret,
-            "Content-Type": "application/json",
-            "User-Agent": "MyCar-SupabaseStorageBackup/1.0",
-        }
+        return build_auth_headers(self._secret)
 
     def _assert_safe(self, method: str, path: str) -> None:
         m = method.upper()
@@ -596,11 +709,62 @@ class ReadOnlySupabaseClient:
             raise InventoryError("unexpected list payload")
         return items
 
-    def download(self, bucket: str, key: str) -> bytes:
+    def download_stream(
+        self,
+        bucket: str,
+        key: str,
+        *,
+        max_bytes: int,
+        on_chunk: Callable[[int], None],
+    ) -> bytes:
         if bucket not in self.allowed_buckets:
             raise PermissionError("bucket not allowed")
         parts = "/".join(urllib.parse.quote(p, safe="") for p in key.split("/"))
-        return self._request("GET", f"/storage/v1/object/{bucket}/{parts}")
+        path = f"/storage/v1/object/{bucket}/{parts}"
+        self._assert_safe("GET", path)
+        url = f"{self.base_url}{path}"
+        if not url.lower().startswith("https://"):
+            raise PermissionError("refusing non-https request")
+        req = urllib.request.Request(url, method="GET", headers=self._headers())
+        try:
+            with self._opener.open(req, timeout=120) as resp:
+                code = getattr(resp, "status", None) or resp.getcode()
+                if code and 300 <= int(code) < 400:
+                    raise PermissionError(f"redirect status blocked http_{code}")
+                cl_raw = resp.headers.get("Content-Length")
+                content_length: Optional[int] = None
+                if cl_raw is not None and str(cl_raw).strip() != "":
+                    try:
+                        content_length = int(cl_raw)
+                    except ValueError:
+                        content_length = None
+                if content_length is not None and content_length > max_bytes:
+                    raise EgressLimitError("content-length exceeds remaining budget")
+
+                def read_exact(n: int) -> bytes:
+                    return resp.read(n)
+
+                return read_bounded_chunks(
+                    read_exact,
+                    max_bytes=max_bytes,
+                    on_chunk=on_chunk,
+                    content_length=content_length,
+                )
+        except EgressLimitError:
+            raise
+        except urllib.error.HTTPError as e:
+            if 300 <= int(e.code) < 400:
+                raise PermissionError(f"redirect blocked http_{e.code}") from None
+            raise RuntimeError(f"http_{e.code}") from None
+        except PermissionError:
+            raise
+        except urllib.error.URLError as e:
+            raise ConnectionError(redact_msg(str(e.reason))) from None
+
+    def download(self, bucket: str, key: str) -> bytes:
+        return self.download_stream(
+            bucket, key, max_bytes=DEFAULT_MAX_MONTH_BYTES, on_chunk=lambda _n: None
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -873,34 +1037,44 @@ class StorageBackupEngine:
         last_err: Optional[BaseException] = None
         declared = meta.declared_size
         for attempt in range(1, self.max_retries + 1):
-            rem = self.meter.remaining()
-            if rem <= 0:
+            rem_at_start = self.meter.remaining()
+            if rem_at_start <= 0:
                 self.meter.paused = True
                 self.meter.save()
                 raise EgressLimitError("egress limit reached")
-            if declared is not None and declared > rem:
+            if declared is not None and declared > rem_at_start:
                 self.meter.paused = True
                 self.meter.save()
                 raise EgressLimitError("declared size exceeds remaining quota")
+
+            received = [0]
+
+            def on_chunk(n: int) -> None:
+                received[0] += n
+                self.meter.record(n)
+
             try:
-                data = self.client.download(meta.bucket, meta.key)
-                transferred = len(data)
-                if transferred > rem:
-                    # Metadato mentiroso / tamaño desconocido: contabilizar y rechazar
-                    self.meter.record(transferred)
-                    self.meter.paused = True
-                    raise EgressLimitError(
-                        f"actual transfer {transferred} exceeds remaining {rem}"
-                    )
-                self.meter.record(transferred)
-                return data
+                return self.client.download_stream(
+                    meta.bucket,
+                    meta.key,
+                    max_bytes=rem_at_start,
+                    on_chunk=on_chunk,
+                )
             except EgressLimitError:
+                self.meter.paused = True
+                self.meter.save()
                 raise
             except Exception as e:  # noqa: BLE001
                 last_err = e
-                # Fallos/reintentos: contar tamaño declarado (o 1 si desconocido)
-                charge = declared if declared is not None else 1
-                self.meter.record(charge)
+                # Parciales ya contabilizados vía on_chunk. Si no hubo cuerpo:
+                # cargo conservador (declarado o UNKNOWN_SIZE_FAIL_CHARGE), nunca 1 byte.
+                if received[0] == 0:
+                    if declared is not None:
+                        charge = min(declared, rem_at_start)
+                    else:
+                        charge = min(UNKNOWN_SIZE_FAIL_CHARGE, rem_at_start)
+                    if charge > 0:
+                        self.meter.record(charge)
                 if attempt >= self.max_retries:
                     break
         assert last_err is not None

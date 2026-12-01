@@ -549,6 +549,82 @@ class SupabaseStorageBackupTests(unittest.TestCase):
         self.assertEqual(objs[0].key, "perfil/1/a.jpg")
 
 
+    def test_33_chunked_download_stops_within_budget(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.chunk_size = 100
+            # Metadato subdeclara size para entrar al stream (no abortar solo por declared)
+            fake.put(BUCKET_F, "perfil/1/big.jpg", b"Q" * 5000, size_override=100)
+            eng = _engine(vault, fake, max_run_bytes=1000, max_month_bytes=10_000_000)
+            log = eng.run(stamp="20261130_120000")
+            self.assertEqual(log["status"], "paused_egress")
+            self.assertFalse(list((vault / "objects").rglob("*.age")))
+            self.assertLessEqual(log["egress_run_bytes"], 1000 + m.CHUNK)
+            self.assertGreaterEqual(log["egress_run_bytes"], 1000)
+            self.assertLess(fake.bytes_streamed, 5000)
+
+    def test_34_partial_midstream_failure_counts_real_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            fake.chunk_size = 50
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"P" * 500)
+            fake.fail_download_after_bytes[(BUCKET_F, "perfil/1/a.jpg")] = 120
+            eng = _engine(vault, fake, max_retries=1, max_run_bytes=10_000_000)
+            log = eng.run(stamp="20261130_120000")
+            self.assertEqual(log["status"], "partial_failure")
+            self.assertGreaterEqual(log["egress_run_bytes"], 100)
+            self.assertLess(log["egress_run_bytes"], 500)
+
+    def test_35_unknown_size_failure_conservative_charge(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            fake = m.FakeStorageClient()
+            # size desconocido en metadatos (None) vía override negativo → None en inventory
+            fake.put(BUCKET_F, "perfil/1/a.jpg", b"U" * 50, size_override=-1)
+            # Forzar size None: el put con -1 se convierte en int -1 → declared_size None
+            # Ajustar objeto para metadata size None en list
+            key = "perfil/1/a.jpg"
+            fake._objs[(BUCKET_F, key)]["size"] = None  # type: ignore[assignment]
+            fake.fail_downloads.add((BUCKET_F, key))
+            eng = _engine(vault, fake, max_retries=1, max_run_bytes=10_000_000)
+            log = eng.run(stamp="20261130_120000")
+            self.assertEqual(log["status"], "partial_failure")
+            self.assertGreaterEqual(log["egress_run_bytes"], m.UNKNOWN_SIZE_FAIL_CHARGE)
+            self.assertNotEqual(log["egress_run_bytes"], 1)
+
+    def test_36_auth_headers_sb_secret_vs_jwt(self) -> None:
+        secret_hdrs = m.build_auth_headers("sb_secret_testdummyvalue0000000000000000")
+        self.assertIn("apikey", secret_hdrs)
+        self.assertNotIn("Authorization", secret_hdrs)
+        jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aaa.bbb"
+        jwt_hdrs = m.build_auth_headers(jwt)
+        self.assertEqual(jwt_hdrs.get("Authorization"), f"Bearer {jwt}")
+        self.assertEqual(jwt_hdrs.get("apikey"), jwt)
+        client_secret = m.ReadOnlySupabaseClient(
+            "https://lab.supabase.co",
+            "sb_secret_testdummyvalue0000000000000000",
+            [BUCKET_F],
+        )
+        self.assertNotIn("Authorization", client_secret._headers())
+        client_jwt = m.ReadOnlySupabaseClient("https://lab.supabase.co", jwt, [BUCKET_F])
+        self.assertTrue(client_jwt._headers()["Authorization"].startswith("Bearer eyJ"))
+
+    def test_37_content_length_precheck_no_body_read(self) -> None:
+        reads = {"n": 0}
+
+        def read_exact(n: int) -> bytes:
+            reads["n"] += 1
+            return b"X" * n
+
+        with self.assertRaises(m.EgressLimitError):
+            m.read_bounded_chunks(
+                read_exact, max_bytes=100, on_chunk=lambda _n: None, content_length=5000
+            )
+        self.assertEqual(reads["n"], 0)
+
+
 @unittest.skipUnless(m.age_available(), "age CLI not installed")
 class AgeLabTests(unittest.TestCase):
     def test_age_roundtrip_lab_keys_only(self) -> None:

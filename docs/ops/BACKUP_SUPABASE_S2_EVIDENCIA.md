@@ -6,7 +6,7 @@ Comando:
 py -3 scripts/ops/test_supabase_storage_backup.py -v
 ```
 
-Resultado: **Ran 33 tests … OK** (incluye `AgeLabTests` con `age-keygen` de laboratorio)
+Resultado: **Ran 38 tests … OK** (incluye `AgeLabTests` + chunked download / headers)
 
 | Área | Casos | Resultado |
 |---|---|---|
@@ -16,6 +16,7 @@ Resultado: **Ran 33 tests … OK** (incluye `AgeLabTests` con `age-keygen` de la
 | Seguridad URL (28–29) | HTTPS only, host allow, redirect block | OK |
 | Egress endurecido (30–31) | size mentiroso, persistencia meter | OK |
 | Age lab | roundtrip cifrado/restore con claves temporales | OK |
+| Chunked / headers (33–37) | budget mid-stream, parcial real, cargo desconocido, sb_secret vs JWT, Content-Length | OK |
 
 CI workflow: `mycar-supabase-storage-backup.yml` (sin secretos prod).
 
