@@ -115,31 +115,32 @@ public class NotificacionInternaService {
                     refresco.destino(),
                     refresco.idAlerta(),
                     refresco.idVehiculo());
-            OperacionCriticaLogger.info("notificaciones", "RF46", "marcar notificación leída",
+            // Catálogo oficial: RF47 = marcar leída (RF46 = consultar bandeja, solo lectura).
+            OperacionCriticaLogger.info("notificaciones", "RF47", "marcar notificación leída",
                     "Notificación marcada como leída",
                     IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
             return resp;
         } catch (RuntimeException ex) {
-            OperacionCriticaLogger.error("notificaciones", "RF46", "marcar notificación leída",
+            OperacionCriticaLogger.error("notificaciones", "RF47", "marcar notificación leída",
                     "No se pudo marcar la notificación como leída",
                     IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
             throw ex;
         }
     }
 
-    /** RF46 — idempotente: solo filas propias no leídas del usuario autenticado. */
+    /** RF47 — idempotente: solo filas propias no leídas del usuario autenticado. */
     @Transactional
     public ContratoNotificaciones.LeerTodasResponse marcarTodasLeidas(long usuario) {
         try {
             int marcadas = dao.marcarTodasLeidas(usuario);
             var resp = new ContratoNotificaciones.LeerTodasResponse(
                     marcadas, dao.contarNoLeidas(usuario), dao.contarLeidas(usuario));
-            OperacionCriticaLogger.info("notificaciones", "RF46", "marcar todas leídas",
+            OperacionCriticaLogger.info("notificaciones", "RF47", "marcar todas leídas",
                     "Bandeja marcada en bloque (" + marcadas + " filas)",
                     IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
             return resp;
         } catch (RuntimeException ex) {
-            OperacionCriticaLogger.error("notificaciones", "RF46", "marcar todas leídas",
+            OperacionCriticaLogger.error("notificaciones", "RF47", "marcar todas leídas",
                     "No se pudo marcar todas como leídas",
                     IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
             throw ex;

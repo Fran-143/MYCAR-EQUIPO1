@@ -59,14 +59,14 @@ class OperacionCriticaLoggerTest {
     void infoEstableceMdcOperacionSinPisarCorrelation() {
         OperacionCriticaLogger.info(
                 "notificaciones",
-                "RF46",
+                "RF47",
                 "marcar notificación leída",
                 "ok",
                 "usr-1",
                 OperacionCriticaLogger.Resultado.OK);
 
         ILoggingEvent ev = appender.list.get(0);
-        assertEquals("RF46", ev.getMDCPropertyMap().get("rf"));
+        assertEquals("RF47", ev.getMDCPropertyMap().get("rf"));
         assertEquals("marcar notificación leída", ev.getMDCPropertyMap().get("operacion"));
         assertEquals("OK", ev.getMDCPropertyMap().get("resultado"));
         assertEquals("corr-test-1", MDC.get("correlationId"));

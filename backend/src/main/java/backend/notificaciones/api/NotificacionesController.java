@@ -49,7 +49,7 @@ public class NotificacionesController {
         return servicio.marcarLeida(usuario(auth), idNotificacion);
     }
 
-    /** RF46 — leer todas las propias; autenticado e aislado por propietario. */
+    /** RF47 — leer todas las propias; autenticado e aislado por propietario. */
     @PostMapping("/leer-todas")
     public ContratoNotificaciones.LeerTodasResponse leerTodas(Authentication auth) {
         return servicio.marcarTodasLeidas(usuario(auth));
