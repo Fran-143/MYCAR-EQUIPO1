@@ -56,6 +56,11 @@ public class TallerJdbcDao implements TallerDao {
                     ORDER BY t.favorito DESC, lower(t.nombre), t.id_taller
                     """.formatted(COLS_T), this::map, idUsuario);
         }
+        // ORDER BY no puede usar lower(nombre): con JOIN es ambiguo (t.nombre vs g.nombre) y tumba el API.
+        String ordenNombreAdmin = """
+                lower(CASE WHEN t.origen = 'ASOCIADO' AND g.nombre IS NOT NULL
+                           THEN g.nombre ELSE t.nombre END)
+                """;
         if ("ASOCIADO".equals(origen)) {
             return jdbc.query("""
                     SELECT %s FROM mycar.taller t
@@ -63,8 +68,8 @@ public class TallerJdbcDao implements TallerDao {
                     WHERE t.id_usuario = ? AND t.estado = 'ACTIVO' AND t.origen = 'ASOCIADO'
                       AND g.estado = 'ACTIVO'
                       AND (COALESCE(g.es_demo, false) = false OR ?)
-                    ORDER BY t.favorito DESC, lower(nombre), t.id_taller
-                    """.formatted(COLS_T_ADMIN), this::map, idUsuario, verDemo);
+                    ORDER BY t.favorito DESC, %s, t.id_taller
+                    """.formatted(COLS_T_ADMIN, ordenNombreAdmin), this::map, idUsuario, verDemo);
         }
         return jdbc.query("""
                 SELECT %s FROM mycar.taller t
@@ -78,8 +83,8 @@ public class TallerJdbcDao implements TallerDao {
                       AND (COALESCE(g.es_demo, false) = false OR ?)
                     )
                   )
-                ORDER BY t.favorito DESC, lower(nombre), t.id_taller
-                """.formatted(COLS_T_ADMIN), this::map, idUsuario, verDemo);
+                ORDER BY t.favorito DESC, %s, t.id_taller
+                """.formatted(COLS_T_ADMIN, ordenNombreAdmin), this::map, idUsuario, verDemo);
     }
 
     @Override
