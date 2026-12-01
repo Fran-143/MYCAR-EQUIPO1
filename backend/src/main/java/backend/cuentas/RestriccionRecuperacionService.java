@@ -137,10 +137,11 @@ public class RestriccionRecuperacionService {
     }
 
     private void ensureRow(long userId, Instant now) {
+        // PK real en Neon: (id_usuario, finalidad) — ON CONFLICT (id_usuario) solo provoca 500.
         jdbc.update("""
                 INSERT INTO mycar.restriccion_recuperacion(id_usuario, finalidad, actualizado_utc)
                 VALUES (?,'RECUPERAR_CONTRASENA',?)
-                ON CONFLICT (id_usuario) DO NOTHING
+                ON CONFLICT (id_usuario, finalidad) DO NOTHING
                 """, userId, utc(now));
     }
 
