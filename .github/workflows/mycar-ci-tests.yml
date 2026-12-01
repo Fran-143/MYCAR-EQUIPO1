@@ -1,0 +1,77 @@
+name: MyCar CI — pruebas obligatorias
+
+# Independiente de workflows de respaldo Neon/Supabase (no los modifica).
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "android/**"
+      - ".github/workflows/mycar-ci-tests.yml"
+  push:
+    branches: [main, "cierre/**", "fix/**", "deploy/**"]
+    paths:
+      - "backend/**"
+      - "android/**"
+      - ".github/workflows/mycar-ci-tests.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mycar-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-unit:
+    name: Backend unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Maven test (fallar si hay failures/errors)
+        run: mvn -B test
+      - name: Surefire summary
+        if: always()
+        run: |
+          echo "=== Surefire ==="
+          find target/surefire-reports -name '*.txt' -print0 2>/dev/null | head -z -n 5 | xargs -0 -r tail -n 20 || true
+
+  android-unit:
+    name: Android unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Gradle unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon
+      - name: Fail if any XML reports failures/errors
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          fails = errs = tests = 0
+          for path in glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"):
+              root = ET.parse(path).getroot()
+              tests += int(root.attrib.get("tests", 0))
+              fails += int(root.attrib.get("failures", 0))
+              errs += int(root.attrib.get("errors", 0))
+          print(f"tests={tests} failures={fails} errors={errs}")
+          if fails or errs:
+              sys.exit(1)
+          PY
