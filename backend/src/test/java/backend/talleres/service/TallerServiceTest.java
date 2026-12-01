@@ -140,11 +140,25 @@ class TallerServiceTest {
         var g = new TallerGlobal(9, "OFICIAL", "999111222", null, "LIMA", true, true, "ACTIVO", false);
         when(dao.listarGlobalesActivos(eq(7L), isNull(), anyLong())).thenReturn(List.of(g));
         when(dao.existeVinculoAsociadoAlgunaVez(7, 9)).thenReturn(false);
+        when(dao.existeNombreActivo(7, "OFICIAL", 0)).thenReturn(false);
         when(dao.insertarAsociado(7, 9, "OFICIAL", "999111222", null, "LIMA", true, true))
                 .thenReturn(asociado(30, 9));
         when(dao.listarActivos(7, "TODOS")).thenReturn(List.of(asociado(30, 9)));
         assertEquals(1, servicio.listar(7).talleres().size());
         verify(dao).insertarAsociado(7, 9, "OFICIAL", "999111222", null, "LIMA", true, true);
+    }
+
+    @Test void listarAsociaAunqueNombreManualChoque() {
+        var g = new TallerGlobal(9, "CENTRO", null, null, null, false, false, "ACTIVO", false);
+        when(dao.listarGlobalesActivos(eq(7L), isNull(), anyLong())).thenReturn(List.of(g));
+        when(dao.existeVinculoAsociadoAlgunaVez(7, 9)).thenReturn(false);
+        when(dao.existeNombreActivo(7, "CENTRO", 0)).thenReturn(true);
+        when(dao.existeNombreActivo(7, "CENTRO (2)", 0)).thenReturn(false);
+        when(dao.insertarAsociado(7, 9, "CENTRO (2)", null, null, null, false, false))
+                .thenReturn(asociado(31, 9));
+        when(dao.listarActivos(7, "TODOS")).thenReturn(List.of(asociado(31, 9)));
+        assertEquals(1, servicio.listar(7).talleres().size());
+        verify(dao).insertarAsociado(7, 9, "CENTRO (2)", null, null, null, false, false);
     }
 
     @Test void exigirActivoPropioNullEsSinTaller() {

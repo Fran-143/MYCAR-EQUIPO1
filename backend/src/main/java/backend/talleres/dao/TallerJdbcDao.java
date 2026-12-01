@@ -22,21 +22,42 @@ public class TallerJdbcDao implements TallerDao {
 
     public TallerJdbcDao(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    private static final String COLS_T = """
+            t.id_taller, t.id_usuario, t.nombre, t.telefono, t.correo, t.direccion, t.notas,
+            t.estado, t.favorito, t.version_fila, t.creado_utc, t.origen, t.tiene_whatsapp,
+            t.contacto_autorizado, t.id_taller_global
+            """;
+
     @Override
     public List<Taller> listarActivos(long idUsuario, String filtroOrigen) {
         String origen = filtroOrigen == null ? "TODOS" : filtroOrigen.trim().toUpperCase();
-        if ("MANUAL".equals(origen) || "ASOCIADO".equals(origen)) {
+        // ASOCIADO solo si su ficha global sigue ACTIVA (lo que registra el admin).
+        if ("MANUAL".equals(origen)) {
             return jdbc.query("""
-                    SELECT %s FROM mycar.taller
-                    WHERE id_usuario = ? AND estado = 'ACTIVO' AND origen = ?
-                    ORDER BY favorito DESC, lower(nombre), id_taller
-                    """.formatted(COLS), this::map, idUsuario, origen);
+                    SELECT %s FROM mycar.taller t
+                    WHERE t.id_usuario = ? AND t.estado = 'ACTIVO' AND t.origen = 'MANUAL'
+                    ORDER BY t.favorito DESC, lower(t.nombre), t.id_taller
+                    """.formatted(COLS_T), this::map, idUsuario);
+        }
+        if ("ASOCIADO".equals(origen)) {
+            return jdbc.query("""
+                    SELECT %s FROM mycar.taller t
+                    JOIN mycar.taller_global g ON g.id_taller_global = t.id_taller_global
+                    WHERE t.id_usuario = ? AND t.estado = 'ACTIVO' AND t.origen = 'ASOCIADO'
+                      AND g.estado = 'ACTIVO'
+                    ORDER BY t.favorito DESC, lower(t.nombre), t.id_taller
+                    """.formatted(COLS_T), this::map, idUsuario);
         }
         return jdbc.query("""
-                SELECT %s FROM mycar.taller
-                WHERE id_usuario = ? AND estado = 'ACTIVO'
-                ORDER BY favorito DESC, lower(nombre), id_taller
-                """.formatted(COLS), this::map, idUsuario);
+                SELECT %s FROM mycar.taller t
+                LEFT JOIN mycar.taller_global g ON g.id_taller_global = t.id_taller_global
+                WHERE t.id_usuario = ? AND t.estado = 'ACTIVO'
+                  AND (
+                    t.origen = 'MANUAL'
+                    OR (t.origen = 'ASOCIADO' AND g.estado = 'ACTIVO')
+                  )
+                ORDER BY t.favorito DESC, lower(t.nombre), t.id_taller
+                """.formatted(COLS_T), this::map, idUsuario);
     }
 
     @Override

@@ -15,22 +15,39 @@ import backend.monitoreo.OperacionCriticaLogger;
 import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class TallerService {
     private final TallerDao dao;
     private final ValidadorTaller validador;
     private final long idUsuarioPilotoDemo;
+    private final TransactionTemplate txNueva;
 
     public TallerService(
             TallerDao dao,
             ValidadorTaller validador,
-            @Value("${mycar.taller-piloto.usuario-id:0}") long idUsuarioPilotoDemo) {
+            @Value("${mycar.taller-piloto.usuario-id:0}") long idUsuarioPilotoDemo,
+            @Nullable PlatformTransactionManager transactionManager) {
         this.dao = dao;
         this.validador = validador;
         this.idUsuarioPilotoDemo = idUsuarioPilotoDemo;
+        if (transactionManager == null) {
+            this.txNueva = null;
+        } else {
+            this.txNueva = new TransactionTemplate(transactionManager);
+            this.txNueva.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        }
+    }
+
+    /** Compat tests unitarios sin PlatformTransactionManager. */
+    public TallerService(TallerDao dao, ValidadorTaller validador, long idUsuarioPilotoDemo) {
+        this(dao, validador, idUsuarioPilotoDemo, null);
     }
 
     @Transactional
@@ -178,21 +195,65 @@ public class TallerService {
         }
     }
 
-    /** Copia a Mis talleres los oficiales del admin que el usuario aún no tiene (ni retiró). */
+    /**
+     * Copia a Mis talleres los oficiales ACTIVO del admin que el usuario aún no tiene.
+     * Cada alta va en TX nueva: un choque de nombre no tumba el listado completo.
+     */
     private void asegurarAsociadosDesdeCatalogo(long idUsuario) {
         for (var global : dao.listarGlobalesActivos(idUsuario, null, idUsuarioPilotoDemo)) {
-            if (dao.existeVinculoAsociadoAlgunaVez(idUsuario, global.idTallerGlobal())) {
-                continue;
-            }
-            try {
-                dao.insertarAsociado(
-                        idUsuario, global.idTallerGlobal(), global.nombre(), global.telefono(),
-                        global.correo(), global.direccion(), global.tieneWhatsapp(),
-                        global.contactoAutorizado());
-            } catch (DataIntegrityViolationException ignored) {
-                // Carrera con otro request o vínculo concurrente.
+            Runnable alta = () -> vincularOficialSiFalta(idUsuario, global);
+            if (txNueva != null) {
+                try {
+                    txNueva.executeWithoutResult(status -> alta.run());
+                } catch (RuntimeException ignored) {
+                    // No bloquear Mis talleres por un oficial conflictivo.
+                }
+            } else {
+                try {
+                    alta.run();
+                } catch (RuntimeException ignored) {
+                    // Tests / sin gestor de TX.
+                }
             }
         }
+    }
+
+    private void vincularOficialSiFalta(long idUsuario, TallerGlobal global) {
+        if (dao.existeVinculoAsociadoAlgunaVez(idUsuario, global.idTallerGlobal())) {
+            return;
+        }
+        String nombre = global.nombre() == null ? "" : global.nombre().trim();
+        if (nombre.isBlank()) {
+            return;
+        }
+        if (dao.existeNombreActivo(idUsuario, nombre, 0)) {
+            nombre = nombreUnicoAsociado(idUsuario, nombre);
+        }
+        try {
+            dao.insertarAsociado(
+                    idUsuario, global.idTallerGlobal(), nombre, global.telefono(),
+                    global.correo(), global.direccion(), global.tieneWhatsapp(),
+                    global.contactoAutorizado());
+        } catch (DataIntegrityViolationException ex) {
+            if (!dao.existeVinculoAsociadoActivo(idUsuario, global.idTallerGlobal())) {
+                throw ex;
+            }
+        }
+    }
+
+    private String nombreUnicoAsociado(long idUsuario, String base) {
+        for (int i = 2; i <= 99; i++) {
+            String sufijo = " (" + i + ")";
+            int maxBase = Math.max(1, 140 - sufijo.codePointCount(0, sufijo.length()));
+            String recortado = base.codePointCount(0, base.length()) <= maxBase
+                    ? base
+                    : base.substring(0, base.offsetByCodePoints(0, maxBase));
+            String candidato = recortado + sufijo;
+            if (!dao.existeNombreActivo(idUsuario, candidato, 0)) {
+                return candidato;
+            }
+        }
+        return (base.length() > 120 ? base.substring(0, 120) : base) + " MYCAR";
     }
 
     /** RF34 — solo MANUAL. */
