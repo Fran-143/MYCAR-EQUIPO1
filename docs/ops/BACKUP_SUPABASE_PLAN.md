@@ -35,28 +35,17 @@ El **pg_dump semanal de Neon recupera las claves y metadatos** (content_type, ta
 
 Escenario: restaurar solo Neon en Postgres desechable → la app “sabe” qué keys existían, pero `storage.from(bucket).download(key)` fallará si el objeto ya no está en Supabase.
 
-## Propuesta (sin implementar aquí)
+## Estado por fases
 
-Fase S0 — inventario (solo metadatos, sin descargar blobs)
+| Fase | Estado | Doc |
+|---|---|---|
+| S0 inventario código | Hecho | `BACKUP_SUPABASE_DISENO_S0_S1.md` |
+| S1 diseño local 4+1 | Aprobado | idem |
+| S2 scripts + pruebas sintéticas | Hecho (tarea OFF, sin datos reales) | `BACKUP_SUPABASE_S2.md` |
+| S3 restore drill lab | Pendiente autorización | — |
 
-1. Listar buckets privados reales en el proyecto Supabase (dashboard).
-2. Contar objetos y tamaño aproximado (dashboard o API service role en entorno controlado).
-3. Confirmar que prod usa los nombres `mycar-fotos-privadas` / `mycar-documentos-privados`.
-
-Fase S1 — snapshot cifrado off-site (diseño)
-
-1. Job **separado** (no mezclar con `mycar-backup-neon`) con autorización explícita.
-2. Usar service role **solo lectura** Storage, scoped si es posible.
-3. Exportar objetos a tarball o mirror S3/R2 **cifrado** (age o SSE-C), prefijos `fotos/` y `documentos/`.
-4. Retención propia (p.ej. 2 semanales + 1 mensual) — **bucket distinto** del de dumps SQL.
-5. Evidence: conteo de objetos, bytes totales, SHA del manifiesto — **sin** nombres de archivo de usuario en logs públicos.
-6. Dry-run y off por defecto; sin crear buckets de pago sin OK.
-
-Fase S2 — restore drill
-
-1. Restaurar Neon en Postgres desechable.
-2. Restaurar un **subconjunto sintético** de objetos a un bucket de laboratorio.
-3. Verificar que keys de DB resuelven; no usar datos reales de usuarios en demos públicas.
+Vault: `C:\Proyectos\MyCarSecure\SupabaseStorage\` (sin R2; costo $0).  
+Task: `MyCar-SupabaseBackup-Sync` domingo 12:00 — **desactivada** hasta OK.
 
 ## Restricciones
 

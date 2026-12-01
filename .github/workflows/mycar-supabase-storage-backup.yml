@@ -1,0 +1,65 @@
+# CI independiente: backup Supabase Storage (solo sintéticos / age de laboratorio).
+# No usa secretos de producción, no descarga blobs reales, no toca Neon ni R2.
+name: mycar-supabase-storage-backup
+
+on:
+  pull_request:
+    paths:
+      - "scripts/ops/supabase_storage_backup.py"
+      - "scripts/ops/test_supabase_storage_backup.py"
+      - "scripts/ops/sync_supabase_storage_backup.ps1"
+      - "scripts/ops/register_supabase_storage_task.ps1"
+      - "scripts/ops/store_supabase_backup_credential.ps1"
+      - "docs/ops/BACKUP_SUPABASE*.md"
+      - ".github/workflows/mycar-supabase-storage-backup.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/ops/supabase_storage_backup.py"
+      - "scripts/ops/test_supabase_storage_backup.py"
+      - ".github/workflows/mycar-supabase-storage-backup.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mycar-supabase-storage-backup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install age (lab crypto)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/age.tgz \
+            "https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz"
+          tar -xzf /tmp/age.tgz -C /tmp
+          sudo mv /tmp/age/age /tmp/age/age-keygen /usr/local/bin/
+          age --version
+          command -v age-keygen
+
+      - name: Run synthetic + age lab tests
+        run: |
+          set -euo pipefail
+          python3 scripts/ops/test_supabase_storage_backup.py -v
+
+      - name: Refuse real mode without flag
+        run: |
+          set -euo pipefail
+          set +e
+          python3 scripts/ops/supabase_storage_backup.py --vault-root /tmp/mycar-sb-refuse
+          rc=$?
+          set -e
+          test "$rc" -eq 2
