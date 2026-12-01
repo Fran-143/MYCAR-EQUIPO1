@@ -29,6 +29,8 @@ public class TalleresAdminSecurityConfiguration {
                         .hasAuthority("ROLE_TALLER_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/rf34/admin/talleres-globales/*/reactivar")
                         .hasAuthority("ROLE_TALLER_ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/rf34/admin/talleres-globales/*")
+                        .hasAuthority("ROLE_TALLER_ADMIN")
                         .anyRequest().denyAll())
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)

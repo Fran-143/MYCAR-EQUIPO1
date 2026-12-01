@@ -150,6 +150,12 @@ public class AdminCatalogosController {
         return ok(talleres.reactivar(p.userId(), id));
     }
 
+    @DeleteMapping(path = "/talleres-globales/{id}", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> eliminarTaller(Authentication auth, @PathVariable long id) {
+        var p = guard.exigir(principal(auth));
+        return ok(talleres.eliminar(p.userId(), id));
+    }
+
     private static ResponseEntity<Map<String, Object>> ok(Map<String, Object> body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

@@ -100,6 +100,23 @@ public class TallerGlobalAdminService {
         return dao.toMap(fila);
     }
 
+    @Transactional
+    public Map<String, Object> eliminar(long idAdmin, long id) {
+        TallerFila actual = dao.porId(id)
+                .orElseThrow(() -> CatalogoException.notFound("Taller global no encontrado."));
+        String nombre = actual.nombre();
+        try {
+            dao.eliminar(id);
+        } catch (DataIntegrityViolationException ex) {
+            throw CatalogoException.conflict(
+                    "No se pudo eliminar el taller: tiene dependencias que no se pueden liberar.");
+        } catch (IllegalStateException ex) {
+            throw CatalogoException.notFound("Taller global no encontrado.");
+        }
+        auditoria.registrar("TALLER_GLOBAL", id, "ELIMINAR", nombre, null, idAdmin, "OK");
+        return Map.of("id", id, "eliminado", true, "nombre", nombre == null ? "" : nombre);
+    }
+
     private Campos parseCampos(Map<String, Object> body, boolean nombreObligatorio) {
         if (body == null) throw CatalogoException.validation("Solicitud vacía.");
         String nombre = str(body.get("nombre"));

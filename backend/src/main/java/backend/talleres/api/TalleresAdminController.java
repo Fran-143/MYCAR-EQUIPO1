@@ -61,4 +61,16 @@ public class TalleresAdminController {
         var fila = adminDao.setEstado(id, "ACTIVO", null);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(adminDao.toMap(fila));
     }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/talleres-globales/{id}")
+    public ResponseEntity<Map<String, Object>> eliminar(@PathVariable long id) {
+        var actual = adminDao.porId(id).orElseThrow();
+        String nombre = actual.nombre();
+        adminDao.eliminar(id);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("id", id);
+        body.put("eliminado", true);
+        body.put("nombre", nombre == null ? "" : nombre);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
+    }
 }

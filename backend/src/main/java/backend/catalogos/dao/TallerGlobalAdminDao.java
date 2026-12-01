@@ -144,6 +144,34 @@ public class TallerGlobalAdminDao {
         return porId(id).orElseThrow();
     }
 
+    /** Eliminación definitiva: limpia FKs, borra vínculos ASOCIADO y la ficha global. */
+    public void eliminar(long id) {
+        jdbc.update("""
+                UPDATE mycar.alerta a
+                SET id_taller_contacto = NULL
+                WHERE a.id_taller_contacto IN (
+                  SELECT t.id_taller FROM mycar.taller t
+                  WHERE t.id_taller_global = ? AND t.origen = 'ASOCIADO'
+                )
+                """, id);
+        jdbc.update("""
+                UPDATE mycar.mantenimiento m
+                SET id_taller = NULL
+                WHERE m.id_taller IN (
+                  SELECT t.id_taller FROM mycar.taller t
+                  WHERE t.id_taller_global = ? AND t.origen = 'ASOCIADO'
+                )
+                """, id);
+        jdbc.update("""
+                DELETE FROM mycar.taller
+                WHERE id_taller_global = ? AND origen = 'ASOCIADO'
+                """, id);
+        int n = jdbc.update("DELETE FROM mycar.taller_global WHERE id_taller_global = ?", id);
+        if (n != 1) {
+            throw new IllegalStateException("No se eliminó el taller global " + id);
+        }
+    }
+
     public Map<String, Object> toMap(TallerFila f) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", f.id());
