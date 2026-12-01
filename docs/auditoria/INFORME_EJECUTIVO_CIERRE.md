@@ -2,6 +2,7 @@
 
 **Fecha:** 2026-12-01  
 **Rama:** `cierre/rubrica-estandar-esperado`  
+**Commit auditado:** `3c87b40` (tip de cierre; base previa `e46cfaa`)  
 **Catálogo oficial:** 63 RF (numeración 1–66; ausentes RF26, RF49, RF57)
 
 ---
@@ -76,7 +77,17 @@ Síntesis sin cambio de conteo: 11 IMPLEMENTADO SIN EVIDENCIA, 46 PARCIAL, 2 DEF
 
 **N/E** — 5 pts fuera de alcance.
 
-## 12. Documentos de referencia
+## 12. PR / SHA / APK / GO-NO-GO
+
+| Ítem | Estado |
+|------|--------|
+| SHA tip | `3c87b40` |
+| Commits cierre | `9af4251` → `707f42e` → `04cfb6f` → `3c87b40` |
+| APK candidata | Conservar `dist/MyCar-1.0.36.apk`; **no** promocionar sin autorización |
+| Deploy prod | **NO-GO** automático (comandos listos tras OK humano) |
+| Veredicto técnico | **GO-CONDICIONAL** (~11–12/15); **NO** 15/15 |
+
+## 13. Documentos de referencia
 
 | Documento |
 |-----------|
