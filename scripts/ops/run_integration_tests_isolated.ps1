@@ -85,14 +85,10 @@ Write-Host "BD V26/V27: $DbV26 / $DbV27"
 function Invoke-Flyway([string]$JdbcUrl) {
   Push-Location (Join-Path $Root "backend")
   try {
-    mvn -q -DskipTests org.flywaydb:flyway-maven-plugin:10.22.0:migrate `
+    mvn -B -DskipTests flyway:migrate `
       "-Dflyway.url=$JdbcUrl" `
       "-Dflyway.user=mycar" `
-      "-Dflyway.password=root" `
-      "-Dflyway.schemas=mycar" `
-      "-Dflyway.defaultSchema=mycar" `
-      "-Dflyway.locations=classpath:db/mvp" `
-      "-Dflyway.createSchemas=true" 2>&1 | Select-Object -Last 8
+      "-Dflyway.password=root" 2>&1 | Select-Object -Last 12
   } finally {
     Pop-Location
   }
