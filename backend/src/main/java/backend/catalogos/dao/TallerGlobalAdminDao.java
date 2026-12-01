@@ -116,6 +116,14 @@ public class TallerGlobalAdminDao {
                 SET estado = ?, actualizado_utc = clock_timestamp(), id_actor_ultimo = ?
                 WHERE id_taller_global = ?
                 """, estado, idActor, id);
+        if ("INACTIVO".equalsIgnoreCase(estado)) {
+            // Cascada: deja de mostrarse como Asociado en Mis talleres de todos los usuarios.
+            jdbc.update("""
+                    UPDATE mycar.taller
+                    SET estado = 'INACTIVO', favorito = false, version_fila = version_fila + 1
+                    WHERE id_taller_global = ? AND origen = 'ASOCIADO' AND estado = 'ACTIVO'
+                    """, id);
+        }
         return porId(id).orElseThrow();
     }
 

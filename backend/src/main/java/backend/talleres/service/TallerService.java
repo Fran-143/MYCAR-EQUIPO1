@@ -62,9 +62,11 @@ public class TallerService {
     @Transactional
     public ListaTalleres listar(long idUsuario, String filtroOrigen) {
         exigirUsuario(idUsuario);
-        asegurarAsociadosDesdeCatalogo(idUsuario);
+        reconciliarAsociadosConCatalogo(idUsuario);
         String f = normalizarFiltro(filtroOrigen);
-        return new ListaTalleres(dao.listarActivos(idUsuario, f).stream().map(this::sanitizarTaller).toList());
+        return new ListaTalleres(
+                dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
+                        .map(this::sanitizarTaller).toList());
     }
 
     @Transactional(readOnly = true)
@@ -196,42 +198,61 @@ public class TallerService {
     }
 
     /**
-     * Copia a Mis talleres los oficiales ACTIVO del admin que el usuario aún no tiene.
-     * Cada alta va en TX nueva: un choque de nombre no tumba el listado completo.
+     * Admin = fuente de verdad de asociados:
+     * global ACTIVO → vínculo ACTIVO; global INACTIVO/demo no autorizado → se oculta.
      */
-    private void asegurarAsociadosDesdeCatalogo(long idUsuario) {
+    private void reconciliarAsociadosConCatalogo(long idUsuario) {
+        Runnable baja = () -> dao.inactivarAsociadosObsoletos(idUsuario, idUsuarioPilotoDemo);
+        ejecutarEnTxNueva(baja);
         for (var global : dao.listarGlobalesActivos(idUsuario, null, idUsuarioPilotoDemo)) {
-            Runnable alta = () -> vincularOficialSiFalta(idUsuario, global);
-            if (txNueva != null) {
-                try {
-                    txNueva.executeWithoutResult(status -> alta.run());
-                } catch (RuntimeException ignored) {
-                    // No bloquear Mis talleres por un oficial conflictivo.
-                }
-            } else {
-                try {
-                    alta.run();
-                } catch (RuntimeException ignored) {
-                    // Tests / sin gestor de TX.
-                }
+            ejecutarEnTxNueva(() -> vincularOReactivarOficial(idUsuario, global));
+        }
+    }
+
+    private void ejecutarEnTxNueva(Runnable accion) {
+        if (txNueva != null) {
+            try {
+                txNueva.executeWithoutResult(status -> accion.run());
+            } catch (RuntimeException ignored) {
+                // No tumbar el listado por un oficial conflictivo.
+            }
+        } else {
+            try {
+                accion.run();
+            } catch (RuntimeException ignored) {
+                // Tests / sin gestor de TX.
             }
         }
     }
 
-    private void vincularOficialSiFalta(long idUsuario, TallerGlobal global) {
-        if (dao.existeVinculoAsociadoAlgunaVez(idUsuario, global.idTallerGlobal())) {
+    private void vincularOReactivarOficial(long idUsuario, TallerGlobal global) {
+        if (dao.existeVinculoAsociadoActivo(idUsuario, global.idTallerGlobal())) {
             return;
         }
         String nombre = global.nombre() == null ? "" : global.nombre().trim();
         if (nombre.isBlank()) {
             return;
         }
-        if (dao.existeNombreActivo(idUsuario, nombre, 0)) {
-            nombre = nombreUnicoAsociado(idUsuario, nombre);
+        var previo = dao.vinculoAsociadoCualquierEstado(idUsuario, global.idTallerGlobal());
+        if (previo.isPresent()) {
+            long idExcluir = previo.get().idTaller();
+            String nombreFinal = nombre;
+            if (dao.existeNombreActivo(idUsuario, nombreFinal, idExcluir)) {
+                nombreFinal = nombreUnicoAsociado(idUsuario, nombreFinal);
+            }
+            dao.reactivarAsociado(
+                    idUsuario, idExcluir, nombreFinal, global.telefono(),
+                    global.correo(), global.direccion(), global.tieneWhatsapp(),
+                    global.contactoAutorizado());
+            return;
+        }
+        String nombreAlta = nombre;
+        if (dao.existeNombreActivo(idUsuario, nombreAlta, 0)) {
+            nombreAlta = nombreUnicoAsociado(idUsuario, nombreAlta);
         }
         try {
             dao.insertarAsociado(
-                    idUsuario, global.idTallerGlobal(), nombre, global.telefono(),
+                    idUsuario, global.idTallerGlobal(), nombreAlta, global.telefono(),
                     global.correo(), global.direccion(), global.tieneWhatsapp(),
                     global.contactoAutorizado());
         } catch (DataIntegrityViolationException ex) {

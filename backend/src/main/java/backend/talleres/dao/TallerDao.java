@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TallerDao {
-    List<Taller> listarActivos(long idUsuario, String filtroOrigen);
+    List<Taller> listarActivos(long idUsuario, String filtroOrigen, long idUsuarioPilotoDemo);
 
     Optional<Taller> propio(long idUsuario, long idTaller);
 
@@ -31,12 +31,25 @@ public interface TallerDao {
 
     boolean existeVinculoAsociadoActivo(long idUsuario, long idTallerGlobal);
 
-    /** Incluye vínculos retirados: evita re-asociar un global que el usuario ya descartó. */
+    /** Incluye vínculos retirados. */
     boolean existeVinculoAsociadoAlgunaVez(long idUsuario, long idTallerGlobal);
+
+    Optional<Taller> vinculoAsociadoCualquierEstado(long idUsuario, long idTallerGlobal);
 
     Taller insertarAsociado(long idUsuario, long idTallerGlobal, String nombre, String telefono,
                             String correo, String direccion, boolean tieneWhatsapp,
                             boolean contactoAutorizado);
+
+    /** Reactiva vínculo ASOCIADO y refresca datos desde el global. */
+    boolean reactivarAsociado(long idUsuario, long idTaller, String nombre, String telefono,
+                              String correo, String direccion, boolean tieneWhatsapp,
+                              boolean contactoAutorizado);
+
+    /** Baja lógica de asociados cuyo global no está ACTIVO o es demo no autorizado. */
+    int inactivarAsociadosObsoletos(long idUsuario, long idUsuarioPilotoDemo);
+
+    /** Cascada admin: al desactivar un global, apaga vínculos de todos los usuarios. */
+    int inactivarVinculosPorGlobal(long idTallerGlobal);
 
     boolean actualizarManual(long idUsuario, long idTaller, int versionFila,
                              String nombre, String telefono, String correo,
