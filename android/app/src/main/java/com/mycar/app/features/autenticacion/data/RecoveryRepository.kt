@@ -47,7 +47,16 @@ class RecoveryRepository(private val api: RecoveryApi) {
             "CODIGO_EXPIRADO" -> parsed.mensaje ?: "El código expiró. Solicita uno nuevo."
             "CODIGO_INVALIDO" -> parsed.mensaje ?: "El código no es válido."
             "VALIDACION" -> campos.values.firstOrNull() ?: parsed.mensaje ?: "Revisa los datos ingresados."
-            else -> parsed?.mensaje ?: "No se pudo completar la recuperación."
+            "RECUPERACION_NO_DISPONIBLE" -> parsed.mensaje
+                ?: "No pudimos enviar el correo de recuperación. Intenta de nuevo en unos minutos."
+            "ERROR_INTERNO" -> parsed.mensaje
+                ?: "No se pudo completar la operación. Inténtalo de nuevo."
+            else -> when (response.code()) {
+                408, 504 -> "La solicitud tardó demasiado. Revisa tu conexión e inténtalo de nuevo."
+                502, 503 -> parsed?.mensaje
+                    ?: "El servicio de correo no respondió. Intenta de nuevo en unos minutos."
+                else -> parsed?.mensaje ?: "No se pudo completar la operación. Inténtalo de nuevo."
+            }
         }
         return RecoveryProblem(
             mensaje,

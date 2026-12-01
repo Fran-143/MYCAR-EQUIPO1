@@ -119,6 +119,32 @@ public class OutboxPushService {
                 """, rs -> rs.next() ? rs.getLong(1) : null, usuario, idAlerta);
     }
 
+    /** Resuelve vehículo para deep link (SOAT/detalle). Outbox histórico no guardaba id_vehiculo. */
+    private Long resolverIdVehiculo(OutboxFila f) {
+        if (f.idAlerta() != null) {
+            Long id = jdbc.query("""
+                    SELECT id_vehiculo FROM mycar.alerta WHERE id_alerta = ?
+                    """, rs -> rs.next() ? rs.getLong(1) : null, f.idAlerta());
+            if (id != null) {
+                return id;
+            }
+        }
+        if (f.idNotificacion() != null) {
+            return jdbc.query("""
+                    SELECT id_vehiculo FROM mycar.notificacion WHERE id_notificacion = ?
+                    """, rs -> rs.next() ? (Long) rs.getObject(1) : null, f.idNotificacion());
+        }
+        return null;
+    }
+
+    /** SOAT: destino explícito para que la APK abra Consultar SOAT (no solo bandeja). */
+    private static String destinoEfectivo(OutboxFila f) {
+        if ("SOAT".equalsIgnoreCase(f.categoria())) {
+            return "SOAT";
+        }
+        return f.destino() == null || f.destino().isBlank() ? "BANDEJA" : f.destino();
+    }
+
     /**
      * Despacha lote PENDIENTE/ERROR (todas las categorías).
      * ENVIADO ≠ encolado: solo tras FCM OK (o simular-envio) se actualiza control.
@@ -151,13 +177,15 @@ public class OutboxPushService {
                 outbox.marcar(f.idOutbox(), "OMITIDO", "sin_tokens");
                 continue;
             }
+            Long idVehiculo = resolverIdVehiculo(f);
+            String destino = destinoEfectivo(f);
             boolean algunOk = false;
             boolean temporal = false;
             for (var t : tokens) {
                 ResultadoEnvio r = sender.enviar(new MensajePush(
                         t.token(), f.titulo(), f.cuerpo(),
-                        f.destino() == null ? "BANDEJA" : f.destino(),
-                        f.idAlerta(), f.idNotificacion(), null, f.categoria()));
+                        destino,
+                        f.idAlerta(), f.idNotificacion(), idVehiculo, f.categoria()));
                 switch (r) {
                     case ENVIADO -> algunOk = true;
                     case TOKEN_INVALIDO -> dispositivos.desactivarPorToken(sender.proveedor(), t.token());

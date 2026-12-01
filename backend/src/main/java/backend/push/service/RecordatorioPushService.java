@@ -245,9 +245,10 @@ public class RecordatorioPushService {
                 titulo = tituloMant(a.estado(), a.etiquetaServicio());
                 cuerpo = cuerpoMant(a.estado(), a.placa(), a.etiquetaServicio());
             }
+            String destino = "SOAT".equals(cat) ? "SOAT" : "BANDEJA";
             return outbox.encolarAhora(
                     a.idUsuario(), a.idAlerta(), cat, titulo, cuerpo,
-                    "BANDEJA", clave, List.of(a.idAlerta()), List.of()).isPresent() ? 1 : 0;
+                    destino, clave, List.of(a.idAlerta()), List.of()).isPresent() ? 1 : 0;
         }
         NotifKmElegible n = cand.km();
         String clave = "KM:NOTIF:" + n.idNotificacion() + ":" + hoy;
@@ -297,8 +298,9 @@ public class RecordatorioPushService {
         if (cuerpo.length() > 280) {
             cuerpo = cuerpo.substring(0, 277) + "...";
         }
+        String destino = "SOAT".equals(cat) ? "SOAT" : "BANDEJA";
         return outbox.encolarAhora(
-                usuario, null, cat, titulo, cuerpo, "BANDEJA", clave, idsAlerta, idsNotif)
+                usuario, null, cat, titulo, cuerpo, destino, clave, idsAlerta, idsNotif)
                 .isPresent() ? 1 : 0;
     }
 

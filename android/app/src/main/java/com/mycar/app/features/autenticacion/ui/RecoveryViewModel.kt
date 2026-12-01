@@ -84,8 +84,10 @@ class RecoveryViewModel(private val repository: RecoveryRepository) : ViewModel(
                 mutable.value = mutable.value.copy(
                     busy = false,
                     step = RecoveryStep.CODE,
-                    message = emitido.mensaje,
-                    codigoDesarrollo = emitido.codigoDesarrollo
+                    // Mensaje informativo (no error): la UI lo pinta en mute.
+                    message = emitido.mensaje.ifBlank { "Enviamos un código temporal a tu correo." },
+                    codigoDesarrollo = emitido.codigoDesarrollo,
+                    errors = emptyMap()
                 )
                 startCooldown(60)
             } catch (e: RecoveryRepository.RecoveryProblem) {
@@ -94,10 +96,15 @@ class RecoveryViewModel(private val repository: RecoveryRepository) : ViewModel(
                 } else {
                     val wait = cooldownSecondsFromMessage(e.message) ?: cooldownSecondsFromMessage(e.campos["correo"])
                     if (wait != null) startCooldown(wait)
-                    mutable.value = mutable.value.copy(busy = false, errors = e.campos, message = e.message)
+                    // Preferir error de campo correo en pantalla EMAIL
+                    val msg = e.campos["correo"] ?: e.message
+                    mutable.value = mutable.value.copy(busy = false, errors = e.campos, message = msg)
                 }
             } catch (_: Exception) {
-                mutable.value = mutable.value.copy(busy = false, message = "No se pudo enviar el código.")
+                mutable.value = mutable.value.copy(
+                    busy = false,
+                    message = "No se pudo completar la operación. Revisa tu conexión e inténtalo de nuevo."
+                )
             }
         }
     }

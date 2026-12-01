@@ -96,15 +96,23 @@ public class RecoverPassword {
                 outcome = new MailGateway.Uncertain();
             }
         } catch (RuntimeException ex) {
+            log.warn("recuperacion.emit mail_excepcion type={}", ex.getClass().getSimpleName());
             outcome = new MailGateway.Uncertain();
         }
-        if (!(outcome instanceof MailGateway.Accepted accepted)) {
+        // Solo rechazo definitivo invalida el OTP. Uncertain (timeout/5xx Brevo) mantiene el código
+        // como en registro RF01: el correo puede llegar; el usuario puede verificar o reenviar.
+        if (outcome instanceof MailGateway.Rejected rejected && rejected.definitivelyNeverAccepted()) {
             store.markInvalidated(codeId);
-            log.warn("recuperacion.emit mail_no_aceptado outcome={}", outcome.getClass().getSimpleName());
+            log.warn("recuperacion.emit mail_rechazado");
             throw RecoveryException.mailUnavailable();
         }
-        log.info("recuperacion.emit mail_aceptado providerIdLen={}",
-                accepted.providerId() == null ? 0 : accepted.providerId().length());
+        if (outcome instanceof MailGateway.Accepted accepted) {
+            log.info("recuperacion.emit mail_aceptado providerIdLen={}",
+                    accepted.providerId() == null ? 0 : accepted.providerId().length());
+        } else {
+            log.warn("recuperacion.emit mail_incierto outcome={} codeKept=true",
+                    outcome.getClass().getSimpleName());
+        }
         String debug = null;
         if (desarrollo) {
             lastDevCodes.put(correo, code);

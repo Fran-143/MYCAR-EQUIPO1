@@ -2,6 +2,8 @@ package backend.recuperacion.web;
 
 import backend.cuentas.CuentaException;
 import backend.recuperacion.RecoveryException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -13,6 +15,8 @@ import java.util.Map;
 
 @RestControllerAdvice(assignableTypes = RecoveryController.class)
 public class RecoveryErrorHandler {
+    private static final Logger log = LoggerFactory.getLogger(RecoveryErrorHandler.class);
+
     public record RecoveryError(String codigo, String mensaje, Map<String, String> erroresPorCampo,
             Object bloqueadoHastaUtc, Object loginPermitido) {
         public RecoveryError(String codigo, String mensaje, Map<String, String> erroresPorCampo) {
@@ -53,8 +57,11 @@ public class RecoveryErrorHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<RecoveryError> unexpected() {
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO", "No se pudo completar la recuperación.", Map.of());
+    public ResponseEntity<RecoveryError> unexpected(Exception ex) {
+        log.error("recuperacion.unexpected type={} msg={}",
+                ex.getClass().getSimpleName(), ex.getMessage() == null ? "" : ex.getMessage());
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO",
+                "No se pudo completar la operación. Inténtalo de nuevo.", Map.of());
     }
 
     private ResponseEntity<RecoveryError> error(HttpStatus status, String code, String message,

@@ -31,14 +31,26 @@ class MycarFirebaseMessagingService : FirebaseMessagingService() {
         val idNotificacion = data["id_notificacion"]?.toLongOrNull()
         val categoria = data["categoria"]
 
+        val catNorm = categoria?.uppercase()
+        val destinoNorm = when {
+            catNorm == "SOAT" || destino.equals("SOAT", true) ||
+                destino.equals("CONSULTAR_SOAT", true) || destino.equals("SOAT_CONSULTAR", true) -> "SOAT"
+            else -> destino
+        }
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("abrir_desde_push", true)
-            putExtra("destino_push", destino)
+            putExtra("destino_push", destinoNorm)
             if (idAlerta != null) putExtra("id_alerta", idAlerta)
             if (idVehiculo != null) putExtra("id_vehiculo", idVehiculo)
             if (idNotificacion != null) putExtra("id_notificacion", idNotificacion)
-            if (!categoria.isNullOrBlank()) putExtra("categoria", categoria)
+            if (!categoria.isNullOrBlank()) {
+                putExtra("categoria", categoria)
+                putExtra("categoria_push", categoria)
+            } else if (destinoNorm == "SOAT") {
+                putExtra("categoria", "SOAT")
+                putExtra("categoria_push", "SOAT")
+            }
         }
         val requestCode = (idNotificacion ?: idAlerta ?: (System.currentTimeMillis() and 0x7fffffff)).toInt()
         val pending = PendingIntent.getActivity(

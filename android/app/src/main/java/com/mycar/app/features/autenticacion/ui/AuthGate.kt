@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -216,7 +219,6 @@ fun AuthGate(onLocalSessionCleared: () -> Unit = {}, content: @Composable () -> 
 @Composable
 private fun WelcomeScreen(message: String?, onLogin: () -> Unit, onRegister: () -> Unit) {
     val navy = Color(0xFF12285F)
-    val teal = Color(0xFF007E98)
     val bg = Color(0xFFF0F5FA)
     Scaffold(containerColor = bg) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
@@ -226,14 +228,14 @@ private fun WelcomeScreen(message: String?, onLogin: () -> Unit, onRegister: () 
             verticalArrangement = Arrangement.SpaceBetween) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(48.dp))
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = navy,
-                shadowElevation = 2.dp
-            ) {
-                Icon(painterResource(R.drawable.ic_auth_car), contentDescription = "MyCar",
-                    modifier = Modifier.padding(18.dp).size(40.dp), tint = Color.White)
-            }
+            Image(
+                painter = painterResource(R.drawable.mycar_brand_logo),
+                contentDescription = "MyCar",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(112.dp)
+                    .clip(RoundedCornerShape(24.dp))
+            )
             Spacer(Modifier.height(16.dp))
             Text("MyCar", style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold, color = navy)
@@ -242,9 +244,6 @@ private fun WelcomeScreen(message: String?, onLogin: () -> Unit, onRegister: () 
                 style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
                 color = Color(0xFF5A6B7D))
             Spacer(Modifier.height(28.dp))
-            Icon(painterResource(R.drawable.ic_auth_car), contentDescription = null,
-                modifier = Modifier.size(120.dp), tint = teal)
-            Spacer(Modifier.height(16.dp))
             Text("Gestiona mantenimientos, kilometraje y alertas preventivas",
                 style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                 color = Color(0xFF5A6B7D))

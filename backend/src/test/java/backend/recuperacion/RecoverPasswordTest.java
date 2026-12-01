@@ -132,6 +132,26 @@ class RecoverPasswordTest {
     }
 
     @Test
+    void emitKeepsCodeWhenMailUncertain() {
+        ObjectProvider<DevMailGateway> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(null);
+        MailGateway uncertain = message -> new MailGateway.Uncertain();
+        RestriccionRecuperacionService restriccion = mock(RestriccionRecuperacionService.class);
+        SesionRevocacion sesiones = mock(SesionRevocacion.class);
+        ObjectProvider<backend.localtest.SimulatedMailInbox> inbox = mock(ObjectProvider.class);
+        when(inbox.getIfAvailable()).thenReturn(null);
+        service = new RecoverPassword(store, encoder, uncertain, provider, inbox, restriccion, sesiones, false);
+        when(store.findByEmail("ana@example.com"))
+                .thenReturn(Optional.of(new RecoveryStore.Account(7L, "ana@example.com", "ACTIVA",
+                        encoder.encode("ViejaClave1!"))));
+        when(store.insertCode(eq(7L), anyString(), any(), any())).thenReturn(42L);
+
+        var result = service.emit("ana@example.com");
+        assertEquals("CODIGO_ENVIADO_SI_APLICA", result.resultado());
+        verify(store, org.mockito.Mockito.never()).markInvalidated(42L);
+    }
+
+    @Test
     void resetConsumesCodeAndUpdatesHash() {
         when(store.findByEmail("ana@example.com"))
                 .thenReturn(Optional.of(new RecoveryStore.Account(7L, "ana@example.com", "ACTIVA",

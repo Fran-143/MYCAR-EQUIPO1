@@ -56,9 +56,17 @@ class MainActivity : ComponentActivity() {
             pushIdVehiculo = intent.getLongExtra("id_vehiculo", -1L).takeIf { it > 0 }
             pushIdAlerta = intent.getLongExtra("id_alerta", -1L).takeIf { it > 0 }
             pushIdNotificacion = intent.getLongExtra("id_notificacion", -1L).takeIf { it > 0 }
+            // Preferir categoría explícita; destino_push puede ser DETALLE_ALERTA / BANDEJA / SOAT.
+            val destino = intent.getStringExtra("destino_push")?.uppercase()
             pushCategoria = intent.getStringExtra("categoria_push")
-                ?: intent.getStringExtra("destino_push")?.takeIf { it in listOf("MANTENIMIENTO", "SOAT", "LICENCIA", "KILOMETRAJE") }
-            intent.getStringExtra("categoria")?.let { pushCategoria = it }
+                ?: intent.getStringExtra("categoria")
+                ?: when (destino) {
+                    "SOAT", "CONSULTAR_SOAT", "SOAT_CONSULTAR" -> "SOAT"
+                    "MANTENIMIENTO", "KILOMETRAJE", "LICENCIA" -> destino
+                    else -> destino?.takeIf {
+                        it in listOf("MANTENIMIENTO", "SOAT", "LICENCIA", "KILOMETRAJE")
+                    }
+                }
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
