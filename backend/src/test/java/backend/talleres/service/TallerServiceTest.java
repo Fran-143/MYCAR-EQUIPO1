@@ -111,6 +111,13 @@ class TallerServiceTest {
         assertFalse(r.favorito());
     }
 
+    @Test void retirarAsociadoRechaza() {
+        when(dao.propioActivo(7, 11)).thenReturn(Optional.of(asociado(11, 5)));
+        assertThrows(TallerAsociadoNoEditable.class, () ->
+                servicio.retirar(7, 11, new RetirarTallerRequest(0)));
+        verify(dao, never()).retirar(anyLong(), anyLong(), anyInt());
+    }
+
     @Test void marcarFavoritoExigeActivoPropio() {
         when(dao.propioActivo(7, 11)).thenReturn(Optional.empty());
         assertThrows(TallerNoDisponible.class, () -> servicio.marcarFavorito(7, 11));

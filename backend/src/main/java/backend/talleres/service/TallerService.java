@@ -19,6 +19,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -50,23 +51,35 @@ public class TallerService {
         this(dao, validador, idUsuarioPilotoDemo, null);
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ListaTalleres listar(long idUsuario) {
         return listar(idUsuario, "TODOS");
     }
 
     /**
-     * Lista Mis talleres y asegura vínculos ASOCIADO desde el catálogo oficial
-     * (lo que registra el admin en taller_global) para que aparezcan al usuario.
+     * Lista Mis talleres según administración: cada taller_global ACTIVO se vincula
+     * solo (ASOCIADO). NOT_SUPPORTED evita que la TX de lectura no vea los inserts.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ListaTalleres listar(long idUsuario, String filtroOrigen) {
         exigirUsuario(idUsuario);
         reconciliarAsociadosConCatalogo(idUsuario);
         String f = normalizarFiltro(filtroOrigen);
-        return new ListaTalleres(
-                dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
-                        .map(this::sanitizarTaller).toList());
+        var lista = dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
+                .map(this::sanitizarTaller).toList();
+        // Si faltan oficiales activos, reintenta vínculos una vez (sin tragar el error duro).
+        if ("TODOS".equals(f) || "ASOCIADO".equals(f)) {
+            var oficiales = dao.listarGlobalesActivos(idUsuario, null, idUsuarioPilotoDemo);
+            long vinculados = lista.stream().filter(t -> "ASOCIADO".equalsIgnoreCase(t.origen())).count();
+            if (vinculados < oficiales.size()) {
+                for (var global : oficiales) {
+                    ejecutarEnTxNueva(() -> vincularOReactivarOficial(idUsuario, global));
+                }
+                lista = dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
+                        .map(this::sanitizarTaller).toList();
+            }
+        }
+        return new ListaTalleres(lista);
     }
 
     @Transactional(readOnly = true)
@@ -327,7 +340,7 @@ public class TallerService {
         }
     }
 
-    /** RF35 — retirar MANUAL o vínculo ASOCIADO (no borra ficha global). */
+    /** RF35 — retirar solo MANUAL. ASOCIADO lo controla administración. */
     @Transactional
     public Taller retirar(long idUsuario, long idTaller, RetirarTallerRequest body) {
         try {
@@ -335,6 +348,7 @@ public class TallerService {
         if (idTaller <= 0) throw new IllegalArgumentException("idTaller inválido");
         if (body == null) throw new IllegalArgumentException("Solicitud obligatoria");
         var actual = dao.propioActivo(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new);
+        if ("ASOCIADO".equals(actual.origen())) throw new TallerAsociadoNoEditable();
         if (actual.versionFila() != body.versionFila()) throw new TallerVersionConflicto();
         if (!dao.retirar(idUsuario, idTaller, body.versionFila())) {
             throw new TallerVersionConflicto();
