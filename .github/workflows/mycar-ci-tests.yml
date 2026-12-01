@@ -196,45 +196,55 @@ jobs:
           ANDROID_HOME: ${{ runner.temp }}/android-sdk
         run: |
           set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unzip curl
           mkdir -p "$ANDROID_HOME/cmdline-tools"
           curl -fsSL -o /tmp/cmdline-tools.zip \
             https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/cmdline-tools/cmdline-tools"
           unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
-          # El zip trae cmdline-tools/; AGP/sdkmanager esperan cmdline-tools/latest/
+          # El zip trae cmdline-tools/; sdkmanager espera cmdline-tools/latest/
           mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          chmod +x "$SDKMANAGER"
+          chmod +x "$SDKMANAGER" "$ANDROID_HOME/cmdline-tools/latest/bin/"*
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           # Aceptar licencias con sdkmanager (no hashes manuales)
-          set +e
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/tmp/android-sdk-licenses.txt 2>&1
-          licenses_rc=$?
-          set -e
-          # sdkmanager --licenses suele devolver 141 (SIGPIPE por `yes`); aceptar 0 o 141
-          if [ "$licenses_rc" -ne 0 ] && [ "$licenses_rc" -ne 141 ]; then
-            echo "sdkmanager --licenses falló con código $licenses_rc"
-            tail -n 80 /tmp/android-sdk-licenses.txt || true
-            exit "$licenses_rc"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses 2>&1 | tee /tmp/android-sdk-licenses.txt | tail -n 40
+          set -o pipefail
+          # API 37 publica el platform como platforms;android-37.0 (no android-37).
+          # build-tools;36.0.0 exigido por el fallo del run 46594125752.
+          echo "Resolviendo paquetes disponibles..."
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list 2>/dev/null | tee /tmp/android-sdk-list.txt | \
+            grep -E 'platforms;android-37|build-tools;36' || true
+          if ! grep -F 'platforms;android-37.0' /tmp/android-sdk-list.txt >/dev/null; then
+            echo "ERROR: platforms;android-37.0 no aparece en sdkmanager --list"
+            exit 1
           fi
-          # Paquetes exigidos por compileSdk 37 / AGP (evidencia run 46594125752)
-          PACKAGES=(
-            "platform-tools"
-            "platforms;android-37"
+          if ! grep -F 'build-tools;36.0.0' /tmp/android-sdk-list.txt >/dev/null; then
+            echo "ERROR: build-tools;36.0.0 no aparece en sdkmanager --list"
+            exit 1
+          fi
+          echo "Instalando platform-tools platforms;android-37.0 build-tools;36.0.0"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-37.0" \
             "build-tools;36.0.0"
-          )
-          echo "Instalando: ${PACKAGES[*]}"
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "${PACKAGES[@]}"
           echo "Verificando paquetes instalados..."
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list_installed | tee /tmp/android-sdk-installed.txt
-          for req in "platforms;android-37" "build-tools;36.0.0"; do
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list_installed 2>/dev/null | tee /tmp/android-sdk-installed.txt
+          for req in "platforms;android-37.0" "build-tools;36.0.0"; do
             if ! grep -F "$req" /tmp/android-sdk-installed.txt >/dev/null; then
               echo "ERROR: paquete requerido no instalado: $req"
               exit 1
             fi
           done
-          test -d "$ANDROID_HOME/platforms/android-37"
+          # Directorio real en disco para API 37.0
+          test -d "$ANDROID_HOME/platforms/android-37.0" || test -d "$ANDROID_HOME/platforms/android-37"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
+          # AGP compileSdk=37 busca platforms/android-37; sdkmanager instala android-37.0
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+          fi
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           {
             echo "ANDROID_HOME=$ANDROID_HOME"
@@ -249,7 +259,7 @@ jobs:
         run: |
           chmod +x gradlew
           test -n "${ANDROID_HOME:-}"
-          test -d "$ANDROID_HOME/platforms/android-37"
+          test -d "$ANDROID_HOME/platforms/android-37.0" || test -d "$ANDROID_HOME/platforms/android-37"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Fail if any XML reports failures/errors
