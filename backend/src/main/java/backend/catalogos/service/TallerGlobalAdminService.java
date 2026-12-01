@@ -107,13 +107,13 @@ public class TallerGlobalAdminService {
         String nombre = actual.nombre();
         try {
             dao.eliminar(id);
+            auditoria.registrar("TALLER_GLOBAL", id, "ELIMINAR", nombre, null, idAdmin, "OK");
         } catch (DataIntegrityViolationException ex) {
             throw CatalogoException.conflict(
                     "No se pudo eliminar el taller: tiene dependencias que no se pueden liberar.");
         } catch (IllegalStateException ex) {
             throw CatalogoException.notFound("Taller global no encontrado.");
         }
-        auditoria.registrar("TALLER_GLOBAL", id, "ELIMINAR", nombre, null, idAdmin, "OK");
         return Map.of("id", id, "eliminado", true, "nombre", nombre == null ? "" : nombre);
     }
 

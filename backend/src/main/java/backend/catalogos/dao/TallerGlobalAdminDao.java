@@ -144,8 +144,12 @@ public class TallerGlobalAdminDao {
         return porId(id).orElseThrow();
     }
 
-    /** Eliminación definitiva: limpia FKs, borra vínculos ASOCIADO y la ficha global. */
+    /**
+     * Eliminación definitiva del catálogo global y vínculos ASOCIADO.
+     * Conserva filas de mantenimiento/alerta: solo desvincula FKs (y deja nombre_taller).
+     */
     public void eliminar(long id) {
+        // Preferencia de contacto en alertas (la alerta en sí se conserva).
         jdbc.update("""
                 UPDATE mycar.alerta a
                 SET id_taller_contacto = NULL
@@ -154,13 +158,18 @@ public class TallerGlobalAdminDao {
                   WHERE t.id_taller_global = ? AND t.origen = 'ASOCIADO'
                 )
                 """, id);
+        // Historial de mantenimientos: conserva la fila y el nombre textual.
         jdbc.update("""
                 UPDATE mycar.mantenimiento m
-                SET id_taller = NULL
-                WHERE m.id_taller IN (
-                  SELECT t.id_taller FROM mycar.taller t
-                  WHERE t.id_taller_global = ? AND t.origen = 'ASOCIADO'
-                )
+                SET nombre_taller = COALESCE(
+                        NULLIF(btrim(m.nombre_taller), ''),
+                        NULLIF(btrim(t.nombre), '')
+                    ),
+                    id_taller = NULL
+                FROM mycar.taller t
+                WHERE m.id_taller = t.id_taller
+                  AND t.id_taller_global = ?
+                  AND t.origen = 'ASOCIADO'
                 """, id);
         jdbc.update("""
                 DELETE FROM mycar.taller
