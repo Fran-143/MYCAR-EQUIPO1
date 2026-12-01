@@ -19,12 +19,6 @@ concurrency:
   group: mycar-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  checks: write
-  pull-requests: write
-  issues: write
-
 jobs:
   backend-unit:
     name: Backend unit + integración PG
@@ -196,25 +190,6 @@ jobs:
             backend/target/surefire-reports/
             /tmp/backend-surefire-summary.txt
           if-no-files-found: ignore
-      - name: Publish Backend failure snippet to PR
-        if: failure() && github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            let body = '## CI Backend failure snippet\n```\n';
-            try {
-              body += fs.readFileSync('/tmp/backend-surefire-summary.txt', 'utf8').slice(0, 6000);
-            } catch (e) {
-              body += '(sin resumen surefire)';
-            }
-            body += '\n```\n';
-            github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body
-            });
 
   android-unit:
     name: Android unit tests
@@ -297,6 +272,24 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Materializar google-services.json de CI (fixture)
+        working-directory: android/app
+        run: |
+          set -euo pipefail
+          # google-services.json real está gitignored; CI usa fixture sin secretos de producción.
+          test -f google-services.ci.json
+          cp google-services.ci.json google-services.json
+          python3 - <<'PY'
+          import json
+          data = json.load(open("google-services.json", encoding="utf-8"))
+          packages = {
+              c["client_info"]["android_client_info"]["package_name"]
+              for c in data.get("client", [])
+          }
+          assert "com.mycar.app" in packages, packages
+          assert data["project_info"]["project_id"] == "mycar-ci-unit-fixture"
+          print("CI google-services.json OK packages=", sorted(packages))
+          PY
       - name: Gradle unit tests
         env:
           ANDROID_HOME: ${{ runner.temp }}/android-sdk
@@ -305,6 +298,7 @@ jobs:
           set -euo pipefail
           chmod +x gradlew
           test -n "${ANDROID_HOME:-}"
+          test -f app/google-services.json
           test -d "$ANDROID_HOME/platforms/android-37.0" || test -d "$ANDROID_HOME/platforms/android-37"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           set +e
@@ -314,8 +308,7 @@ jobs:
           if [ "$gradle_rc" -ne 0 ]; then
             echo "## Android Gradle failure (tail)" >> "$GITHUB_STEP_SUMMARY"
             tail -n 120 /tmp/android-gradle.log >> "$GITHUB_STEP_SUMMARY"
-            # Anotaciones visibles vía API pública (sin gh auth)
-            grep -E 'FAILED|FAILURE|What went wrong|License|license|Could not|error:|SDK|platforms;|build-tools;|Exception|Execution failed' /tmp/android-gradle.log \
+            grep -E 'FAILED|FAILURE|What went wrong|Could not|error:|google-services|Execution failed' /tmp/android-gradle.log \
               | tail -n 30 \
               | while IFS= read -r line; do
                   echo "::error::$line"
@@ -351,23 +344,3 @@ jobs:
             android/app/build/test-results/
             /tmp/android-gradle.log
           if-no-files-found: ignore
-      - name: Publish Android failure snippet to PR
-        if: failure() && github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            let body = '## CI Android failure snippet\n```\n';
-            try {
-              const log = fs.readFileSync('/tmp/android-gradle.log', 'utf8');
-              body += log.split('\n').slice(-80).join('\n');
-            } catch (e) {
-              body += '(sin /tmp/android-gradle.log)';
-            }
-            body += '\n```\n';
-            github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body
-            });
