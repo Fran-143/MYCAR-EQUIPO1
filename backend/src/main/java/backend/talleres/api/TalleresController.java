@@ -59,9 +59,6 @@ public class TalleresController {
     @PostMapping("/talleres/asociados")
     public ResponseEntity<Taller> vincularAsociado(
             Authentication auth, @RequestBody VincularAsociadoRequest body) {
-        if (!esAdmin(auth)) {
-            throw new TallerAsociacionNoAutorizada();
-        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(servicio.vincularAsociado(usuario(auth), body, true));
     }

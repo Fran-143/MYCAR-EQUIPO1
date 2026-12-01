@@ -33,14 +33,19 @@ public class TallerService {
         this.idUsuarioPilotoDemo = idUsuarioPilotoDemo;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ListaTalleres listar(long idUsuario) {
         return listar(idUsuario, "TODOS");
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Lista Mis talleres y asegura vínculos ASOCIADO desde el catálogo oficial
+     * (lo que registra el admin en taller_global) para que aparezcan al usuario.
+     */
+    @Transactional
     public ListaTalleres listar(long idUsuario, String filtroOrigen) {
         exigirUsuario(idUsuario);
+        asegurarAsociadosDesdeCatalogo(idUsuario);
         String f = normalizarFiltro(filtroOrigen);
         return new ListaTalleres(dao.listarActivos(idUsuario, f).stream().map(this::sanitizarTaller).toList());
     }
@@ -129,16 +134,16 @@ public class TallerService {
         }
     }
 
-    /** RF33-EA07 — vincular taller ASOCIADO. Solo un administrador. */
+    /** RF34 — el usuario autenticado vincula un taller oficial a su cuenta. */
     @Transactional
     public Taller vincularAsociado(long idUsuario, VincularAsociadoRequest body) {
-        return vincularAsociado(idUsuario, body, false);
+        return vincularAsociado(idUsuario, body, true);
     }
 
     @Transactional
-    public Taller vincularAsociado(long idUsuario, VincularAsociadoRequest body, boolean solicitanteAdmin) {
+    public Taller vincularAsociado(long idUsuario, VincularAsociadoRequest body, boolean solicitanteAutenticado) {
         try {
-        if (!solicitanteAdmin) throw new TallerAsociacionNoAutorizada();
+        if (!solicitanteAutenticado) throw new TallerAsociacionNoAutorizada();
         exigirUsuario(idUsuario);
         if (body == null || body.idTallerGlobal() <= 0) {
             throw new IllegalArgumentException("idTallerGlobal inválido");
@@ -170,6 +175,23 @@ public class TallerService {
                     "Vinculación no completada",
                     IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
             throw ex;
+        }
+    }
+
+    /** Copia a Mis talleres los oficiales del admin que el usuario aún no tiene (ni retiró). */
+    private void asegurarAsociadosDesdeCatalogo(long idUsuario) {
+        for (var global : dao.listarGlobalesActivos(idUsuario, null, idUsuarioPilotoDemo)) {
+            if (dao.existeVinculoAsociadoAlgunaVez(idUsuario, global.idTallerGlobal())) {
+                continue;
+            }
+            try {
+                dao.insertarAsociado(
+                        idUsuario, global.idTallerGlobal(), global.nombre(), global.telefono(),
+                        global.correo(), global.direccion(), global.tieneWhatsapp(),
+                        global.contactoAutorizado());
+            } catch (DataIntegrityViolationException ignored) {
+                // Carrera con otro request o vínculo concurrente.
+            }
         }
     }
 

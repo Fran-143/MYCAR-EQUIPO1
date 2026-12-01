@@ -31,6 +31,9 @@ public interface TallerDao {
 
     boolean existeVinculoAsociadoActivo(long idUsuario, long idTallerGlobal);
 
+    /** Incluye vínculos retirados: evita re-asociar un global que el usuario ya descartó. */
+    boolean existeVinculoAsociadoAlgunaVez(long idUsuario, long idTallerGlobal);
+
     Taller insertarAsociado(long idUsuario, long idTallerGlobal, String nombre, String telefono,
                             String correo, String direccion, boolean tieneWhatsapp,
                             boolean contactoAutorizado);

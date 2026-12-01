@@ -150,6 +150,16 @@ public class TallerJdbcDao implements TallerDao {
     }
 
     @Override
+    public boolean existeVinculoAsociadoAlgunaVez(long idUsuario, long idTallerGlobal) {
+        Integer n = jdbc.queryForObject("""
+                SELECT count(*)::int FROM mycar.taller
+                WHERE id_usuario = ? AND id_taller_global = ?
+                  AND origen = 'ASOCIADO'
+                """, Integer.class, idUsuario, idTallerGlobal);
+        return n != null && n > 0;
+    }
+
+    @Override
     public Taller insertarAsociado(long idUsuario, long idTallerGlobal, String nombre, String telefono,
                                    String correo, String direccion, boolean tieneWhatsapp,
                                    boolean contactoAutorizado) {

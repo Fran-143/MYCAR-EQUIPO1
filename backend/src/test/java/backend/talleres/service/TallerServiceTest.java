@@ -84,9 +84,14 @@ class TallerServiceTest {
                 servicio.vincularAsociado(7, new VincularAsociadoRequest(5), true));
     }
 
-    @Test void vincularAsociadoNoAdmin403() {
-        assertThrows(TallerAsociacionNoAutorizada.class, () ->
-                servicio.vincularAsociado(7, new VincularAsociadoRequest(5)));
+    @Test void vincularAsociadoUsuarioOk() {
+        var g = new TallerGlobal(5, "DEMO", "999888777", null, "LIMA", true, "ACTIVO");
+        when(dao.globalActivo(5)).thenReturn(Optional.of(g));
+        when(dao.existeVinculoAsociadoActivo(7, 5)).thenReturn(false);
+        when(dao.insertarAsociado(7, 5, "DEMO", "999888777", null, "LIMA", true, false))
+                .thenReturn(asociado(21, 5));
+        var r = servicio.vincularAsociado(7, new VincularAsociadoRequest(5));
+        assertEquals("ASOCIADO", r.origen());
     }
 
     @Test void registrarConIndicadorGlobalNoAdminRechaza() {
@@ -126,8 +131,20 @@ class TallerServiceTest {
     }
 
     @Test void listarSoloActivos() {
+        when(dao.listarGlobalesActivos(eq(7L), isNull(), anyLong())).thenReturn(List.of());
         when(dao.listarActivos(7, "TODOS")).thenReturn(List.of(activo(1, 0, true), activo(2, 0, false)));
         assertEquals(2, servicio.listar(7).talleres().size());
+    }
+
+    @Test void listarAsociaAutomaticamenteCatalogoAdmin() {
+        var g = new TallerGlobal(9, "OFICIAL", "999111222", null, "LIMA", true, true, "ACTIVO", false);
+        when(dao.listarGlobalesActivos(eq(7L), isNull(), anyLong())).thenReturn(List.of(g));
+        when(dao.existeVinculoAsociadoAlgunaVez(7, 9)).thenReturn(false);
+        when(dao.insertarAsociado(7, 9, "OFICIAL", "999111222", null, "LIMA", true, true))
+                .thenReturn(asociado(30, 9));
+        when(dao.listarActivos(7, "TODOS")).thenReturn(List.of(asociado(30, 9)));
+        assertEquals(1, servicio.listar(7).talleres().size());
+        verify(dao).insertarAsociado(7, 9, "OFICIAL", "999111222", null, "LIMA", true, true);
     }
 
     @Test void exigirActivoPropioNullEsSinTaller() {
