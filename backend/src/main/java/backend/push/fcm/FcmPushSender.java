@@ -48,6 +48,13 @@ public class FcmPushSender implements PushNotificationSender {
         if (mensaje.categoria() != null) {
             data.put("categoria", mensaje.categoria());
         }
+        // Tag único: sin esto, varios OEM / FCM sustituyen el aviso anterior en bandeja.
+        String tagUnico = "mycar-"
+                + (mensaje.idNotificacion() == null ? "0" : mensaje.idNotificacion())
+                + "-"
+                + (mensaje.idAlerta() == null ? "0" : mensaje.idAlerta())
+                + "-"
+                + java.util.UUID.randomUUID();
         // notification+data: en app muerta/background el SO muestra la bandeja (data-only
         // se pierde en varios OEM). Tap abre MainActivity con los extras data.
         // En foreground onMessageReceived sigue recibiendo data y pinta la notif local.
@@ -56,10 +63,13 @@ public class FcmPushSender implements PushNotificationSender {
                 .putAllData(data)
                 .setAndroidConfig(AndroidConfig.builder()
                         .setPriority(AndroidConfig.Priority.HIGH)
+                        // Collapse key distinta por mensaje: no descartar el 2º/3º aviso.
+                        .setCollapseKey(tagUnico)
                         .setNotification(AndroidNotification.builder()
                                 .setTitle(titulo)
                                 .setBody(cuerpo)
                                 .setChannelId(CANAL_ALERTAS)
+                                .setTag(tagUnico)
                                 .setSound("default")
                                 .setDefaultVibrateTimings(true)
                                 .build())

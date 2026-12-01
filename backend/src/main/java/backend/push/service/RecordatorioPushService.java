@@ -59,6 +59,8 @@ public class RecordatorioPushService {
     private final int loteDespacho;
     private final boolean forzarVentana;
     private final AtomicBoolean enCurso = new AtomicBoolean(false);
+    /** Si llega otro disparo mientras corre el actual, se reencola al terminar. */
+    private final AtomicBoolean rerunPendiente = new AtomicBoolean(false);
 
     public RecordatorioPushService(
             RecordatorioPushJdbcDao alertas,
@@ -118,14 +120,33 @@ public class RecordatorioPushService {
      */
     public ResultadoProgramado encolarYDespacharTrasCambio() {
         if (!enCurso.compareAndSet(false, true)) {
-            log.info("Despacho push omitido: ejecución en curso");
+            rerunPendiente.set(true);
+            log.info("Despacho push en curso: se reintentará al terminar");
             return new ResultadoProgramado(true, 0, 0, 0, 0);
         }
+        ResultadoProgramado total = new ResultadoProgramado(false, 0, 0, 0, 0);
         try {
-            return encolarYDespachar(true);
+            do {
+                rerunPendiente.set(false);
+                total = sumar(total, encolarYDespachar(true));
+            } while (rerunPendiente.get());
         } finally {
             enCurso.set(false);
         }
+        // Carrera: otro hilo marcó rerun justo al soltar el lock → una pasada más.
+        if (rerunPendiente.compareAndSet(true, false)) {
+            total = sumar(total, encolarYDespacharTrasCambio());
+        }
+        return total;
+    }
+
+    private static ResultadoProgramado sumar(ResultadoProgramado a, ResultadoProgramado b) {
+        return new ResultadoProgramado(
+                a.omitidoEnCurso() && b.omitidoEnCurso(),
+                a.alertasEvaluadas() + b.alertasEvaluadas(),
+                a.encolados() + b.encolados(),
+                a.enviados() + b.enviados(),
+                a.omitidosRf48() + b.omitidosRf48());
     }
 
     /**
@@ -218,15 +239,11 @@ public class RecordatorioPushService {
         }
 
         int encolados = 0;
+        // Un push por aviso: si se agrupan, el 2º/3º vencido no llega a bandeja del teléfono.
         for (var e : grupos.entrySet()) {
             List<Candidato> lista = e.getValue();
-            if (lista.isEmpty()) {
-                continue;
-            }
-            if (lista.size() == 1) {
-                encolados += encolarIndividual(lista.get(0), hoy);
-            } else {
-                encolados += encolarResumen(e.getKey(), lista, hoy);
+            for (Candidato c : lista) {
+                encolados += encolarIndividual(c, hoy);
             }
         }
 
