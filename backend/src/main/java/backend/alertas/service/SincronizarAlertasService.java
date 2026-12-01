@@ -125,8 +125,9 @@ public class SincronizarAlertasService {
 
     /**
      * RF24 EA09–EA14: prioridad EXPLICITO → mantenimiento ref →
-     * favorito MANUAL → asociado autorizado (Prueba) → favorito → NINGUNO.
+     * favorito → asociado autorizado vigente (global ACTIVO) → NINGUNO.
      * No marca la alerta como atendida ni muta el mantenimiento histórico.
+     * Talleres desactivados en admin (p. ej. "Taller Prueba") no se sugieren.
      */
     @Transactional
     public ContratoRf22.DetalleAlertaDto elegirContactoTaller(
@@ -151,7 +152,7 @@ public class SincronizarAlertasService {
             if (t != null) {
                 var c = aContacto(t, "EXPLICITO");
                 if (!c.sinContactoDisponible()) return c;
-                // EXPLICITO no accionable: seguir cascada (p. ej. preferir Prueba).
+                // EXPLICITO no accionable (p. ej. admin lo desactivó): seguir cascada.
             }
         }
         var desdeMant = alertas.tallerDeMantenimientoReferencia(usuario, base.idMantenimientoReferencia()).orElse(null);
@@ -160,10 +161,10 @@ public class SincronizarAlertasService {
             if (!c.sinContactoDisponible()) return c;
             if ("MANUAL".equalsIgnoreCase(desdeMant.origen())) return c;
         }
-        // Escenario alternativo: cualquier favorito (manual o asociado) tiene prioridad.
+        // Favorito vigente (manual o asociado con global ACTIVO).
         var fav = alertas.tallerFavoritoActivo(usuario).orElse(null);
         if (fav != null) return aContacto(fav, "FAVORITO");
-        // Sin favorito → taller de sistema autorizado (Prueba MyCar primero).
+        // Sin favorito → cualquier asociado autorizado aún activo en admin.
         var sistema = alertas.tallerAsociadoAutorizadoPreferido(usuario).orElse(null);
         if (sistema != null) return aContacto(sistema, "SISTEMA");
         return new ContratoRf22.ContactoTallerDto(null, null, null, false, false, null, "NINGUNO", true);

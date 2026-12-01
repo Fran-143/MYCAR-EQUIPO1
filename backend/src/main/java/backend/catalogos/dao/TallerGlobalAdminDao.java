@@ -131,6 +131,15 @@ public class TallerGlobalAdminDao {
                     SET estado = 'INACTIVO', favorito = false, version_fila = version_fila + 1
                     WHERE id_taller_global = ? AND origen = 'ASOCIADO' AND estado = 'ACTIVO'
                     """, id);
+            // Quita contacto sugerido en alertas que apuntaban a ese taller inactivo.
+            jdbc.update("""
+                    UPDATE mycar.alerta a
+                    SET id_taller_contacto = NULL
+                    WHERE a.id_taller_contacto IN (
+                      SELECT t.id_taller FROM mycar.taller t
+                      WHERE t.id_taller_global = ? AND t.origen = 'ASOCIADO'
+                    )
+                    """, id);
         }
         return porId(id).orElseThrow();
     }
