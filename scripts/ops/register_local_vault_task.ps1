@@ -29,13 +29,28 @@ $logFile = Join-Path $logDir "task_scheduler.log"
 # Wrapper: sync GH + si falla, no toca Backups\; log append
 $wrapper = Join-Path $logDir "run_sync_task.ps1"
 $wrapperContent = @"
-`$ErrorActionPreference = 'Continue'
+`$ErrorActionPreference = 'Stop'
 `$ts = Get-Date -Format o
 Add-Content -LiteralPath '$logFile' -Value (`"`$ts START`")
 try {
+  # Token efímero desde Git Credential Manager (no se escribe en disco ni en el repo).
+  `$credIn = "protocol=https``nhost=github.com``n``n"
+  `$credOut = `$credIn | & git credential-manager get 2>`$null
+  `$tok = (`$credOut | Where-Object { `$_ -like 'password=*' }) -replace '^password=',''
+  if ([string]::IsNullOrWhiteSpace(`$tok)) {
+    throw 'Sin credencial GitHub en Credential Manager. Ejecuta: gh auth login  (o autentica git push una vez).'
+  }
+  `$env:GH_TOKEN = `$tok
   powershell -NoProfile -ExecutionPolicy Bypass -File '$sync' -MyCarSecureRoot '$MyCarSecureRoot'
-  Add-Content -LiteralPath '$logFile' -Value ((Get-Date -Format o) + ' OK exit=' + `$LASTEXITCODE)
+  `$code = `$LASTEXITCODE
+  Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+  if (`$code -ne 0) {
+    Add-Content -LiteralPath '$logFile' -Value ((Get-Date -Format o) + ' FAIL exit=' + `$code)
+    exit `$code
+  }
+  Add-Content -LiteralPath '$logFile' -Value ((Get-Date -Format o) + ' OK exit=' + `$code)
 } catch {
+  Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
   Add-Content -LiteralPath '$logFile' -Value ((Get-Date -Format o) + ' FAIL ' + `$_.Exception.Message)
   exit 1
 }
@@ -93,8 +108,9 @@ $xml = @"
   </Actions>
 </Task>
 "@
-# Save as Unicode for schtasks /XML
-[System.IO.File]::WriteAllText($xmlPath, $xml, [System.Text.UnicodeEncoding]::new($false))
+# Save as UTF-16 LE (Unicode) for schtasks /XML
+$utf16 = New-Object System.Text.UnicodeEncoding $false, $true
+[System.IO.File]::WriteAllText($xmlPath, $xml, $utf16)
 
 $cmd = "schtasks /Create /TN `"$TaskName`" /XML `"$xmlPath`" /F"
 if ($WhatIfShow) {
