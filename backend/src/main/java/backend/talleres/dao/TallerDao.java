@@ -45,11 +45,21 @@ public interface TallerDao {
                               String correo, String direccion, boolean tieneWhatsapp,
                               boolean contactoAutorizado);
 
+    /** Refresca ficha ASOCIADO ACTIVA con lo último del admin. */
+    boolean actualizarAsociadoDesdeGlobal(long idUsuario, long idTaller, String nombre, String telefono,
+                                          String correo, String direccion, boolean tieneWhatsapp,
+                                          boolean contactoAutorizado);
+
     /** Baja lógica de asociados cuyo global no está ACTIVO o es demo no autorizado. */
     int inactivarAsociadosObsoletos(long idUsuario, long idUsuarioPilotoDemo);
 
     /** Cascada admin: al desactivar un global, apaga vínculos de todos los usuarios. */
     int inactivarVinculosPorGlobal(long idTallerGlobal);
+
+    /** Cascada admin: al editar un global ACTIVO, actualiza copias ASOCIADO activas. */
+    int sincronizarVinculosPorGlobal(long idTallerGlobal, String nombre, String telefono,
+                                     String correo, String direccion, boolean tieneWhatsapp,
+                                     boolean contactoAutorizado);
 
     boolean actualizarManual(long idUsuario, long idTaller, int versionFila,
                              String nombre, String telefono, String correo,

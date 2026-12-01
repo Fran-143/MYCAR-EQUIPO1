@@ -226,9 +226,6 @@ public class TallerService {
     }
 
     private void vincularOReactivarOficial(long idUsuario, TallerGlobal global) {
-        if (dao.existeVinculoAsociadoActivo(idUsuario, global.idTallerGlobal())) {
-            return;
-        }
         String nombre = global.nombre() == null ? "" : global.nombre().trim();
         if (nombre.isBlank()) {
             return;
@@ -240,10 +237,21 @@ public class TallerService {
             if (dao.existeNombreActivo(idUsuario, nombreFinal, idExcluir)) {
                 nombreFinal = nombreUnicoAsociado(idUsuario, nombreFinal);
             }
+            if ("ACTIVO".equalsIgnoreCase(previo.get().estado())) {
+                // Ya vinculado: igualar ficha a lo que tiene el admin ahora.
+                dao.actualizarAsociadoDesdeGlobal(
+                        idUsuario, idExcluir, nombreFinal, global.telefono(),
+                        global.correo(), global.direccion(), global.tieneWhatsapp(),
+                        global.contactoAutorizado());
+                return;
+            }
             dao.reactivarAsociado(
                     idUsuario, idExcluir, nombreFinal, global.telefono(),
                     global.correo(), global.direccion(), global.tieneWhatsapp(),
                     global.contactoAutorizado());
+            return;
+        }
+        if (dao.existeVinculoAsociadoActivo(idUsuario, global.idTallerGlobal())) {
             return;
         }
         String nombreAlta = nombre;

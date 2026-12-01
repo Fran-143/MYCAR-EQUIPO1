@@ -107,6 +107,14 @@ public class TallerGlobalAdminDao {
                 WHERE id_taller_global = ?
                 """, nombre, telefono, correo, direccion, tieneWhatsapp, contactoAutorizado,
                 notasPublicas, idActor, id);
+        // Cascada: Mis talleres / Inicio ven de inmediato lo editado en administración.
+        jdbc.update("""
+                UPDATE mycar.taller
+                SET nombre = ?, telefono = ?, correo = ?, direccion = ?,
+                    tiene_whatsapp = ?, contacto_autorizado = ?,
+                    version_fila = version_fila + 1
+                WHERE id_taller_global = ? AND origen = 'ASOCIADO' AND estado = 'ACTIVO'
+                """, nombre, telefono, correo, direccion, tieneWhatsapp, contactoAutorizado, id);
         return porId(id).orElseThrow();
     }
 

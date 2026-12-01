@@ -141,8 +141,8 @@ class TallerServiceTest {
     @Test void listarAsociaAutomaticamenteCatalogoAdmin() {
         var g = new TallerGlobal(9, "OFICIAL", "999111222", null, "LIMA", true, true, "ACTIVO", false);
         when(dao.listarGlobalesActivos(eq(7L), isNull(), anyLong())).thenReturn(List.of(g));
-        when(dao.existeVinculoAsociadoActivo(7, 9)).thenReturn(false);
         when(dao.vinculoAsociadoCualquierEstado(7, 9)).thenReturn(Optional.empty());
+        when(dao.existeVinculoAsociadoActivo(7, 9)).thenReturn(false);
         when(dao.existeNombreActivo(7, "OFICIAL", 0)).thenReturn(false);
         when(dao.insertarAsociado(7, 9, "OFICIAL", "999111222", null, "LIMA", true, true))
                 .thenReturn(asociado(30, 9));
@@ -154,8 +154,8 @@ class TallerServiceTest {
     @Test void listarAsociaAunqueNombreManualChoque() {
         var g = new TallerGlobal(9, "CENTRO", null, null, null, false, false, "ACTIVO", false);
         when(dao.listarGlobalesActivos(eq(7L), isNull(), anyLong())).thenReturn(List.of(g));
-        when(dao.existeVinculoAsociadoActivo(7, 9)).thenReturn(false);
         when(dao.vinculoAsociadoCualquierEstado(7, 9)).thenReturn(Optional.empty());
+        when(dao.existeVinculoAsociadoActivo(7, 9)).thenReturn(false);
         when(dao.existeNombreActivo(7, "CENTRO", 0)).thenReturn(true);
         when(dao.existeNombreActivo(7, "CENTRO (2)", 0)).thenReturn(false);
         when(dao.insertarAsociado(7, 9, "CENTRO (2)", null, null, null, false, false))
@@ -170,13 +170,27 @@ class TallerServiceTest {
         var inactivo = new Taller(40, "OFICIAL", null, null, null, null, "INACTIVO", false, 1, Instant.now(),
                 "ASOCIADO", false, 9L, false);
         when(dao.listarGlobalesActivos(eq(7L), isNull(), anyLong())).thenReturn(List.of(g));
-        when(dao.existeVinculoAsociadoActivo(7, 9)).thenReturn(false);
         when(dao.vinculoAsociadoCualquierEstado(7, 9)).thenReturn(Optional.of(inactivo));
         when(dao.existeNombreActivo(7, "OFICIAL", 40)).thenReturn(false);
         when(dao.reactivarAsociado(7, 40, "OFICIAL", null, null, null, false, false)).thenReturn(true);
         when(dao.listarActivos(eq(7L), eq("TODOS"), anyLong())).thenReturn(List.of(asociado(40, 9)));
         assertEquals(1, servicio.listar(7).talleres().size());
         verify(dao).reactivarAsociado(7, 40, "OFICIAL", null, null, null, false, false);
+        verify(dao, never()).insertarAsociado(anyLong(), anyLong(), any(), any(), any(), any(), anyBoolean(), anyBoolean());
+    }
+
+    @Test void listarRefrescaAsociadoActivoDesdeAdmin() {
+        var g = new TallerGlobal(9, "OFICIAL NUEVO", "999000111", "a@b.c", "CALLAO", true, true, "ACTIVO", false);
+        var activo = new Taller(40, "OFICIAL VIEJO", null, null, null, null, "ACTIVO", false, 1, Instant.now(),
+                "ASOCIADO", false, 9L, false);
+        when(dao.listarGlobalesActivos(eq(7L), isNull(), anyLong())).thenReturn(List.of(g));
+        when(dao.vinculoAsociadoCualquierEstado(7, 9)).thenReturn(Optional.of(activo));
+        when(dao.existeNombreActivo(7, "OFICIAL NUEVO", 40)).thenReturn(false);
+        when(dao.actualizarAsociadoDesdeGlobal(7, 40, "OFICIAL NUEVO", "999000111", "a@b.c", "CALLAO", true, true))
+                .thenReturn(true);
+        when(dao.listarActivos(eq(7L), eq("TODOS"), anyLong())).thenReturn(List.of(asociado(40, 9)));
+        assertEquals(1, servicio.listar(7).talleres().size());
+        verify(dao).actualizarAsociadoDesdeGlobal(7, 40, "OFICIAL NUEVO", "999000111", "a@b.c", "CALLAO", true, true);
         verify(dao, never()).insertarAsociado(anyLong(), anyLong(), any(), any(), any(), any(), anyBoolean(), anyBoolean());
     }
 
