@@ -153,19 +153,32 @@ jobs:
         if: always()
         run: |
           python3 - <<'PY'
-          import glob, xml.etree.ElementTree as ET, sys
+          import glob, xml.etree.ElementTree as ET, sys, pathlib
           t=f=e=s=0
           bad=[]
+          details=[]
           for path in glob.glob("target/surefire-reports/TEST-*.xml"):
               root=ET.parse(path).getroot()
               tf=int(root.attrib.get("failures",0)); te=int(root.attrib.get("errors",0))
               t+=int(root.attrib.get("tests",0)); f+=tf; e+=te; s+=int(root.attrib.get("skipped",0))
               if tf or te:
                   bad.append(f"{path}: failures={tf} errors={te}")
-          print(f"BACKEND tests={t} failures={f} errors={e} skipped={s}")
+                  txt = path.replace("TEST-", "").replace(".xml", ".txt")
+                  p = pathlib.Path(txt)
+                  if p.exists():
+                      lines = p.read_text(errors="replace").splitlines()
+                      details.append(p.name)
+                      details.extend(lines[:40])
+                      details.append("---")
+          summary = f"BACKEND tests={t} failures={f} errors={e} skipped={s}"
+          print(summary)
+          pathlib.Path("/tmp/backend-surefire-summary.txt").write_text(
+              summary + "\n" + "\n".join(bad[:40]) + "\n\n" + "\n".join(details[:200]),
+              encoding="utf-8")
           for line in bad[:40]:
               print(line)
           if f or e:
+              print("::error::" + summary)
               sys.exit(1)
           PY
       - name: Upload surefire reports
@@ -173,8 +186,29 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-surefire
-          path: backend/target/surefire-reports/
+          path: |
+            backend/target/surefire-reports/
+            /tmp/backend-surefire-summary.txt
           if-no-files-found: ignore
+      - name: Publish Backend failure snippet to PR
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let body = '## CI Backend failure snippet\n```\n';
+            try {
+              body += fs.readFileSync('/tmp/backend-surefire-summary.txt', 'utf8').slice(0, 6000);
+            } catch (e) {
+              body += '(sin resumen surefire)';
+            }
+            body += '\n```\n';
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
 
   android-unit:
     name: Android unit tests
@@ -230,6 +264,10 @@ jobs:
             "platform-tools" \
             "platforms;android-37.0" \
             "build-tools;36.0.0"
+          # Re-aceptar licencias tras instalar (AGP valida de nuevo)
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses 2>&1 | tee -a /tmp/android-sdk-licenses.txt | tail -n 20
+          set -o pipefail
           echo "Verificando paquetes instalados..."
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list_installed 2>/dev/null | tee /tmp/android-sdk-installed.txt
           for req in "platforms;android-37.0" "build-tools;36.0.0"; do
@@ -245,6 +283,7 @@ jobs:
           if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
             ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
           fi
+          ls -la "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/licenses" || true
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           {
             echo "ANDROID_HOME=$ANDROID_HOME"
@@ -257,11 +296,23 @@ jobs:
           ANDROID_HOME: ${{ runner.temp }}/android-sdk
           ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
         run: |
+          set -euo pipefail
           chmod +x gradlew
           test -n "${ANDROID_HOME:-}"
           test -d "$ANDROID_HOME/platforms/android-37.0" || test -d "$ANDROID_HOME/platforms/android-37"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
-          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/android-gradle.log
+          gradle_rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$gradle_rc" -ne 0 ]; then
+            echo "## Android Gradle failure (tail)" >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 /tmp/android-gradle.log >> "$GITHUB_STEP_SUMMARY"
+            # Resumen corto en annotation
+            echo "::error::Android Gradle falló; ver step summary"
+            tail -n 40 /tmp/android-gradle.log
+            exit "$gradle_rc"
+          fi
       - name: Fail if any XML reports failures/errors
         if: always()
         run: |
@@ -286,5 +337,27 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-test-results
-          path: android/app/build/test-results/
+          path: |
+            android/app/build/test-results/
+            /tmp/android-gradle.log
           if-no-files-found: ignore
+      - name: Publish Android failure snippet to PR
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let body = '## CI Android failure snippet\n```\n';
+            try {
+              const log = fs.readFileSync('/tmp/android-gradle.log', 'utf8');
+              body += log.split('\n').slice(-80).join('\n');
+            } catch (e) {
+              body += '(sin /tmp/android-gradle.log)';
+            }
+            body += '\n```\n';
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
