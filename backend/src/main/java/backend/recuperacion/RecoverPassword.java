@@ -1,6 +1,9 @@
 package backend.recuperacion;
 
 import backend.cuentas.CuentaException;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.cuentas.RestriccionRecuperacionService;
 import backend.cuentas.SesionRevocacion;
 import backend.localtest.SimulatedMailInbox;
@@ -77,11 +80,18 @@ public class RecoverPassword {
      * (Brevo no debe bloquear/abortar el commit ni devolver 500 opaco).
      */
     public EmitResult emit(String correoRaw) {
-        EmitDraft draft = tx.execute(status -> prepareEmit(correoRaw));
-        if (draft == null) {
-            throw RecoveryException.mailUnavailable();
+        try {
+            EmitDraft draft = tx.execute(status -> prepareEmit(correoRaw));
+            if (draft == null) {
+                throw RecoveryException.mailUnavailable();
+            }
+            return deliverEmit(draft);
+        } catch (RecoveryException ex) {
+            OperacionCriticaLogger.warn("recuperacion", "RF03", "emitir recuperación",
+                    "Emisión de recuperación no completada",
+                    IdentificadorMonitoreo.deProceso("rf03-emit"), Resultado.FALLO);
+            throw ex;
         }
-        return deliverEmit(draft);
     }
 
     private EmitDraft prepareEmit(String correoRaw) {
@@ -168,6 +178,9 @@ public class RecoverPassword {
                     draft.now(),
                     draft.now().plus(TTL));
         }
+        OperacionCriticaLogger.info("recuperacion", "RF03", "emitir recuperación",
+                "Solicitud de recuperación procesada",
+                IdentificadorMonitoreo.deUsuario(draft.userId()), Resultado.OK);
         return new EmitResult("CODIGO_ENVIADO_SI_APLICA", debug);
     }
 
@@ -198,6 +211,7 @@ public class RecoverPassword {
 
     @Transactional
     public void resetPassword(String correoRaw, String codigo, String nueva, String confirmacion) {
+        try {
         verify(correoRaw, codigo);
         Map<String, String> errors = new LinkedHashMap<>();
         if (!RegistrationValidator.isValidPassword(nueva)) {
@@ -227,6 +241,15 @@ public class RecoverPassword {
         restriccion.reiniciarTrasRestablecimiento(account.userId(), now);
         sesiones.revocarTodas(account.userId(), now);
         lastDevCodes.remove(correo);
+        OperacionCriticaLogger.info("recuperacion", "RF03", "restablecer acceso",
+                "Contraseña restablecida",
+                IdentificadorMonitoreo.deUsuario(account.userId()), Resultado.OK);
+        } catch (RecoveryException ex) {
+            OperacionCriticaLogger.warn("recuperacion", "RF03", "restablecer acceso",
+                    "Restablecimiento no completado",
+                    IdentificadorMonitoreo.deProceso("rf03-reset"), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private static String normalizeEmail(String raw) {

@@ -1,5 +1,8 @@
 package backend.fotos;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +24,7 @@ public class FotoPerfilService {
 
     @Transactional
     public void registrar(long idUsuario, byte[] bytes, String contentTypeDeclarado) {
+        try {
         exigirCuentaActiva(idUsuario);
         MetaRef actual = leerMeta(idUsuario);
         if (actual != null && actual.objectKey() != null && !actual.objectKey().isBlank()) {
@@ -46,6 +50,15 @@ public class FotoPerfilService {
         if (updated != 1) {
             borrarSeguro(nuevaClave);
             throw FotoException.conflict("Ya tienes una foto de perfil. Usa cambiar foto.");
+        }
+        OperacionCriticaLogger.info("fotos", "RF38", "registrar foto perfil",
+                "Foto de perfil registrada",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        } catch (FotoException ex) {
+            OperacionCriticaLogger.warn("fotos", "RF38", "registrar foto perfil",
+                    "Registro de foto de perfil no completado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
         }
     }
 

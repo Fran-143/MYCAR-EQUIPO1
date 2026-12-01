@@ -10,6 +10,9 @@ import backend.planes.dao.PlanesJdbcDao.SolicitudRow;
 import backend.planes.dao.PlanesJdbcDao.SuscripcionRow;
 import backend.planes.mercadopago.MercadoPagoTestClient;
 import backend.planes.model.ErrorPlanes;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -98,6 +101,7 @@ public class PlanesService {
 
     @Transactional
     public ContratoPlanes.SolicitudDto solicitarPruebaGratuita(long idUsuario) {
+        try {
         if (!dao.cuentaActiva(idUsuario)) {
             throw new ErrorPlanes("NO_AUTORIZADO", "La cuenta debe estar ACTIVA.");
         }
@@ -126,7 +130,17 @@ public class PlanesService {
         SuscripcionRow actual = dao.suscripcionActiva(idUsuario).orElse(null);
         dao.registrarEvento(idUsuario, actual == null ? null : actual.idSuscripcion(), null,
                 "SOLICITUD_PRUEBA_CREADA", "codigo=" + codigo);
-        return toSolicitud(dao.solicitudPorCodigo(codigo).orElseThrow());
+        var solicitud = toSolicitud(dao.solicitudPorCodigo(codigo).orElseThrow());
+        OperacionCriticaLogger.info("planes", "RF29", "solicitar prueba premium",
+                "Solicitud de prueba gratuita creada",
+                IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+        return solicitud;
+        } catch (ErrorPlanes ex) {
+            OperacionCriticaLogger.warn("planes", "RF29", "solicitar prueba premium",
+                    "Solicitud rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional

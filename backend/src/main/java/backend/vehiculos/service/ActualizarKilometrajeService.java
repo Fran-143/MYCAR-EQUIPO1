@@ -1,5 +1,8 @@
 package backend.vehiculos.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.recordatorioskm.service.RecordatorioKmService;
 import backend.vehiculos.dao.CondicionesRegistroVehiculoDao;
 import backend.vehiculos.dao.ConsultaRegistroVehiculoDao;
@@ -94,6 +97,7 @@ public class ActualizarKilometrajeService {
 
     @Transactional
     public ResultadoActualizarKilometraje registrar(long idUsuario, long idVehiculo, DatosActualizarKilometraje datos) {
+        try {
         if (datos == null || datos.idOperacion() == null) {
             throw new ErrorRegistroVehiculo("DATOS_INVALIDOS", Set.of("solicitud"));
         }
@@ -156,7 +160,16 @@ public class ActualizarKilometrajeService {
         if (rf43 != null) {
             rf43.recalcularTrasLectura(idVehiculo, resultado.fechaServidor());
         }
+        OperacionCriticaLogger.info("vehiculos", "RF14", "actualizar kilometraje",
+                "Kilometraje actualizado",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
         return resultado;
+        } catch (ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("vehiculos", "RF14", "actualizar kilometraje",
+                    "Actualización rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private Set<String> validarEntrada(DatosActualizarKilometraje datos) {

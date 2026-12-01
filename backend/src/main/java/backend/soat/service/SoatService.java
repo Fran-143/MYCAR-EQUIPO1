@@ -1,5 +1,8 @@
 package backend.soat.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.crypto.DatosSensiblesCryptoGate;
 import backend.documentos.AlmacenamientoDocumentos;
 import backend.documentos.ErrorAlmacenamiento;
@@ -114,12 +117,24 @@ public class SoatService {
             String cobertura = ValidadorSoat.estadoCobertura(req.fechaInicio(), req.fechaVencimiento(), hoy);
             var resp = new ContratoSoat.RegistrarResponse(req.idOperacion(), idSoat, cobertura);
             confirmarOperacion(req.idOperacion(), usuario, TIPO_REGISTRAR, huella, resp);
+            OperacionCriticaLogger.info("soat", "RF31", "registrar SOAT",
+                    "SOAT registrado para vehículo",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
             return resp;
         } catch (DataIntegrityViolationException ex) {
+            OperacionCriticaLogger.error("soat", "RF31", "registrar SOAT",
+                    "Conflicto de integridad al registrar SOAT",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
             throw new ErrorSoat("SOAT_ACTUAL_EXISTE", "Este vehículo ya tiene un SOAT vigente documental.");
         } catch (ErrorSoat ex) {
+            OperacionCriticaLogger.warn("soat", "RF31", "registrar SOAT",
+                    "Registro SOAT rechazado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
             throw ex;
         } catch (DataAccessException ex) {
+            OperacionCriticaLogger.error("soat", "RF31", "registrar SOAT",
+                    "Error de persistencia al registrar SOAT",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
             throw new ErrorSoat("SOAT_GUARDAR_FALLIDO", "No pudimos guardar el SOAT. Inténtalo de nuevo");
         }
     }

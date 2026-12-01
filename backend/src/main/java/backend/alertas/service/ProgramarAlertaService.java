@@ -4,6 +4,9 @@ import backend.alertas.api.dto.ContratoRf22;
 import backend.alertas.dao.AlertasJdbcDao;
 import backend.alertas.dao.OperacionAlertaJdbcDao;
 import backend.alertas.model.ErrorAlertas;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.notificaciones.service.NotificacionInternaService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -63,6 +66,7 @@ public class ProgramarAlertaService {
 
     @Transactional
     public ContratoRf22.ProgramarResponse programar(long usuario, long vehiculo, ContratoRf22.ProgramarRequest req) {
+        try {
         validar(req);
         String huella = HuellaProgramarAlerta.calcular(vehiculo, req);
         boolean nueva = operaciones.intentarCrear(req.idOperacion(), usuario, huella);
@@ -194,7 +198,11 @@ public class ProgramarAlertaService {
                 }
             }
             operaciones.confirmar(req.idOperacion(), usuario, idAlerta, estado);
-            return new ContratoRf22.ProgramarResponse(req.idOperacion(), idAlerta, estado);
+            var respuesta = new ContratoRf22.ProgramarResponse(req.idOperacion(), idAlerta, estado);
+            OperacionCriticaLogger.info("alertas", "RF22", "programar alerta",
+                    "Alerta programada",
+                    IdentificadorMonitoreo.deEntidad("veh", vehiculo), Resultado.OK);
+            return respuesta;
         } catch (DataIntegrityViolationException ex) {
             String detalle = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : ex.getMessage();
             if (detalle != null && detalle.contains("uq_alerta_equivalente_activa")) {
@@ -202,6 +210,12 @@ public class ProgramarAlertaService {
             }
             throw new ErrorAlertas("DATOS_INVALIDOS",
                     "No se pudo guardar la alerta. Revisa el criterio y los intervalos.");
+        }
+        } catch (ErrorAlertas ex) {
+            OperacionCriticaLogger.warn("alertas", "RF22", "programar alerta",
+                    "Programación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
         }
     }
 

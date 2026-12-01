@@ -7,6 +7,9 @@ import backend.documentos.RutasDocumentoLicencia;
 import backend.licencia.api.dto.ContratoLicencia;
 import backend.licencia.dao.LicenciaJdbcDao;
 import backend.licencia.model.ErrorLicencia;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.notificaciones.service.NotificacionInternaService;
 import backend.soat.model.ErrorSoat;
 import backend.vehiculos.dao.OperacionVehiculoDao;
@@ -174,6 +177,7 @@ public class LicenciaService {
 
     @Transactional
     public ContratoLicencia.RenovarResponse renovar(long usuario, ContratoLicencia.RenovarRequest req) {
+        try {
         ValidadorLicencia.exigirRenovar(req);
         String huella = HuellaOperacionLicencia.renovar(usuario, req);
         boolean nueva = operaciones.reservar(req.idOperacion(), usuario, TIPO_RENOVAR, huella);
@@ -237,7 +241,16 @@ public class LicenciaService {
                 req.idOperacion(), req.idLicenciaAnterior(), idNuevo,
                 ValidadorLicencia.estadoVigencia(req.fechaVencimiento(), hoy));
         confirmarOperacion(req.idOperacion(), usuario, TIPO_RENOVAR, huella, resp);
+        OperacionCriticaLogger.info("licencia", "RF51", "renovar licencia",
+                "Licencia renovada",
+                IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
         return resp;
+        } catch (ErrorLicencia ex) {
+            OperacionCriticaLogger.warn("licencia", "RF51", "renovar licencia",
+                    "Renovación rechazada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     @Transactional

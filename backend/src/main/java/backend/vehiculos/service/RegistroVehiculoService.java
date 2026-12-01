@@ -1,5 +1,8 @@
 package backend.vehiculos.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.vehiculos.domain.ErrorRegistroVehiculo;
 import backend.vehiculos.dao.CondicionesRegistroVehiculoDao;
 import backend.vehiculos.dao.OperacionVehiculoDao;
@@ -53,6 +56,7 @@ public class RegistroVehiculoService {
     public ResultadoRegistroVehiculo registrar(
             long idUsuarioAutenticado, DatosRegistroVehiculo datos
     ) {
+        try {
         if (datos == null) {
             throw new ErrorRegistroVehiculo("DATOS_INVALIDOS", Set.of("solicitud"));
         }
@@ -72,7 +76,11 @@ public class RegistroVehiculoService {
             throw new ErrorRegistroVehiculo("CONFLICTO_IDEMPOTENCIA");
         }
         if ("CONFIRMADA".equals(operacion.estado())) {
-            return recuperar(operacion.respuestaJson());
+            var confirmada = recuperar(operacion.respuestaJson());
+            OperacionCriticaLogger.info("vehiculos", "RF08", "registrar vehículo",
+                    "Vehículo registrado (idempotente)",
+                    IdentificadorMonitoreo.deUsuario(idUsuarioAutenticado), Resultado.OK);
+            return confirmada;
         }
         if (!nueva || !"EN_PROCESO".equals(operacion.estado())) {
             throw new ErrorRegistroVehiculo("OPERACION_EN_PROCESO");
@@ -116,7 +124,16 @@ public class RegistroVehiculoService {
                 TIPO, hash, serializar(resultado))) {
             throw new IllegalStateException("No se pudo confirmar la operación de registro");
         }
+        OperacionCriticaLogger.info("vehiculos", "RF08", "registrar vehículo",
+                "Vehículo registrado",
+                IdentificadorMonitoreo.deUsuario(idUsuarioAutenticado), Resultado.OK);
         return resultado;
+        } catch (ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("vehiculos", "RF08", "registrar vehículo",
+                    "Registro rechazado: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(idUsuarioAutenticado), Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private String serializar(ResultadoRegistroVehiculo resultado) {

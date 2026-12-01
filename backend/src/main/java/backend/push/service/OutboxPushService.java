@@ -1,5 +1,8 @@
 package backend.push.service;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.notificaciones.dao.PreferenciaNotificacionJdbcDao;
 import backend.push.PushNotificationSender;
 import backend.push.PushNotificationSender.MensajePush;
@@ -11,8 +14,6 @@ import backend.push.dao.OutboxPushJdbcDao.OutboxFila;
 import backend.push.horario.VentanaPushLima;
 import java.util.List;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
@@ -24,7 +25,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 public class OutboxPushService {
-    private static final Logger log = LoggerFactory.getLogger(OutboxPushService.class);
 
     private final OutboxPushJdbcDao outbox;
     private final DispositivoPushJdbcDao dispositivos;
@@ -168,6 +168,7 @@ public class OutboxPushService {
             }
             if (simularEnvio || "NONE".equals(sender.proveedor())) {
                 outbox.marcar(f.idOutbox(), "ENVIADO", "simulado");
+                monitorearEstadoOutbox(f, "ENVIADO", "simulado");
                 registrarControlTrasEnvio(f);
                 enviados++;
                 continue;
@@ -195,15 +196,30 @@ public class OutboxPushService {
             }
             if (algunOk) {
                 outbox.marcar(f.idOutbox(), "ENVIADO", null);
+                monitorearEstadoOutbox(f, "ENVIADO", null);
                 registrarControlTrasEnvio(f);
                 enviados++;
             } else if (temporal) {
                 outbox.marcar(f.idOutbox(), "ERROR", "temporal");
+                monitorearEstadoOutbox(f, "ERROR", "temporal");
             } else {
                 outbox.marcar(f.idOutbox(), "OMITIDO", "sin_entrega");
             }
         }
         return enviados;
+    }
+
+    private void monitorearEstadoOutbox(OutboxFila f, String estado, String detalle) {
+        String msg = "Outbox " + f.idOutbox() + " marcado " + estado
+                + (detalle == null || detalle.isBlank() ? "" : " (" + detalle + ")");
+        String id = IdentificadorMonitoreo.deUsuario(f.idUsuario());
+        if ("ENVIADO".equals(estado)) {
+            OperacionCriticaLogger.info(
+                    "push", "RF48", "procesar envío outbox", msg, id, Resultado.OK);
+        } else {
+            OperacionCriticaLogger.warn(
+                    "push", "RF48", "procesar envío outbox", msg, id, Resultado.FALLO);
+        }
     }
 
     private void registrarControlTrasEnvio(OutboxFila f) {

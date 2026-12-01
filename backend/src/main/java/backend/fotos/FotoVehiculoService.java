@@ -1,5 +1,8 @@
 package backend.fotos;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.vehiculos.domain.ErrorRegistroVehiculo;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -21,6 +24,7 @@ public class FotoVehiculoService {
 
     @Transactional
     public void registrar(long idUsuario, long idVehiculo, byte[] bytes, String contentTypeDeclarado) {
+        try {
         VehiculoRef ref = exigirPropio(idUsuario, idVehiculo);
         exigirActivoParaMutacion(ref);
         if (ref.objectKey() != null && !ref.objectKey().isBlank()) {
@@ -47,6 +51,15 @@ public class FotoVehiculoService {
         if (updated != 1) {
             borrarSeguro(nuevaClave);
             throw FotoException.conflict("Este vehículo ya tiene imagen. Usa cambiar foto.");
+        }
+        OperacionCriticaLogger.info("fotos", "RF42", "registrar imagen vehículo",
+                "Imagen de vehículo registrada",
+                IdentificadorMonitoreo.deEntidad("veh", idVehiculo), Resultado.OK);
+        } catch (FotoException | ErrorRegistroVehiculo ex) {
+            OperacionCriticaLogger.warn("fotos", "RF42", "registrar imagen vehículo",
+                    "Registro de imagen no completado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
         }
     }
 

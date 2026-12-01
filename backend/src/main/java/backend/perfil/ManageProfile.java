@@ -1,5 +1,8 @@
 package backend.perfil;
 
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.registro.RegistrationException;
 import backend.registro.RegistrationValidator;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -31,16 +34,27 @@ public class ManageProfile {
 
     @Transactional
     public ProfileData updatePersonalData(long userId, String nombre, String apellido, LocalDate fechaNacimiento) {
-        RegistrationValidator.PersonalData personal;
         try {
-            personal = validator.validatePersonalData(nombre, apellido, fechaNacimiento);
-        } catch (RegistrationException ex) {
-            throw ProfileException.validation(ex.fieldErrors());
+            RegistrationValidator.PersonalData personal;
+            try {
+                personal = validator.validatePersonalData(nombre, apellido, fechaNacimiento);
+            } catch (RegistrationException ex) {
+                throw ProfileException.validation(ex.fieldErrors());
+            }
+            if (store.updatePersonalData(userId, personal.nombre(), personal.apellido(), personal.fechaNacimiento()) != 1) {
+                throw ProfileException.notFound();
+            }
+            var perfil = store.findActiveProfile(userId).orElseThrow(ProfileException::notFound);
+            OperacionCriticaLogger.info("perfil", "RF04", "actualizar perfil",
+                    "Datos personales actualizados",
+                    IdentificadorMonitoreo.deUsuario(userId), Resultado.OK);
+            return perfil;
+        } catch (ProfileException ex) {
+            OperacionCriticaLogger.warn("perfil", "RF04", "actualizar perfil",
+                    "Actualización de perfil rechazada",
+                    IdentificadorMonitoreo.deUsuario(userId), Resultado.FALLO);
+            throw ex;
         }
-        if (store.updatePersonalData(userId, personal.nombre(), personal.apellido(), personal.fechaNacimiento()) != 1) {
-            throw ProfileException.notFound();
-        }
-        return store.findActiveProfile(userId).orElseThrow(ProfileException::notFound);
     }
 
     /** RF05 paso 1: confirma que el usuario conoce la contraseña actual antes de liberar el cambio. */

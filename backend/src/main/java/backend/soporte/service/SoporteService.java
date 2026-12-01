@@ -6,6 +6,9 @@ import backend.documentos.RutasDocumentoSoporte;
 import backend.soporte.api.dto.ContratoSoporte;
 import backend.soporte.dao.SoporteJdbcDao;
 import backend.soporte.model.ErrorSoporte;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import backend.tive.dao.TiveJdbcDao;
 import backend.vehiculos.dao.OperacionVehiculoDao;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -169,6 +172,7 @@ public class SoporteService {
             long usuario, UUID idOperacion, String categoriaRaw, String temaOtroRaw,
             String asuntoRaw, String descripcionRaw,
             String contentType, String nombreOriginal, byte[] bytes) {
+        try {
         ValidadorSoporte.exigirIdOperacion(idOperacion);
         String categoria = ValidadorIncidenciaGeneral.categoria(categoriaRaw);
         String temaOtro = ValidadorIncidenciaGeneral.temaOtro(categoria, temaOtroRaw);
@@ -226,12 +230,21 @@ public class SoporteService {
             dao.insertarEvento(id, null, "PENDIENTE", usuario, "Incidencia registrada por el usuario");
             var resp = new ContratoSoporte.CrearResponse(idOperacion, codigo, "PENDIENTE");
             confirmar(idOperacion, usuario, OP_GENERAL, huella, resp);
+            OperacionCriticaLogger.info("soporte", "RF63", "reportar incidencia",
+                    "Incidencia general registrada",
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.OK);
             return resp;
         } catch (DataIntegrityViolationException ex) {
             if (key != null) {
                 try { almacenamiento.borrarLogicoHuerfano(key); } catch (Exception ignored) { }
             }
             throw new ErrorSoporte("CONFLICTO", "No se pudo registrar la incidencia. Intenta de nuevo.");
+        }
+        } catch (ErrorSoporte ex) {
+            OperacionCriticaLogger.warn("soporte", "RF63", "reportar incidencia",
+                    "Incidencia no registrada: " + ex.codigo(),
+                    IdentificadorMonitoreo.deUsuario(usuario), Resultado.FALLO);
+            throw ex;
         }
     }
 

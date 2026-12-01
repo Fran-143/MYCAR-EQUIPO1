@@ -6,6 +6,8 @@ import backend.historial.model.DatosHistorial.*;
 import backend.historial.model.HistorialInconsistente;
 import backend.historial.model.HistorialNoDisponible;
 import backend.historial.model.MantenimientoNoDisponible;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
 import backend.talleres.service.TallerService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -121,6 +123,7 @@ public class HistorialMantenimientoService {
     /** RF21: anulación lógica; bloquea si hay alerta activa referenciando. */
     @Transactional
     public AnularMantenimientoResponse anular(long usuario, long idVehiculo, long idMantenimiento) {
+        try {
         exigirUsuario(usuario);
         if (idVehiculo <= 0 || idMantenimiento <= 0) {
             throw new IllegalArgumentException("Identificadores inválidos");
@@ -147,7 +150,18 @@ public class HistorialMantenimientoService {
         }
         var anulado = dao.detallePropio(usuario, idVehiculo, idMantenimiento)
                 .orElseThrow(MantenimientoNoDisponible::new);
-        return new AnularMantenimientoResponse(idMantenimiento, "ANULADO", anulado.anuladoUtc());
+        var respuesta = new AnularMantenimientoResponse(idMantenimiento, "ANULADO", anulado.anuladoUtc());
+        OperacionCriticaLogger.info("mantenimiento", "RF21", "anular mantenimiento",
+                "Mantenimiento anulado",
+                IdentificadorMonitoreo.deEntidad("mnt", idMantenimiento), OperacionCriticaLogger.Resultado.OK);
+        return respuesta;
+        } catch (MantenimientoNoDisponible | AnulacionBloqueadaPorAlerta | HistorialNoDisponible
+                | IllegalArgumentException ex) {
+            OperacionCriticaLogger.warn("mantenimiento", "RF21", "anular mantenimiento",
+                    "Anulación no completada",
+                    IdentificadorMonitoreo.deUsuario(usuario), OperacionCriticaLogger.Resultado.FALLO);
+            throw ex;
+        }
     }
 
     private void exigirUsuario(long usuario) {

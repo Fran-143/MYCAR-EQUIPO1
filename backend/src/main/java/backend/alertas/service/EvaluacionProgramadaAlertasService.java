@@ -1,6 +1,8 @@
 package backend.alertas.service;
 
 import backend.alertas.dao.AlertasJdbcDao;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
 import backend.notificaciones.service.NotificacionInternaService;
 import backend.push.service.RecordatorioPushService;
 import java.util.List;
@@ -56,6 +58,9 @@ public class EvaluacionProgramadaAlertasService {
     public Resultado evaluar(Modo modo) {
         if (!enCurso.compareAndSet(false, true)) {
             log.info("RF23 evaluación omitida: ya hay una ejecución en curso");
+            OperacionCriticaLogger.warn("alertas", "RF23", "evaluar alertas",
+                    "Evaluación omitida: ejecución concurrente",
+                    IdentificadorMonitoreo.deProceso("rf23-evaluacion"), OperacionCriticaLogger.Resultado.ANOMALIA);
             return new Resultado(true, modo.name(), 0, 0, 0);
         }
         try {
@@ -112,8 +117,18 @@ public class EvaluacionProgramadaAlertasService {
                     log.warn("RF23→push encolado falló (no revierte evaluación): {}", ex.toString());
                 }
             }
-            return new Resultado(
+            var resultado = new Resultado(
                     false, modo.name(), vehiculos.size() + usuariosLicencia.size(), totalCambios, errores);
+            if (errores > 0) {
+                OperacionCriticaLogger.warn("alertas", "RF23", "evaluar alertas",
+                        "Evaluación completada con " + errores + " error(es) parcial(es)",
+                        IdentificadorMonitoreo.deProceso("rf23-evaluacion"), OperacionCriticaLogger.Resultado.ANOMALIA);
+            } else {
+                OperacionCriticaLogger.info("alertas", "RF23", "evaluar alertas",
+                        "Evaluación programada completada",
+                        IdentificadorMonitoreo.deProceso("rf23-evaluacion"), OperacionCriticaLogger.Resultado.OK);
+            }
+            return resultado;
         } finally {
             enCurso.set(false);
         }

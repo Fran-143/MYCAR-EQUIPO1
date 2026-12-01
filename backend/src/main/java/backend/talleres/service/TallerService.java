@@ -10,6 +10,9 @@ import backend.talleres.model.TallerNoDisponible;
 import backend.talleres.model.TallerTelefonoDuplicado;
 import backend.talleres.model.TallerVersionConflicto;
 import backend.talleres.model.TallerYaVinculado;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -92,6 +95,7 @@ public class TallerService {
 
     @Transactional
     public Taller registrar(long idUsuario, RegistrarTallerRequest body, boolean solicitanteAdmin) {
+        try {
         exigirUsuario(idUsuario);
         if (body == null) throw new IllegalArgumentException("Solicitud obligatoria");
         if (body.intentaMarcarGlobalOAsociado() && !solicitanteAdmin) {
@@ -105,13 +109,23 @@ public class TallerService {
             throw new TallerTelefonoDuplicado();
         }
         try {
-            return dao.insertarManual(idUsuario, nombre, telefono,
+            var taller = dao.insertarManual(idUsuario, nombre, telefono,
                     validador.correoOpcional(body.correo()),
                     validador.direccionOpcional(body.direccion()),
                     validador.notasOpcional(body.notas()),
                     wa);
+            OperacionCriticaLogger.info("talleres", "RF34", "registrar taller",
+                    "Taller registrado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.OK);
+            return taller;
         } catch (DataIntegrityViolationException ex) {
             throw mapIntegridadAlta(ex);
+        }
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.warn("talleres", "RF34", "registrar taller",
+                    "Registro de taller no completado",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
         }
     }
 

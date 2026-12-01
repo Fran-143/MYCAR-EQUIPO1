@@ -2,6 +2,9 @@ package backend.cuentas;
 
 import backend.autenticacion.AuthenticationStore;
 import backend.autenticacion.SessionAuthentication;
+import backend.monitoreo.IdentificadorMonitoreo;
+import backend.monitoreo.OperacionCriticaLogger;
+import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -318,6 +321,9 @@ public class CuentaAdminService {
         sesiones.revocarTodas(targetId, now);
         sesiones.desactivarPush(targetId);
         auditoria.registrar(targetId, null, actorId, "SUSPENDER", anterior, CuentaEstados.SUSPENDIDA, motivo, null, "OK");
+        OperacionCriticaLogger.warn("cuentas", "RF58", "suspender cuenta",
+                "Cuenta suspendida por administración",
+                IdentificadorMonitoreo.deUsuario(targetId), Resultado.OK);
         return Map.of("estado", CuentaEstados.SUSPENDIDA, "resultado", "OK");
     }
 
