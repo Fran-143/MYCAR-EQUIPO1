@@ -23,12 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Política push consolidada:
- * MANTENIMIENTO — PROXIMA 1×; PENDIENTE 1× + cada 3d; VENCIDA 1× + diario.
+ * MANTENIMIENTO — 1 push por entrada a PROXIMA/PENDIENTE/VENCIDA (también el mismo día);
+ *   PENDIENTE recordatorio cada 3d; VENCIDA diario (máx. 1/día dentro del estado).
  * SOAT — hitos −30/−7/−1/+1 y semanal si VENCIDA.
- * KILOMETRAJE — según RF43 (no kilometraje_on); agrupación por categoría.
+ * KILOMETRAJE — según RF43 (no kilometraje_on).
  * Encolado: puede ocurrir tras RF23 / sync (sin depender solo del cron 05:00).
  * Despacho FCM: solo dentro de 05:00–21:59 Lima (salvo forzar-ventana).
- * Agrupación: usuario + categoría + fecha Lima → 1 push si ≥2 avisos.
+ * Un push por aviso elegible (sin resumir varios en uno).
  * LICENCIA: sin emisor push dedicado en esta versión (documentado).
  */
 @Service
@@ -171,7 +172,7 @@ public class RecordatorioPushService {
             if (el == null || el.motivo() != Motivo.ENTRADA_ESTADO) {
                 continue;
             }
-            String clave = claveIndividual("MANT", a.idAlerta(), hoy, Motivo.INMEDIATO_KM);
+            String clave = claveIndividual("MANT", a.idAlerta(), hoy, Motivo.INMEDIATO_KM, a.estado());
             if (outbox.encolarAhora(
                     a.idUsuario(), a.idAlerta(), "MANTENIMIENTO",
                     tituloMant(a.estado(), a.etiquetaServicio()),
@@ -267,7 +268,7 @@ public class RecordatorioPushService {
             AlertaActiva a = cand.alerta();
             String cat = a.categoria();
             String pref = "SOAT".equals(cat) ? "SOAT" : "MANT";
-            String clave = claveIndividual(pref, a.idAlerta(), hoy, cand.motivo());
+            String clave = claveIndividual(pref, a.idAlerta(), hoy, cand.motivo(), a.estado());
             String titulo;
             String cuerpo;
             if ("SOAT".equals(cat)) {
@@ -336,12 +337,13 @@ public class RecordatorioPushService {
                 .isPresent() ? 1 : 0;
     }
 
-    /** Null = no elegible hoy. VENCIDA mantenimiento: recordatorio diario (máx. 1/día). */
+    /**
+     * Null = no elegible. Entrada a un estado nuevo (p. ej. PROXIMA→VENCIDA) sí notifica
+     * aunque ya hubiera push el mismo día en el estado anterior. El tope 1/día aplica
+     * solo a RECORDATORIO dentro del mismo estado.
+     */
     Elegibilidad evaluarMantenimiento(AlertaActiva a, Control c, LocalDate hoy) {
         String estado = a.estado();
-        if (c != null && c.fechaUltimoEnvioLima() != null && c.fechaUltimoEnvioLima().equals(hoy)) {
-            return null;
-        }
         String ciclo = c == null ? null : c.estadoCiclo();
         LocalDate ultimo = c == null ? null : c.fechaUltimoEnvioLima();
 
@@ -390,9 +392,6 @@ public class RecordatorioPushService {
         if (a.fechaObjetivo() == null) {
             return null;
         }
-        if (c != null && c.fechaUltimoEnvioLima() != null && c.fechaUltimoEnvioLima().equals(hoy)) {
-            return null;
-        }
         long diasHasta = ChronoUnit.DAYS.between(hoy, a.fechaObjetivo());
         String ciclo = c == null ? null : c.estadoCiclo();
         LocalDate ultimo = c == null ? null : c.fechaUltimoEnvioLima();
@@ -410,7 +409,7 @@ public class RecordatorioPushService {
                     // Hito 7 días (entrada PENDIENTE)
                     yield new Elegibilidad(Motivo.HITO_SOAT);
                 }
-                // Hito 1 día antes
+                // Hito 1 día antes (máx. 1/día dentro de PENDIENTE)
                 if (diasHasta == 1 && (ultimo == null || !ultimo.equals(hoy))) {
                     if (ultimo == null || ChronoUnit.DAYS.between(ultimo, hoy) >= 1) {
                         yield new Elegibilidad(Motivo.HITO_SOAT);
@@ -463,8 +462,10 @@ public class RecordatorioPushService {
         return pref != null && "CONCEDIDO".equalsIgnoreCase(pref.permisoDispositivo());
     }
 
-    static String claveIndividual(String prefijo, long idAlerta, LocalDate hoy, Motivo motivo) {
-        return prefijo + ":" + idAlerta + ":" + hoy + ":" + motivo.name();
+    static String claveIndividual(String prefijo, long idAlerta, LocalDate hoy, Motivo motivo, String estado) {
+        String e = estado == null || estado.isBlank() ? "NA" : estado.trim().toUpperCase();
+        // Incluye estado: PROXIMA y VENCIDA el mismo día no comparten clave ENTRADA_ESTADO.
+        return prefijo + ":" + idAlerta + ":" + hoy + ":" + motivo.name() + ":" + e;
     }
 
     private static String etiquetaVehiculo(NotifKmElegible n) {

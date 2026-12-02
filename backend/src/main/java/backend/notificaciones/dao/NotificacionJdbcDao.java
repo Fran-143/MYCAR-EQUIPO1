@@ -82,7 +82,7 @@ public class NotificacionJdbcDao {
 
     /**
      * Upsert idempotente por (usuario, alerta). No duplica filas.
-     * Si estado_gestion destino es PENDIENTE y ya existía, refresca emisión y textos.
+     * Si cambia el texto (p. ej. PRÓXIMO→VENCIDO), renueva fecha_emision y marca no leída.
      */
     public void upsertPorAlerta(
             long usuario, long idAlerta, Long idVehiculo,
@@ -110,13 +110,19 @@ public class NotificacionJdbcDao {
                     cuerpo = EXCLUDED.cuerpo,
                     id_vehiculo = EXCLUDED.id_vehiculo,
                     fecha_emision_utc = CASE
-                        WHEN mycar.notificacion.estado_gestion = 'PENDIENTE'
-                             AND EXCLUDED.estado_gestion = 'PENDIENTE'
-                        THEN mycar.notificacion.fecha_emision_utc
+                        WHEN EXCLUDED.titulo IS DISTINCT FROM mycar.notificacion.titulo
+                          OR EXCLUDED.cuerpo IS DISTINCT FROM mycar.notificacion.cuerpo
+                        THEN clock_timestamp()
                         WHEN EXCLUDED.estado_gestion = 'PENDIENTE'
                              AND mycar.notificacion.estado_gestion <> 'PENDIENTE'
                         THEN clock_timestamp()
                         ELSE mycar.notificacion.fecha_emision_utc
+                    END,
+                    leida = CASE
+                        WHEN EXCLUDED.titulo IS DISTINCT FROM mycar.notificacion.titulo
+                          OR EXCLUDED.cuerpo IS DISTINCT FROM mycar.notificacion.cuerpo
+                        THEN FALSE
+                        ELSE mycar.notificacion.leida
                     END,
                     fecha_actualizacion_utc = clock_timestamp()
                 """, usuario, cat, idAlerta, idVehiculo, estadoGestion, titulo, cuerpo, destino);

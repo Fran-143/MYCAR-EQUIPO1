@@ -260,16 +260,17 @@ public class OutboxPushService {
                 || clave.startsWith("SOAT:USR:") || clave.startsWith("KILOMETRAJE:USR:")) {
             return clave.contains(":VENCIDAS:") ? "RESUMEN_VENCIDAS" : "RESUMEN_CATEGORIA";
         }
-        if (clave.endsWith(":INMEDIATO_KM")) {
+        // Claves nuevas: ...:MOTIVO:ESTADO — contains cubre también el formato legacy ...:MOTIVO
+        if (clave.contains(":INMEDIATO_KM")) {
             return "INMEDIATO_KM";
         }
-        if (clave.endsWith(":HITO_SOAT")) {
+        if (clave.contains(":HITO_SOAT")) {
             return "HITO_SOAT";
         }
-        if (clave.endsWith(":RECORDATORIO")) {
+        if (clave.contains(":RECORDATORIO")) {
             return "RECORDATORIO";
         }
-        if (clave.endsWith(":ENTRADA_ESTADO")) {
+        if (clave.contains(":ENTRADA_ESTADO")) {
             return "ENTRADA_ESTADO";
         }
         if (clave.startsWith("LEGACY:")) {
