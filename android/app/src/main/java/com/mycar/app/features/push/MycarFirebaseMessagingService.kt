@@ -54,10 +54,11 @@ class MycarFirebaseMessagingService : FirebaseMessagingService() {
             if (idNotificacion != null) putExtra("id_notificacion", idNotificacion)
             if (!categoria.isNullOrBlank()) putExtra("categoria", categoria)
         }
-        val requestCode = (idNotificacion ?: idAlerta ?: (System.currentTimeMillis() and 0x7fffffff)).toInt()
+        // ID/requestCode únicos: si se reutiliza el mismo, el 2º push reemplaza al 1º.
+        val notifyId = uniqueNotifyId(idNotificacion, idAlerta, idVehiculo, titulo, cuerpo)
         val pending = PendingIntent.getActivity(
             this,
-            requestCode,
+            notifyId,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -69,9 +70,27 @@ class MycarFirebaseMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setGroup("mycar_alertas_grupo")
+            .setSortKey(System.currentTimeMillis().toString())
             .build()
-        NotificationManagerCompat.from(this)
-            .notify((idNotificacion ?: System.currentTimeMillis()).toInt(), notif)
+        NotificationManagerCompat.from(this).notify("mycar", notifyId, notif)
+    }
+
+    private fun uniqueNotifyId(
+        idNotificacion: Long?,
+        idAlerta: Long?,
+        idVehiculo: Long?,
+        titulo: String,
+        cuerpo: String
+    ): Int {
+        var h = 17
+        h = 31 * h + (idNotificacion?.hashCode() ?: 0)
+        h = 31 * h + (idAlerta?.hashCode() ?: 0)
+        h = 31 * h + (idVehiculo?.hashCode() ?: 0)
+        h = 31 * h + titulo.hashCode()
+        h = 31 * h + cuerpo.hashCode()
+        h = 31 * h + System.nanoTime().hashCode()
+        return h and 0x7fffffff
     }
 
     companion object {

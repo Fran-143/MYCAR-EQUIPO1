@@ -44,6 +44,9 @@ class AdminCatalogosRepository(private val api: AdminCatalogosApi) {
 
     suspend fun desactivarTaller(id: Long): CatalogoItemDto = unwrap(api.desactivarTaller(id))
     suspend fun reactivarTaller(id: Long): CatalogoItemDto = unwrap(api.reactivarTaller(id))
+    suspend fun eliminarTaller(id: Long) {
+        unwrap(api.eliminarTaller(id))
+    }
 
     private fun <T> unwrap(r: retrofit2.Response<T>): T {
         if (!r.isSuccessful || r.body() == null) throw error(r.code(), r.errorBody()?.string())

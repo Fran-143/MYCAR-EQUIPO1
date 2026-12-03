@@ -2,6 +2,7 @@ package backend.push.fcm;
 
 import backend.push.PushNotificationSender;
 import com.google.firebase.messaging.AndroidConfig;
+import com.google.firebase.messaging.AndroidNotification;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.Message;
@@ -28,10 +29,13 @@ public class FcmPushSender implements PushNotificationSender {
 
     @Override
     public ResultadoEnvio enviar(MensajePush mensaje) {
+        String titulo = mensaje.titulo() == null ? "MyCar" : mensaje.titulo();
+        String cuerpo = mensaje.cuerpo() == null ? "" : mensaje.cuerpo();
         Map<String, String> data = new HashMap<>();
         data.put("destino", mensaje.destino() == null ? "DETALLE_ALERTA" : mensaje.destino());
-        data.put("titulo", mensaje.titulo() == null ? "" : mensaje.titulo());
-        data.put("cuerpo", mensaje.cuerpo() == null ? "" : mensaje.cuerpo());
+        data.put("titulo", titulo);
+        data.put("cuerpo", cuerpo);
+        data.put("abrir_desde_push", "true");
         if (mensaje.idAlerta() != null) {
             data.put("id_alerta", String.valueOf(mensaje.idAlerta()));
         }
@@ -44,14 +48,31 @@ public class FcmPushSender implements PushNotificationSender {
         if (mensaje.categoria() != null) {
             data.put("categoria", mensaje.categoria());
         }
-        // Data-only: si va notification+data, en background Android muestra el tray del sistema
-        // y NO llama onMessageReceived → sin PendingIntent (tap no abre MainActivity).
-        // El cliente (MycarFirebaseMessagingService) ya construye la notificación con intent.
+        // Tag único: sin esto, varios OEM / FCM sustituyen el aviso anterior en bandeja.
+        String tagUnico = "mycar-"
+                + (mensaje.idNotificacion() == null ? "0" : mensaje.idNotificacion())
+                + "-"
+                + (mensaje.idAlerta() == null ? "0" : mensaje.idAlerta())
+                + "-"
+                + java.util.UUID.randomUUID();
+        // notification+data: en app muerta/background el SO muestra la bandeja (data-only
+        // se pierde en varios OEM). Tap abre MainActivity con los extras data.
+        // En foreground onMessageReceived sigue recibiendo data y pinta la notif local.
         Message msg = Message.builder()
                 .setToken(mensaje.token())
                 .putAllData(data)
                 .setAndroidConfig(AndroidConfig.builder()
                         .setPriority(AndroidConfig.Priority.HIGH)
+                        // Collapse key distinta por mensaje: no descartar el 2º/3º aviso.
+                        .setCollapseKey(tagUnico)
+                        .setNotification(AndroidNotification.builder()
+                                .setTitle(titulo)
+                                .setBody(cuerpo)
+                                .setChannelId(CANAL_ALERTAS)
+                                .setTag(tagUnico)
+                                .setSound("default")
+                                .setDefaultVibrateTimings(true)
+                                .build())
                         .build())
                 .build();
         try {
@@ -60,8 +81,10 @@ public class FcmPushSender implements PushNotificationSender {
             return ResultadoEnvio.ENVIADO;
         } catch (FirebaseMessagingException e) {
             MessagingErrorCode code = e.getMessagingErrorCode();
+            // Solo UNREGISTERED / SENDER_ID_MISMATCH invalidan el token de forma permanente.
+            // INVALID_ARGUMENT suele ser payload mal formado: NO desactivar el token
+            // (antes esto cortaba todos los push tras el primer fallo de mensaje).
             if (code == MessagingErrorCode.UNREGISTERED
-                    || code == MessagingErrorCode.INVALID_ARGUMENT
                     || code == MessagingErrorCode.SENDER_ID_MISMATCH) {
                 log.info("FCM token inválido permanente: {}", code);
                 return ResultadoEnvio.TOKEN_INVALIDO;

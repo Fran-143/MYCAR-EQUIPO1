@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         comprobarRedLocal()
         // Segundo dispositivo / permiso concedido en Ajustes: reintentar registro FCM.
+        // Si hay debounce, PushTokenSync igual alinea RF48 permiso_dispositivo con el OS.
         if (Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
             == PackageManager.PERMISSION_GRANTED

@@ -29,14 +29,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mycar.app.features.talleres.domain.DatosTallerFormulario
 import com.mycar.app.features.talleres.domain.FiltroOrigenTaller
 import com.mycar.app.features.talleres.domain.Taller
-import com.mycar.app.features.talleres.domain.TallerGlobal
 import com.mycar.app.features.talleres.domain.TalleresRepository
 import com.mycar.app.features.talleres.domain.ValidadorFormularioTaller
 import com.mycar.app.features.talleres.viewmodel.EstadoTalleres
@@ -70,10 +72,19 @@ fun TalleresRoute(
     }
     val vm: TalleresViewModel = viewModel(key = "rf34.talleres", factory = factory)
     val estado by vm.estado.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // Cada vez que se muestra Mis talleres: vuelve a llamar al API (sync admin → asociados).
+    DisposableEffect(lifecycleOwner, vm) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) vm.cargar()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(Unit) { vm.cargar() }
     LaunchedEffect(estado.fase) {
         onFormularioAbierto(
             estado.fase == FaseTalleres.FORMULARIO ||
-                estado.fase == FaseTalleres.CATALOGO_ASOCIADO ||
                 estado.fase == FaseTalleres.DETALLE
         )
     }
@@ -89,16 +100,6 @@ fun TalleresRoute(
             onCancelar = vm::cancelarFormulario,
             onGuardar = vm::guardar,
             embebidoEnHistorial = embebidoEnHistorial,
-            modifier = modifier
-        )
-        FaseTalleres.CATALOGO_ASOCIADO -> CatalogoAsociadoScreen(
-            catalogo = estado.catalogo,
-            busqueda = estado.catalogoBusqueda,
-            ocupado = estado.ocupado,
-            mensaje = estado.mensaje,
-            onVolver = vm::cancelarFormulario,
-            onBuscar = vm::buscarEnCatalogo,
-            onVincular = vm::vincularAsociado,
             modifier = modifier
         )
         FaseTalleres.DETALLE -> estado.detalle?.let { d ->
@@ -189,6 +190,20 @@ fun TalleresListScreen(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(
+                    Modifier.fillMaxWidth().testTag("rf34.filtros"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FiltroOrigenTaller.entries.forEach { f ->
+                        FilterChip(
+                            selected = estado.filtro == f,
+                            onClick = { onFiltro(f) },
+                            enabled = !estado.ocupado,
+                            label = { Text(f.etiqueta) },
+                            modifier = Modifier.testTag("rf34.filtro.${f.api}")
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = estado.busqueda,
                     onValueChange = onBusqueda,
@@ -212,7 +227,7 @@ fun TalleresListScreen(
                         modifier = Modifier.testTag("rf34.vacio")
                     )
                     Text(
-                        "Usa Agregar para registrar un taller personal.",
+                        "Los talleres activos de administración aparecen solos como Asociado. Usa Agregar solo para uno personal.",
                         color = Color(0xFF6881A5)
                     )
                 } else {
@@ -400,43 +415,37 @@ fun DetalleTallerScreen(
                     shape = RoundedCornerShape(12.dp)
                 ) { Text("Editar taller") }
             }
-            OutlinedButton(
-                onClick = { confirmar = true },
-                enabled = !ocupado,
-                modifier = Modifier.fillMaxWidth().testTag("rf36.eliminar.detalle"),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC62828)),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.Delete, null)
-                Spacer(Modifier.width(8.dp))
-                Text(if (taller.esAsociado) "Retirar de mis talleres" else "Eliminar taller")
+            // Asociados: los define administración; el usuario no puede eliminarlos.
+            if (!taller.esAsociado) {
+                OutlinedButton(
+                    onClick = { confirmar = true },
+                    enabled = !ocupado,
+                    modifier = Modifier.fillMaxWidth().testTag("rf36.eliminar.detalle"),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC62828)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Delete, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Eliminar taller")
+                }
             }
         }
     }
-    if (confirmar) {
+    if (confirmar && !taller.esAsociado) {
         AlertDialog(
             onDismissRequest = { confirmar = false },
             title = {
-                Text(
-                    if (taller.esAsociado) "¿Retirar de Mis talleres?" else "¿Eliminar taller?",
-                    fontWeight = FontWeight.Bold,
-                    color = Azul
-                )
+                Text("¿Eliminar taller?", fontWeight = FontWeight.Bold, color = Azul)
             },
             text = {
-                Text(
-                    if (taller.esAsociado)
-                        "Solo se elimina el vínculo personal. El taller global de MyCar no se modifica."
-                    else
-                        "El taller dejará de estar disponible para nuevos mantenimientos."
-                )
+                Text("El taller dejará de estar disponible para nuevos mantenimientos.")
             },
             confirmButton = {
                 Button(
                     onClick = { confirmar = false; onRetirar() },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
                     modifier = Modifier.testTag("rf36.confirmar")
-                ) { Text(if (taller.esAsociado) "Sí, retirar" else "Sí, eliminar") }
+                ) { Text("Sí, eliminar") }
             },
             dismissButton = {
                 OutlinedButton(onClick = { confirmar = false }, modifier = Modifier.testTag("rf36.cancelar")) {
@@ -661,127 +670,6 @@ fun FormularioTallerScreen(
                 }
             }
         )
-    }
-}
-
-@Composable
-fun CatalogoAsociadoScreen(
-    catalogo: List<TallerGlobal>,
-    busqueda: String,
-    ocupado: Boolean,
-    mensaje: String?,
-    onVolver: () -> Unit,
-    onBuscar: (String) -> Unit,
-    onVincular: (Long) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var q by remember(busqueda) { mutableStateOf(busqueda) }
-    Column(modifier.fillMaxSize().background(Fondo).testTag("rf33.catalogo.asociado")) {
-        Surface(color = Color.White, shadowElevation = 1.dp) {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onVolver) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Azul)
-                }
-                Text(
-                    "Talleres asociados MyCar",
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Azul
-                )
-            }
-        }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            OutlinedTextField(
-                value = q,
-                onValueChange = { q = it },
-                modifier = Modifier.fillMaxWidth().testTag("rf33.catalogo.buscar"),
-                placeholder = { Text("Ej. PRUEBA o MyCar") },
-                leadingIcon = { Icon(Icons.Default.Search, null, tint = Celeste) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                    onSearch = { onBuscar(q) }
-                )
-            )
-            Button(
-                onClick = { onBuscar(q) },
-                enabled = !ocupado,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Azul),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text(if (ocupado) "Buscando…" else "Buscar en catálogo") }
-            TextButton(
-                onClick = { q = ""; onBuscar("") },
-                enabled = !ocupado,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Ver todos los oficiales") }
-            mensaje?.let { Text(it, color = Color(0xFFC62828)) }
-            if (ocupado && catalogo.isEmpty()) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Celeste)
-                Text("Cargando catálogo oficial…", color = Azul)
-            } else if (catalogo.isEmpty()) {
-                Text("No hay talleres en esta búsqueda.", color = Azul)
-                Text("Prueba «Ver todos» o escribe PRUEBA.", color = Color(0xFF6881A5))
-            } else {
-                catalogo.forEach { g ->
-                    Surface(
-                        Modifier.fillMaxWidth().testTag("rf33.global.${g.id}"),
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
-                        shadowElevation = 2.dp
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(shape = CircleShape, color = VerdeAsociadoBg, modifier = Modifier.size(40.dp)) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Store, null, tint = VerdeAsociado)
-                                    }
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(g.nombre, fontWeight = FontWeight.SemiBold, color = Azul)
-                                    BadgeOrigen(asociado = true)
-                                    if (g.contactoAutorizado) {
-                                        Text(
-                                            "WhatsApp autorizado",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFF128C7E),
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                            ValidadorFormularioTaller.formatearTelefonoUi(g.telefono)?.let {
-                                Text(it, color = Color(0xFF6881A5))
-                            }
-                            g.direccion?.let { Text(it, color = Color(0xFF6881A5)) }
-                            if (!g.contactoAutorizado) {
-                                Text(
-                                    "Contacto WhatsApp/llamada no autorizado aún",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF6881A5)
-                                )
-                            }
-                            Button(
-                                onClick = { onVincular(g.id) },
-                                enabled = !ocupado,
-                                colors = ButtonDefaults.buttonColors(containerColor = Azul),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag("rf33.vincular.${g.id}")
-                            ) { Text("Agregar a Mis talleres") }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

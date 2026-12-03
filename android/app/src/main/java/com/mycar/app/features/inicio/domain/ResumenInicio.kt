@@ -113,7 +113,12 @@ object ReglasResumenInicio {
 
     fun talleresParaInicio(lista: List<Taller>, limite: Int = 3): List<ResumenTallerInicio> =
         lista.asSequence()
-            .sortedByDescending { it.id }
+            // Regla asociados: primero ASOCIADO activo, luego favorito, luego más reciente.
+            .sortedWith(
+                compareByDescending<Taller> { it.esAsociado }
+                    .thenByDescending { it.favorito }
+                    .thenByDescending { it.id }
+            )
             .distinctBy { it.id }
             .take(limite.coerceAtLeast(0))
             .map {

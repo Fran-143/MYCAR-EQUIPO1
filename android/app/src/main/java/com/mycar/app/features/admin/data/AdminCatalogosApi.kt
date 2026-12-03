@@ -2,6 +2,7 @@ package com.mycar.app.features.admin.data
 
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -100,4 +101,7 @@ interface AdminCatalogosApi {
 
     @POST("api/v1/admin/catalogos/talleres-globales/{id}/reactivar")
     suspend fun reactivarTaller(@Path("id") id: Long): Response<CatalogoItemDto>
+
+    @DELETE("api/v1/admin/catalogos/talleres-globales/{id}")
+    suspend fun eliminarTaller(@Path("id") id: Long): Response<Map<String, Any?>>
 }

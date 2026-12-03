@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.LocationOn
@@ -394,7 +395,8 @@ private fun CatalogoListItem(
     bloqueado: Boolean,
     onEditar: () -> Unit,
     onDesactivar: () -> Unit,
-    onReactivar: () -> Unit
+    onReactivar: () -> Unit,
+    onEliminar: (() -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Card(
@@ -440,6 +442,13 @@ private fun CatalogoListItem(
                             Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp), tint = scheme.secondary)
                             Spacer(Modifier.width(4.dp))
                             Text("Reactivar", color = scheme.secondary)
+                        }
+                    }
+                    if (onEliminar != null) {
+                        TextButton(onClick = onEliminar) {
+                            Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = Danger)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Eliminar", color = Danger)
                         }
                     }
                 }
@@ -633,20 +642,27 @@ private fun TalleresGlobalesAdminScreen(
     confirm?.let { (item, accion) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(if (accion == "DESACTIVAR") "Desactivar taller" else "Reactivar taller") },
+            title = {
+                Text(if (accion == "DESACTIVAR") "Desactivar taller" else "Reactivar taller")
+            },
             text = {
                 Text(
-                    if (accion == "DESACTIVAR")
-                        "Dejará de aparecer en el catálogo de usuarios. Los vínculos existentes se conservan."
-                    else "Volverá a aparecer en el catálogo global activo."
+                    if (accion == "DESACTIVAR") {
+                        "Dejará de aparecer para los usuarios. Puedes reactivarlo después."
+                    } else {
+                        "Volverá a aparecer en el catálogo global activo."
+                    }
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
                         try {
-                            if (accion == "DESACTIVAR") repository.desactivarTaller(item.id)
-                            else repository.reactivarTaller(item.id)
+                            if (accion == "DESACTIVAR") {
+                                repository.desactivarTaller(item.id)
+                            } else {
+                                repository.reactivarTaller(item.id)
+                            }
                             confirm = null
                             refresh()
                         } catch (ex: Exception) {

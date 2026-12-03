@@ -13,36 +13,67 @@ import backend.talleres.model.TallerYaVinculado;
 import backend.monitoreo.IdentificadorMonitoreo;
 import backend.monitoreo.OperacionCriticaLogger;
 import backend.monitoreo.OperacionCriticaLogger.Resultado;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class TallerService {
     private final TallerDao dao;
     private final ValidadorTaller validador;
     private final long idUsuarioPilotoDemo;
+    private final TransactionTemplate txNueva;
 
+    @Autowired
     public TallerService(
             TallerDao dao,
             ValidadorTaller validador,
-            @Value("${mycar.taller-piloto.usuario-id:0}") long idUsuarioPilotoDemo) {
+            @Value("${mycar.taller-piloto.usuario-id:0}") long idUsuarioPilotoDemo,
+            @Nullable PlatformTransactionManager transactionManager) {
         this.dao = dao;
         this.validador = validador;
         this.idUsuarioPilotoDemo = idUsuarioPilotoDemo;
+        if (transactionManager == null) {
+            this.txNueva = null;
+        } else {
+            this.txNueva = new TransactionTemplate(transactionManager);
+            this.txNueva.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        }
     }
 
-    @Transactional(readOnly = true)
+    /** Compat tests unitarios sin PlatformTransactionManager. */
+    public TallerService(TallerDao dao, ValidadorTaller validador, long idUsuarioPilotoDemo) {
+        this(dao, validador, idUsuarioPilotoDemo, null);
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ListaTalleres listar(long idUsuario) {
         return listar(idUsuario, "TODOS");
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Lista Mis talleres = manuales del usuario + oficiales ACTIVO de administración.
+     * Sync única en SQL; sin catálogo manual “Agregar a Mis talleres”.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ListaTalleres listar(long idUsuario, String filtroOrigen) {
         exigirUsuario(idUsuario);
+        try {
+            ejecutarEnTxNueva(() -> dao.sincronizarDesdeAdmin(idUsuario, idUsuarioPilotoDemo));
+        } catch (RuntimeException ignored) {
+            // Igual listamos lo que haya; no tumbar la pantalla Talleres.
+        }
         String f = normalizarFiltro(filtroOrigen);
-        return new ListaTalleres(dao.listarActivos(idUsuario, f).stream().map(this::sanitizarTaller).toList());
+        return new ListaTalleres(
+                dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
+                        .map(this::sanitizarTaller).toList());
     }
 
     @Transactional(readOnly = true)
@@ -129,16 +160,16 @@ public class TallerService {
         }
     }
 
-    /** RF33-EA07 — vincular taller ASOCIADO. Solo un administrador. */
+    /** RF34 — el usuario autenticado vincula un taller oficial a su cuenta. */
     @Transactional
     public Taller vincularAsociado(long idUsuario, VincularAsociadoRequest body) {
-        return vincularAsociado(idUsuario, body, false);
+        return vincularAsociado(idUsuario, body, true);
     }
 
     @Transactional
-    public Taller vincularAsociado(long idUsuario, VincularAsociadoRequest body, boolean solicitanteAdmin) {
+    public Taller vincularAsociado(long idUsuario, VincularAsociadoRequest body, boolean solicitanteAutenticado) {
         try {
-        if (!solicitanteAdmin) throw new TallerAsociacionNoAutorizada();
+        if (!solicitanteAutenticado) throw new TallerAsociacionNoAutorizada();
         exigirUsuario(idUsuario);
         if (body == null || body.idTallerGlobal() <= 0) {
             throw new IllegalArgumentException("idTallerGlobal inválido");
@@ -170,6 +201,14 @@ public class TallerService {
                     "Vinculación no completada",
                     IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
             throw ex;
+        }
+    }
+
+    private void ejecutarEnTxNueva(Runnable accion) {
+        if (txNueva != null) {
+            txNueva.executeWithoutResult(status -> accion.run());
+        } else {
+            accion.run();
         }
     }
 
@@ -215,7 +254,7 @@ public class TallerService {
         }
     }
 
-    /** RF35 — retirar MANUAL o vínculo ASOCIADO (no borra ficha global). */
+    /** RF35 — retirar solo MANUAL. ASOCIADO lo controla administración. */
     @Transactional
     public Taller retirar(long idUsuario, long idTaller, RetirarTallerRequest body) {
         try {
@@ -223,6 +262,7 @@ public class TallerService {
         if (idTaller <= 0) throw new IllegalArgumentException("idTaller inválido");
         if (body == null) throw new IllegalArgumentException("Solicitud obligatoria");
         var actual = dao.propioActivo(idUsuario, idTaller).orElseThrow(TallerNoDisponible::new);
+        if ("ASOCIADO".equals(actual.origen())) throw new TallerAsociadoNoEditable();
         if (actual.versionFila() != body.versionFila()) throw new TallerVersionConflicto();
         if (!dao.retirar(idUsuario, idTaller, body.versionFila())) {
             throw new TallerVersionConflicto();

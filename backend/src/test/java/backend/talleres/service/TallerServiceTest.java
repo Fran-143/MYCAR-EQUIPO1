@@ -84,9 +84,14 @@ class TallerServiceTest {
                 servicio.vincularAsociado(7, new VincularAsociadoRequest(5), true));
     }
 
-    @Test void vincularAsociadoNoAdmin403() {
-        assertThrows(TallerAsociacionNoAutorizada.class, () ->
-                servicio.vincularAsociado(7, new VincularAsociadoRequest(5)));
+    @Test void vincularAsociadoUsuarioOk() {
+        var g = new TallerGlobal(5, "DEMO", "999888777", null, "LIMA", true, "ACTIVO");
+        when(dao.globalActivo(5)).thenReturn(Optional.of(g));
+        when(dao.existeVinculoAsociadoActivo(7, 5)).thenReturn(false);
+        when(dao.insertarAsociado(7, 5, "DEMO", "999888777", null, "LIMA", true, false))
+                .thenReturn(asociado(21, 5));
+        var r = servicio.vincularAsociado(7, new VincularAsociadoRequest(5));
+        assertEquals("ASOCIADO", r.origen());
     }
 
     @Test void registrarConIndicadorGlobalNoAdminRechaza() {
@@ -104,6 +109,13 @@ class TallerServiceTest {
         var r = servicio.retirar(7, 11, new RetirarTallerRequest(0));
         assertEquals("INACTIVO", r.estado());
         assertFalse(r.favorito());
+    }
+
+    @Test void retirarAsociadoRechaza() {
+        when(dao.propioActivo(7, 11)).thenReturn(Optional.of(asociado(11, 5)));
+        assertThrows(TallerAsociadoNoEditable.class, () ->
+                servicio.retirar(7, 11, new RetirarTallerRequest(0)));
+        verify(dao, never()).retirar(anyLong(), anyLong(), anyInt());
     }
 
     @Test void marcarFavoritoExigeActivoPropio() {
@@ -126,8 +138,16 @@ class TallerServiceTest {
     }
 
     @Test void listarSoloActivos() {
-        when(dao.listarActivos(7, "TODOS")).thenReturn(List.of(activo(1, 0, true), activo(2, 0, false)));
+        when(dao.listarActivos(eq(7L), eq("TODOS"), anyLong()))
+                .thenReturn(List.of(activo(1, 0, true), activo(2, 0, false)));
         assertEquals(2, servicio.listar(7).talleres().size());
+        verify(dao).sincronizarDesdeAdmin(eq(7L), anyLong());
+    }
+
+    @Test void listarSincronizaDesdeAdminAntesDeDevolver() {
+        when(dao.listarActivos(eq(7L), eq("TODOS"), anyLong())).thenReturn(List.of(asociado(30, 9)));
+        assertEquals(1, servicio.listar(7).talleres().size());
+        verify(dao).sincronizarDesdeAdmin(eq(7L), anyLong());
     }
 
     @Test void exigirActivoPropioNullEsSinTaller() {

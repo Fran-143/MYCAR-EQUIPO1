@@ -68,7 +68,8 @@ fun PerfilRoute(
             estado.pantalla != PantallaPerfil.SOPORTE &&
             estado.pantalla != PantallaPerfil.PLANES &&
             estado.pantalla != PantallaPerfil.NOTIFICACIONES_EXTERNAS &&
-            estado.pantalla != PantallaPerfil.RECORDATORIOS_KM
+            estado.pantalla != PantallaPerfil.RECORDATORIOS_KM &&
+            estado.pantalla != PantallaPerfil.ELIMINAR_CUENTA
     ) {
         when (estado.pantalla) {
             PantallaPerfil.HUB -> onVolver()

@@ -398,7 +398,10 @@ class PerfilViewModel(
                 PantallaPerfil.LICENCIA,
                 PantallaPerfil.SOPORTE,
                 PantallaPerfil.NOTIFICACIONES_EXTERNAS,
-                PantallaPerfil.RECORDATORIOS_KM
+                PantallaPerfil.RECORDATORIOS_KM,
+                // RF07: no pisar el wizard si el usuario ya tocó Eliminar cuenta
+                // antes de que corra el LaunchedEffect de entrada a Perfil.
+                PantallaPerfil.ELIMINAR_CUENTA
             )
         ) {
             return

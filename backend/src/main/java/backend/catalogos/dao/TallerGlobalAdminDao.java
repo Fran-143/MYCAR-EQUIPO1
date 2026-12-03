@@ -107,6 +107,14 @@ public class TallerGlobalAdminDao {
                 WHERE id_taller_global = ?
                 """, nombre, telefono, correo, direccion, tieneWhatsapp, contactoAutorizado,
                 notasPublicas, idActor, id);
+        // Cascada: Mis talleres / Inicio ven de inmediato lo editado en administración.
+        jdbc.update("""
+                UPDATE mycar.taller
+                SET nombre = ?, telefono = ?, correo = ?, direccion = ?,
+                    tiene_whatsapp = ?, contacto_autorizado = ?,
+                    version_fila = version_fila + 1
+                WHERE id_taller_global = ? AND origen = 'ASOCIADO' AND estado = 'ACTIVO'
+                """, nombre, telefono, correo, direccion, tieneWhatsapp, contactoAutorizado, id);
         return porId(id).orElseThrow();
     }
 
@@ -116,7 +124,61 @@ public class TallerGlobalAdminDao {
                 SET estado = ?, actualizado_utc = clock_timestamp(), id_actor_ultimo = ?
                 WHERE id_taller_global = ?
                 """, estado, idActor, id);
+        if ("INACTIVO".equalsIgnoreCase(estado)) {
+            // Cascada: deja de mostrarse como Asociado en Mis talleres de todos los usuarios.
+            jdbc.update("""
+                    UPDATE mycar.taller
+                    SET estado = 'INACTIVO', favorito = false, version_fila = version_fila + 1
+                    WHERE id_taller_global = ? AND origen = 'ASOCIADO' AND estado = 'ACTIVO'
+                    """, id);
+            // Quita contacto sugerido en alertas que apuntaban a ese taller inactivo.
+            jdbc.update("""
+                    UPDATE mycar.alerta a
+                    SET id_taller_contacto = NULL
+                    WHERE a.id_taller_contacto IN (
+                      SELECT t.id_taller FROM mycar.taller t
+                      WHERE t.id_taller_global = ? AND t.origen = 'ASOCIADO'
+                    )
+                    """, id);
+        }
         return porId(id).orElseThrow();
+    }
+
+    /**
+     * Eliminación definitiva del catálogo global y vínculos ASOCIADO.
+     * Conserva filas de mantenimiento/alerta: solo desvincula FKs (y deja nombre_taller).
+     */
+    public void eliminar(long id) {
+        // Preferencia de contacto en alertas (la alerta en sí se conserva).
+        jdbc.update("""
+                UPDATE mycar.alerta a
+                SET id_taller_contacto = NULL
+                WHERE a.id_taller_contacto IN (
+                  SELECT t.id_taller FROM mycar.taller t
+                  WHERE t.id_taller_global = ? AND t.origen = 'ASOCIADO'
+                )
+                """, id);
+        // Historial de mantenimientos: conserva la fila y el nombre textual.
+        jdbc.update("""
+                UPDATE mycar.mantenimiento m
+                SET nombre_taller = COALESCE(
+                        NULLIF(btrim(m.nombre_taller), ''),
+                        NULLIF(btrim(t.nombre), '')
+                    ),
+                    id_taller = NULL
+                FROM mycar.taller t
+                WHERE m.id_taller = t.id_taller
+                  AND t.id_taller_global = ?
+                  AND t.origen = 'ASOCIADO'
+                """, id);
+        jdbc.update("""
+                DELETE FROM mycar.taller
+                WHERE id_taller_global = ? AND origen = 'ASOCIADO'
+                """, id);
+        int n = jdbc.update("DELETE FROM mycar.taller_global WHERE id_taller_global = ?", id);
+        if (n != 1) {
+            throw new IllegalStateException("No se eliminó el taller global " + id);
+        }
     }
 
     public Map<String, Object> toMap(TallerFila f) {

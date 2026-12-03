@@ -11,8 +11,11 @@ import com.mycar.app.features.talleres.domain.TalleresRepository
 import retrofit2.HttpException
 
 class RemoteTalleresRepository(private val api: TalleresApi) : TalleresRepository {
-    override suspend fun listarActivos(filtro: FiltroOrigenTaller): List<Taller> =
-        api.listar(filtro.api).talleres.orEmpty().mapNotNull { it?.toDomain() }
+    override suspend fun listarActivos(filtro: FiltroOrigenTaller): List<Taller> = ejecutar {
+        api.listar(filtro.api).talleres.orEmpty().mapNotNull { dto ->
+            runCatching { dto?.toDomain() }.getOrNull()
+        }
+    }
 
     override suspend fun detalle(id: Long): Taller = ejecutar { api.detalle(id).toDomain() }
 

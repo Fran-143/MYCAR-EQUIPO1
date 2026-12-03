@@ -265,6 +265,12 @@ class TalleresViewModel(private val repository: TalleresRepository) : ViewModel(
 
     fun retirar(t: Taller) {
         if (mutable.value.ocupado) return
+        if (t.esAsociado) {
+            mutable.value = mutable.value.copy(
+                mensaje = "Los talleres asociados a MyCar no se pueden eliminar"
+            )
+            return
+        }
         val eraFavorito = t.favorito
         mutable.value = mutable.value.copy(ocupado = true, mensaje = null)
         viewModelScope.launch {
@@ -272,7 +278,6 @@ class TalleresViewModel(private val repository: TalleresRepository) : ViewModel(
                 repository.retirar(t.id, t.versionFila)
                 val lista = repository.listarActivos(mutable.value.filtro)
                 val msg = when {
-                    t.esAsociado -> "Taller retirado de Mis talleres"
                     eraFavorito && lista.none { it.favorito } ->
                         "Ya no tienes un taller favorito seleccionado"
                     else -> "Taller eliminado"
@@ -324,7 +329,7 @@ class TalleresViewModel(private val repository: TalleresRepository) : ViewModel(
         "NOMBRE_DUPLICADO" -> "Ya tienes un taller registrado con este nombre"
         "TELEFONO_DUPLICADO" -> "Ya tienes un taller manual con ese teléfono"
         "TALLER_YA_VINCULADO" -> "Este taller ya está en Mis talleres"
-        "TALLER_ASOCIADO_SOLO_LECTURA" -> "Los talleres asociados a MyCar no se pueden modificar"
+        "TALLER_ASOCIADO_SOLO_LECTURA" -> "Los talleres asociados a MyCar no se pueden modificar ni eliminar"
         "TALLER_NO_DISPONIBLE" -> e.message?.takeIf { it.isNotBlank() } ?: "Este taller ya no está disponible"
         "FAVORITO_NO_ACTUALIZADO" -> "No se pudo actualizar el taller favorito, intenta nuevamente"
         else -> e.message?.takeIf { it.isNotBlank() } ?: "No se pudo completar la operación"

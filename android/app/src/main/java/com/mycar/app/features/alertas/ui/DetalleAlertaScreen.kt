@@ -160,7 +160,7 @@ fun DetalleAlertaRoute(
         vm.cargar()
     }
     var preferenciaContactoAplicada by remember(idAlerta) { mutableStateOf(false) }
-    // Prioridad: favorito del usuario (cualquiera) → si no hay, taller de sistema (Prueba).
+    // Prioridad: favorito del usuario → si no hay, primer asociado autorizado vigente (admin ACTIVO).
     LaunchedEffect(estado.fase, estado.detalle?.contactoTaller, talleresRepository) {
         if (preferenciaContactoAplicada) return@LaunchedEffect
         if (estado.fase != FaseDetalleAlerta.LISTO) return@LaunchedEffect
@@ -181,12 +181,9 @@ fun DetalleAlertaRoute(
             return@LaunchedEffect
         }
         if (PoliticaContactoTaller.puedeContactar(c)) return@LaunchedEffect
-        val prueba = lista.firstOrNull {
-            it.esAsociado && it.contactoAutorizado &&
-                it.nombre.contains("PRUEBA", ignoreCase = true)
-        } ?: lista.firstOrNull { it.esAsociado && it.contactoAutorizado }
-        if (prueba != null && prueba.id != c?.idTaller) {
-            vm.elegirContacto(prueba.id)
+        val asociado = lista.firstOrNull { it.esAsociado && it.contactoAutorizado }
+        if (asociado != null && asociado.id != c?.idTaller) {
+            vm.elegirContacto(asociado.id)
         }
     }
     DetalleAlertaScreen(

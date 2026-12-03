@@ -95,11 +95,14 @@ class NotificacionesViewModel(
             _estado.update { it.copy(marcandoTodas = true, mensaje = null) }
             try {
                 val r = repository.marcarTodasLeidas()
-                _estado.update {
-                    it.copy(
+                _estado.update { actual ->
+                    actual.copy(
                         marcandoTodas = false,
                         contadorNoLeidasGlobal = r.contadorNoLeidasGlobal,
-                        contadorLeidasGlobal = r.contadorLeidasGlobal
+                        contadorLeidasGlobal = r.contadorLeidasGlobal,
+                        // Refresco inmediato en UI; luego se alinea con el servidor.
+                        items = actual.items.map { it.copy(leida = true) },
+                        detalle = actual.detalle?.copy(leida = true)
                     )
                 }
                 cargar(silencioso = true)

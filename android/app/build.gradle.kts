@@ -19,12 +19,18 @@ android {
         applicationId = "com.mycar.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 138
-        versionName = "1.0.36"
+        versionCode = 158
+        versionName = "1.0.56"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Release conserva el documento externo. La política local académica se selecciona únicamente en debug.
-        buildConfigField("String", "PRIVACY_SOURCE", legalConfigString("external"))
+        // APK general: política local académica (documento en res/raw) para habilitar
+        // registro + aceptación de privacidad. Override externo: -Pmycar.privacy.source=external
+        // con -Pmycar.privacy.version=... y -Pmycar.privacy.documentUrl=https://...
+        buildConfigField(
+            "String",
+            "PRIVACY_SOURCE",
+            legalConfigString(providers.gradleProperty("mycar.privacy.source").getOrElse("local-academic"))
+        )
         buildConfigField("String", "PRIVACY_VERSION",
             legalConfigString(providers.gradleProperty("mycar.privacy.version").getOrElse("")))
         buildConfigField("String", "PRIVACY_DOCUMENT_URL",
@@ -42,8 +48,7 @@ android {
                 applicationIdSuffix = ".hotfix"
             }
             buildConfigField("boolean", "LOCAL_TEST_TOOLS", if (hotfix) "true" else "false")
-            buildConfigField("String", "PRIVACY_SOURCE",
-                legalConfigString(providers.gradleProperty("mycar.privacy.source").getOrElse("local-academic")))
+            // PRIVACY_SOURCE hereda defaultConfig (local-academic); no redefinir aquí.
             buildConfigField(
                 "String",
                 "API_BASE_URL",

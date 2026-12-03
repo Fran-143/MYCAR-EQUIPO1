@@ -54,3 +54,11 @@ android/install-out-ui.xml
 node_modules/
 .wrangler/
 __pycache__/
+
+# Extraccion local PROY (puede incluir inventario de evidencias; no publicar)
+FUENTES_PROY_FINAL/
+
+
+# Extraccion para ChatGPT (local)
+ENTREGA_CHATGPT/
+

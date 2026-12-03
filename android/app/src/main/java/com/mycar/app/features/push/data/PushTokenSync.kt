@@ -43,7 +43,10 @@ object PushTokenSync {
         val forzarPorAntiguedad = !forzar && debeForzarPorAntiguedad(context)
         val forzarEfectivo = forzar || forzarPorAntiguedad
         if (!forzarEfectivo && !debeReintentarRegistro(context)) {
-            Log.i(TAG, "registro omitido: debounce")
+            // No omitir RF48: el debounce del token no debe dejar permiso_dispositivo=NO_SOLICITADO
+            // tras conceder POST_NOTIFICATIONS en Ajustes (outbox rf48_off).
+            Log.i(TAG, "registro omitido: debounce; sync permiso OS si aplica")
+            sincronizarPermisoOsSiConcedido(accessToken, context)
             return
         }
         try {

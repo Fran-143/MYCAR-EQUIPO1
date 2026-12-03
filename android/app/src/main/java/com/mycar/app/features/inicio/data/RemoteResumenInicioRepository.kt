@@ -4,6 +4,7 @@ import com.mycar.app.features.alertas.domain.AlertasRepository
 import com.mycar.app.features.inicio.domain.*
 import com.mycar.app.features.historial.domain.*
 import com.mycar.app.features.mantenimiento.domain.*
+import com.mycar.app.features.talleres.domain.FiltroOrigenTaller
 import com.mycar.app.features.talleres.domain.TalleresRepository
 import com.mycar.app.features.vehiculos.domain.*
 import com.mycar.app.features.vehiculos.data.VehiculoResumenDto
@@ -74,7 +75,10 @@ class RemoteResumenInicioRepository(
                 DisponibilidadInicio.NO_DISPONIBLE
             )
             try {
-                val recientes = ReglasResumenInicio.talleresParaInicio(repo.listarActivos(), 3)
+                // listarActivos dispara sync de oficiales activos del admin → asociados del usuario.
+                val recientes = ReglasResumenInicio.talleresParaInicio(
+                    repo.listarActivos(FiltroOrigenTaller.TODOS), 3
+                )
                 Triple(recientes, recientes.firstOrNull(), DisponibilidadInicio.DISPONIBLE)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {

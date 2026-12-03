@@ -91,12 +91,14 @@ class ReglasResumenInicioTest {
         assertEquals(2, ReglasResumenInicio.alertasParaInicio(listOf(a(1, "VENCIDA"), a(2, "PROXIMA")), 3).size)
         assertTrue(ReglasResumenInicio.alertasParaInicio(emptyList(), 3).isEmpty())
     }
-    @Test fun talleresInicioTomaHastaTresMasRecientesPorId() {
-        fun t(id: Long) = com.mycar.app.features.talleres.domain.Taller(
-            id = id, nombre = "T$id", telefono = null, direccion = null, origen = "MANUAL"
+    @Test fun talleresInicioPriorizaAsociadoLuegoRecientes() {
+        fun t(id: Long, origen: String = "MANUAL") = com.mycar.app.features.talleres.domain.Taller(
+            id = id, nombre = "T$id", telefono = null, direccion = null, origen = origen
         )
-        val ids = ReglasResumenInicio.talleresParaInicio(listOf(t(1), t(4), t(2), t(3)), 3).map { it.id }
-        assertEquals(listOf(4L, 3L, 2L), ids)
+        val ids = ReglasResumenInicio.talleresParaInicio(
+            listOf(t(1), t(4), t(2, "ASOCIADO"), t(3)), 3
+        ).map { it.id }
+        assertEquals(listOf(2L, 4L, 3L), ids)
     }
     @Test fun barraTieneExactamenteLasCuatroSeccionesSolicitadas() {
         assertEquals(listOf("Inicio","Vehículos","Historial","Alertas"),SeccionMyCar.entries.map { it.titulo })

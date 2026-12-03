@@ -260,16 +260,17 @@ public class OutboxPushService {
                 || clave.startsWith("SOAT:USR:") || clave.startsWith("KILOMETRAJE:USR:")) {
             return clave.contains(":VENCIDAS:") ? "RESUMEN_VENCIDAS" : "RESUMEN_CATEGORIA";
         }
-        if (clave.endsWith(":INMEDIATO_KM")) {
+        // Claves nuevas: ...:MOTIVO:ESTADO — contains cubre también el formato legacy ...:MOTIVO
+        if (clave.contains(":INMEDIATO_KM")) {
             return "INMEDIATO_KM";
         }
-        if (clave.endsWith(":HITO_SOAT")) {
+        if (clave.contains(":HITO_SOAT")) {
             return "HITO_SOAT";
         }
-        if (clave.endsWith(":RECORDATORIO")) {
+        if (clave.contains(":RECORDATORIO")) {
             return "RECORDATORIO";
         }
-        if (clave.endsWith(":ENTRADA_ESTADO")) {
+        if (clave.contains(":ENTRADA_ESTADO")) {
             return "ENTRADA_ESTADO";
         }
         if (clave.startsWith("LEGACY:")) {
@@ -354,7 +355,17 @@ public class OutboxPushService {
     private boolean rf48Permite(long usuario, String categoria) {
         preferencias.asegurarFila(usuario);
         var pref = preferencias.consultar(usuario).orElse(null);
-        if (pref == null || !"CONCEDIDO".equalsIgnoreCase(pref.permisoDispositivo())) {
+        if (pref == null) {
+            return false;
+        }
+        String permiso = pref.permisoDispositivo();
+        // DENEGADO bloquea. CONCEDIDO permite.
+        // NO_SOLICITADO + token activo: mismo criterio estable pre-cierre (512cfeb0).
+        if ("DENEGADO".equalsIgnoreCase(permiso)) {
+            return false;
+        }
+        if (!"CONCEDIDO".equalsIgnoreCase(permiso)
+                && dispositivos.listarActivos(usuario, sender.proveedor()).isEmpty()) {
             return false;
         }
         return switch (categoria == null ? "" : categoria) {

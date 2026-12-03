@@ -170,6 +170,7 @@ fun UsuariosAdminRoute(
                 onVolver = { paso = UsuariosPaso.LISTA },
                 onHistorial = { paso = UsuariosPaso.HISTORIAL },
                 onGestionar = { paso = UsuariosPaso.GESTION },
+                onAsistencia = { paso = UsuariosPaso.ASISTENCIA },
                 modifier = modifier.fillMaxSize()
             )
         }
@@ -624,6 +625,7 @@ private fun UsuariosDetalleScreen(
     onVolver: () -> Unit,
     onHistorial: () -> Unit,
     onGestionar: () -> Unit,
+    onAsistencia: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -713,6 +715,21 @@ private fun UsuariosDetalleScreen(
                         InfoLine("Motivo", detalle.motivoEstado)
                         InfoLine("Desbloqueo admin", FechaMyCar.fechaHora(detalle.bloqueoAdminHastaUtc))
                         InfoLine("Eliminación programada", FechaMyCar.fecha(detalle.eliminacionProgramadaUtc))
+                        val sol = detalle.solicitudEliminacion
+                        if (sol != null || detalle.estado == "PENDIENTE_ELIMINACION") {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Solicitud de eliminación vigente",
+                                fontWeight = FontWeight.SemiBold,
+                                color = Amber
+                            )
+                            InfoLine("Solicitada", FechaMyCar.fechaHora(mapStr(sol, "solicitadaUtc")))
+                            InfoLine(
+                                "Fecha límite",
+                                FechaMyCar.fecha(mapStr(sol, "venceUtc") ?: detalle.eliminacionProgramadaUtc)
+                            )
+                            InfoLine("Motivo solicitud", mapStr(sol, "motivoCodigo"))
+                        }
                     }
                 }
                 1 -> {
@@ -739,6 +756,19 @@ private fun UsuariosDetalleScreen(
                 Text("Ver historial de estados")
             }
             if (!detalle.anonima) {
+                if (detalle.estado == "PENDIENTE_ELIMINACION" || detalle.solicitudEliminacion != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onAsistencia,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Teal)
+                    ) {
+                        Icon(Icons.Outlined.VerifiedUser, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Ayudar a recuperar (correo / asistida)")
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = onGestionar,
@@ -1041,6 +1071,7 @@ private fun UsuariosGestionScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val estado = detalle.estado.orEmpty()
+    val pendienteEliminacion = estado == "PENDIENTE_ELIMINACION" || detalle.solicitudEliminacion != null
     Scaffold(
         modifier = modifier,
         containerColor = scheme.background,
@@ -1064,7 +1095,11 @@ private fun UsuariosGestionScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Estado actual: ${estado.replace('_', ' ')}", fontWeight = FontWeight.Bold, color = scheme.onSurface)
+            Text(
+                "Estado actual: ${(if (pendienteEliminacion) "PENDIENTE_ELIMINACION" else estado).replace('_', ' ')}",
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface
+            )
             val visible = (detalle.estadoVisible ?: detalle.estado).orEmpty()
             if (visible.isNotBlank() && !visible.equals(estado, ignoreCase = true)) {
                 Text(
@@ -1072,8 +1107,16 @@ private fun UsuariosGestionScreen(
                     color = scheme.onSurfaceVariant
                 )
             }
-            when (estado) {
-                "ACTIVA" -> {
+            when {
+                pendienteEliminacion -> {
+                    AccionBtn("Reactivar cuenta", Teal, onAsistencia, Icons.Outlined.VerifiedUser)
+                    AccionBtn("Ver historial", scheme.primary, onHistorial, Icons.Outlined.History)
+                    Text(
+                        "El titular también puede recuperar desde el inicio de sesión (correo y contraseña) dentro del plazo.",
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+                estado == "ACTIVA" -> {
                     AccionBtn("Suspender cuenta", Danger, onSuspender, Icons.Outlined.PauseCircle)
                     AccionBtn("Bloquear cuenta", Danger, onBloquear, Icons.Outlined.Lock)
                     Text(
@@ -1081,19 +1124,15 @@ private fun UsuariosGestionScreen(
                         color = scheme.onSurfaceVariant
                     )
                 }
-                "SUSPENDIDA" -> {
+                estado == "SUSPENDIDA" -> {
                     AccionBtn("Levantar suspensión", Teal, onReactivar, Icons.Outlined.LockOpen)
                     AccionBtn("Ver historial", scheme.primary, onHistorial, Icons.Outlined.History)
                 }
-                "BLOQUEADA" -> {
+                estado == "BLOQUEADA" -> {
                     AccionBtn("Desbloquear", Teal, onDesbloquear, Icons.Outlined.LockOpen)
                     AccionBtn("Ver historial", scheme.primary, onHistorial, Icons.Outlined.History)
                 }
-                "PENDIENTE_ELIMINACION" -> {
-                    AccionBtn("Reactivar cuenta", Teal, onAsistencia, Icons.Outlined.VerifiedUser)
-                    AccionBtn("Ver historial", scheme.primary, onHistorial, Icons.Outlined.History)
-                }
-                "ELIMINADA" -> Text("Sin acciones de reactivación. Solo consulta de constancia.", color = scheme.onSurfaceVariant)
+                estado == "ELIMINADA" -> Text("Sin acciones de reactivación. Solo consulta de constancia.", color = scheme.onSurfaceVariant)
             }
             val recup = detalle.restriccionRecuperacion
             val bloqueado = when (val b = recup?.get("bloqueado")) {

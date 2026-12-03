@@ -80,13 +80,14 @@ class TalleresControllerTest {
         verify(servicio, never()).registrar(anyLong(), any(), anyBoolean());
     }
 
-    @Test void vincularAsociadoNoAdmin403() throws Exception {
+    @Test void vincularAsociadoUsuario200() throws Exception {
+        when(servicio.vincularAsociado(eq(7L), any(), eq(true))).thenReturn(ejemplo());
         mvc.perform(post("/api/v1/rf34/talleres/asociados").principal(sesion)
                         .contentType("application/json")
                         .content("{\"idTallerGlobal\":3}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.codigo").value("TALLER_ASOCIACION_NO_AUTORIZADA"));
-        verify(servicio, never()).vincularAsociado(anyLong(), any(), anyBoolean());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idTaller").value(11));
+        verify(servicio).vincularAsociado(eq(7L), any(), eq(true));
     }
 
     @Test void actualizarVersionConflicto409() throws Exception {

@@ -308,13 +308,40 @@ public class AlertasJdbcDao {
             boolean contactoAutorizado, String origen
     ) { }
 
+    /**
+     * MANUAL activo, o ASOCIADO solo si su ficha admin (taller_global) sigue ACTIVA.
+     * Si admin desactiva "Taller Prueba", deja de ser contactable aunque el vínculo local quede viejo.
+     */
+    private static final String SQL_TALLER_VIGENTE = """
+            t.estado = 'ACTIVO'
+            AND (
+              t.origen = 'MANUAL'
+              OR (
+                t.origen = 'ASOCIADO'
+                AND EXISTS (
+                  SELECT 1 FROM mycar.taller_global g
+                  WHERE g.id_taller_global = t.id_taller_global
+                    AND g.estado = 'ACTIVO'
+                    AND COALESCE(g.es_demo, false) = false
+                )
+              )
+            )
+            """;
+
     public Optional<TallerContactoFila> tallerActivoPropio(long usuario, long idTaller) {
         return jdbc.query("""
-                SELECT id_taller, nombre, telefono, tiene_whatsapp,
-                       COALESCE(contacto_autorizado, false), origen
-                FROM mycar.taller
-                WHERE id_taller = ? AND id_usuario = ? AND estado = 'ACTIVO'
-                """, (rs, n) -> new TallerContactoFila(
+                SELECT t.id_taller,
+                       CASE WHEN t.origen = 'ASOCIADO' AND g.nombre IS NOT NULL THEN g.nombre ELSE t.nombre END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN g.telefono ELSE t.telefono END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN COALESCE(g.tiene_whatsapp, false) ELSE t.tiene_whatsapp END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN COALESCE(g.contacto_autorizado, false)
+                            ELSE COALESCE(t.contacto_autorizado, false) END,
+                       t.origen
+                FROM mycar.taller t
+                LEFT JOIN mycar.taller_global g ON g.id_taller_global = t.id_taller_global
+                WHERE t.id_taller = ? AND t.id_usuario = ?
+                  AND %s
+                """.formatted(SQL_TALLER_VIGENTE), (rs, n) -> new TallerContactoFila(
                 rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
                 rs.getBoolean(5), rs.getString(6)
         ), idTaller, usuario).stream().findFirst();
@@ -323,14 +350,21 @@ public class AlertasJdbcDao {
     public Optional<TallerContactoFila> tallerDeMantenimientoReferencia(long usuario, Long idMantenimiento) {
         if (idMantenimiento == null) return Optional.empty();
         return jdbc.query("""
-                SELECT t.id_taller, t.nombre, t.telefono, t.tiene_whatsapp,
-                       COALESCE(t.contacto_autorizado, false), t.origen
+                SELECT t.id_taller,
+                       CASE WHEN t.origen = 'ASOCIADO' AND g.nombre IS NOT NULL THEN g.nombre ELSE t.nombre END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN g.telefono ELSE t.telefono END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN COALESCE(g.tiene_whatsapp, false) ELSE t.tiene_whatsapp END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN COALESCE(g.contacto_autorizado, false)
+                            ELSE COALESCE(t.contacto_autorizado, false) END,
+                       t.origen
                 FROM mycar.mantenimiento m
                 JOIN mycar.taller t ON t.id_taller = m.id_taller
                 JOIN mycar.vehiculo v ON v.id_vehiculo = m.id_vehiculo
+                LEFT JOIN mycar.taller_global g ON g.id_taller_global = t.id_taller_global
                 WHERE m.id_mantenimiento = ? AND v.id_usuario = ?
-                  AND t.id_usuario = ? AND t.estado = 'ACTIVO'
-                """, (rs, n) -> new TallerContactoFila(
+                  AND t.id_usuario = ?
+                  AND %s
+                """.formatted(SQL_TALLER_VIGENTE), (rs, n) -> new TallerContactoFila(
                 rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
                 rs.getBoolean(5), rs.getString(6)
         ), idMantenimiento, usuario, usuario).stream().findFirst();
@@ -338,34 +372,39 @@ public class AlertasJdbcDao {
 
     public Optional<TallerContactoFila> tallerFavoritoActivo(long usuario) {
         return jdbc.query("""
-                SELECT id_taller, nombre, telefono, tiene_whatsapp,
-                       COALESCE(contacto_autorizado, false), origen
-                FROM mycar.taller
-                WHERE id_usuario = ? AND estado = 'ACTIVO' AND favorito = true
-                ORDER BY id_taller LIMIT 1
-                """, (rs, n) -> new TallerContactoFila(
+                SELECT t.id_taller,
+                       CASE WHEN t.origen = 'ASOCIADO' AND g.nombre IS NOT NULL THEN g.nombre ELSE t.nombre END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN g.telefono ELSE t.telefono END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN COALESCE(g.tiene_whatsapp, false) ELSE t.tiene_whatsapp END,
+                       CASE WHEN t.origen = 'ASOCIADO' THEN COALESCE(g.contacto_autorizado, false)
+                            ELSE COALESCE(t.contacto_autorizado, false) END,
+                       t.origen
+                FROM mycar.taller t
+                LEFT JOIN mycar.taller_global g ON g.id_taller_global = t.id_taller_global
+                WHERE t.id_usuario = ? AND t.favorito = true
+                  AND %s
+                ORDER BY t.id_taller LIMIT 1
+                """.formatted(SQL_TALLER_VIGENTE), (rs, n) -> new TallerContactoFila(
                 rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
                 rs.getBoolean(5), rs.getString(6)
         ), usuario).stream().findFirst();
     }
 
-    /**
-     * Asociado autorizado para contacto: prioriza nombre con "PRUEBA" (taller de sistema).
-     */
+    /** Asociado autorizado vigente (global ACTIVO no demo). Sin preferencia por nombre "PRUEBA". */
     public Optional<TallerContactoFila> tallerAsociadoAutorizadoPreferido(long usuario) {
         return jdbc.query("""
-                SELECT id_taller, nombre, telefono, tiene_whatsapp,
-                       COALESCE(contacto_autorizado, false), origen
-                FROM mycar.taller
-                WHERE id_usuario = ? AND estado = 'ACTIVO'
-                  AND origen = 'ASOCIADO'
-                  AND COALESCE(contacto_autorizado, false) = true
-                  AND tiene_whatsapp = true
-                  AND telefono IS NOT NULL AND trim(telefono) <> ''
-                ORDER BY
-                  CASE WHEN upper(nombre) LIKE '%PRUEBA%' THEN 0 ELSE 1 END,
-                  favorito DESC,
-                  id_taller
+                SELECT t.id_taller, g.nombre, g.telefono, COALESCE(g.tiene_whatsapp, false),
+                       COALESCE(g.contacto_autorizado, false), t.origen
+                FROM mycar.taller t
+                JOIN mycar.taller_global g ON g.id_taller_global = t.id_taller_global
+                WHERE t.id_usuario = ? AND t.estado = 'ACTIVO'
+                  AND t.origen = 'ASOCIADO'
+                  AND g.estado = 'ACTIVO'
+                  AND COALESCE(g.es_demo, false) = false
+                  AND COALESCE(g.contacto_autorizado, false) = true
+                  AND COALESCE(g.tiene_whatsapp, false) = true
+                  AND g.telefono IS NOT NULL AND trim(g.telefono) <> ''
+                ORDER BY t.favorito DESC, t.id_taller
                 LIMIT 1
                 """, (rs, n) -> new TallerContactoFila(
                 rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),

@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -31,6 +32,7 @@ import com.mycar.app.BuildConfig
 import com.mycar.app.core.FechaMyCar
 import com.mycar.app.core.SoporteMyCar
 import com.mycar.app.features.autenticacion.data.AuthGraph
+import com.mycar.app.features.autenticacion.data.SessionRequired
 import com.mycar.app.features.cuenta.data.ConfirmarEliminacionBody
 import com.mycar.app.features.cuenta.data.CuentaApi
 import com.mycar.app.features.cuenta.data.CuentaOtpBody
@@ -52,27 +54,31 @@ fun EliminarCuentaRoute(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val api = remember {
-        val authRepo = AuthGraph.repository(context)
+    val authRepo = remember { AuthGraph.repository(context) }
+    val authCtx = remember(authRepo) { authRepo.authenticatedContext() }
+    val api = remember(authCtx) {
+        val ctx = authCtx ?: return@remember null
         val cliente = ClienteVehiculosAutenticado(
             BuildConfig.API_BASE_URL,
             autorizacion = {
                 runBlocking {
-                    val ctx = authRepo.authenticatedContext()
-                        ?: error("Sesión no disponible")
-                    authRepo.authorization(ctx)
+                    try {
+                        authRepo.authorization(ctx)
+                    } catch (_: SessionRequired) {
+                        throw SessionRequired()
+                    }
                 }
             }
         )
         cliente.retrofit.create(CuentaApi::class.java)
     }
-    var paso by remember { mutableStateOf(PasoEliminar.INFO) }
-    var motivoCodigo by remember { mutableStateOf<String?>(null) }
-    var motivoTexto by remember { mutableStateOf("") }
-    var codigo by remember { mutableStateOf("") }
+    var paso by rememberSaveable { mutableStateOf(PasoEliminar.INFO) }
+    var motivoCodigo by rememberSaveable { mutableStateOf<String?>(null) }
+    var motivoTexto by rememberSaveable { mutableStateOf("") }
+    var codigo by rememberSaveable { mutableStateOf("") }
     var otpDev by remember { mutableStateOf<String?>(null) }
-    var venceUtc by remember { mutableStateOf<String?>(null) }
-    var proximaSolicitudUtc by remember { mutableStateOf<String?>(null) }
+    var venceUtc by rememberSaveable { mutableStateOf<String?>(null) }
+    var proximaSolicitudUtc by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -83,11 +89,19 @@ fun EliminarCuentaRoute(
 
     fun parseError(raw: String?): String {
         return try {
-            JSONObject(raw ?: "{}").optString("mensaje").ifBlank { "No se pudo completar." }
+            val o = JSONObject(raw ?: "{}")
+            val campos = o.optJSONObject("erroresPorCampo")
+            val campo = campos?.optString("codigo")?.takeIf { it.isNotBlank() }
+                ?: campos?.optString("correo")?.takeIf { it.isNotBlank() }
+                ?: campos?.optString("motivo")?.takeIf { it.isNotBlank() }
+            campo ?: o.optString("mensaje").ifBlank { "No se pudo completar." }
         } catch (_: Exception) {
             raw?.take(180) ?: "No se pudo completar."
         }
     }
+
+    fun resultadoDe(body: Map<String, Any>?): String =
+        body?.get("resultado")?.toString().orEmpty()
 
     fun manejarInicioFallido(raw: String?): Boolean {
         return try {
@@ -127,6 +141,11 @@ fun EliminarCuentaRoute(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (api == null || authCtx == null) {
+                Text("Sesión no disponible. Vuelve a iniciar sesión.", color = PerfilColors.Danger)
+                OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Volver") }
+                return@Column
+            }
             error?.let { Text(it, color = PerfilColors.Danger) }
             when (paso) {
                 PasoEliminar.INFO -> {
@@ -193,10 +212,15 @@ fun EliminarCuentaRoute(
                                             if (manejarInicioFallido(raw)) return@launch
                                             throw IllegalStateException(parseError(raw))
                                         }
-                                        otpDev = r.body()?.get("codigoDesarrollo")?.toString()
+                                        val body = r.body()
+                                        if (resultadoDe(body) != "OTP_ENVIADO") {
+                                            throw IllegalStateException("No se pudo iniciar la verificación.")
+                                        }
+                                        otpDev = body?.get("codigoDesarrollo")?.toString()
+                                        codigo = ""
                                         paso = PasoEliminar.OTP
                                     } catch (ex: Exception) {
-                                        error = ex.message
+                                        error = ex.message ?: "No se pudo iniciar la verificación."
                                     } finally {
                                         busy = false
                                     }
@@ -238,16 +262,20 @@ fun EliminarCuentaRoute(
                     )
                     Button(
                         onClick = {
+                            val otp = codigo
                             scope.launch {
                                 busy = true; error = null
                                 try {
                                     keyboard?.hide()
-                                    val r = api.otpEliminacion(CuentaOtpBody(codigo))
+                                    val r = api.otpEliminacion(CuentaOtpBody(otp))
                                     if (!r.isSuccessful) throw IllegalStateException(parseError(r.errorBody()?.string()))
+                                    if (resultadoDe(r.body()) != "OTP_VALIDO") {
+                                        throw IllegalStateException("Código no validado. Inténtalo de nuevo.")
+                                    }
                                     otpDev = null
                                     paso = PasoEliminar.FINAL
                                 } catch (ex: Exception) {
-                                    error = ex.message
+                                    error = ex.message ?: "No se pudo verificar el código."
                                 } finally {
                                     busy = false
                                 }
@@ -264,10 +292,18 @@ fun EliminarCuentaRoute(
                                 busy = true; error = null
                                 try {
                                     val r = api.iniciarEliminacion()
-                                    if (!r.isSuccessful) throw IllegalStateException(parseError(r.errorBody()?.string()))
+                                    if (!r.isSuccessful) {
+                                        val raw = r.errorBody()?.string()
+                                        if (manejarInicioFallido(raw)) return@launch
+                                        throw IllegalStateException(parseError(raw))
+                                    }
+                                    if (resultadoDe(r.body()) != "OTP_ENVIADO") {
+                                        throw IllegalStateException("No se pudo reenviar el código.")
+                                    }
                                     otpDev = r.body()?.get("codigoDesarrollo")?.toString()
+                                    codigo = ""
                                 } catch (ex: Exception) {
-                                    error = ex.message
+                                    error = ex.message ?: "No se pudo reenviar el código."
                                 } finally {
                                     busy = false
                                 }
@@ -296,27 +332,32 @@ fun EliminarCuentaRoute(
                         }
                         Button(
                             onClick = {
+                                val otp = codigo
                                 scope.launch {
                                     busy = true; error = null
                                     try {
                                         val r = api.confirmarEliminacion(
                                             ConfirmarEliminacionBody(
-                                                codigo = codigo,
+                                                codigo = otp,
                                                 motivoCodigo = motivoCodigo,
                                                 motivoTexto = motivoTexto.ifBlank { null }
                                             )
                                         )
                                         if (!r.isSuccessful) throw IllegalStateException(parseError(r.errorBody()?.string()))
-                                        venceUtc = r.body()?.get("venceUtc")?.toString()
+                                        val body = r.body()
+                                        if (resultadoDe(body) != "SOLICITUD_REGISTRADA") {
+                                            throw IllegalStateException("No se registró la solicitud de eliminación.")
+                                        }
+                                        venceUtc = body?.get("venceUtc")?.toString()
                                         paso = PasoEliminar.REGISTRADA
                                     } catch (ex: Exception) {
-                                        error = ex.message
+                                        error = ex.message ?: "No se pudo confirmar la eliminación."
                                     } finally {
                                         busy = false
                                     }
                                 }
                             },
-                            enabled = !busy,
+                            enabled = !busy && codigo.length == 6,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = PerfilColors.Danger)
                         ) { Text("Solicitar eliminación") }

@@ -265,6 +265,7 @@ fun MyCarNavigation(
                     val seleccionado = navegacion.seccion==destino
                     NavigationBarItem(selected=seleccionado,onClick={
                         if (destino==SeccionMyCar.MANTENIMIENTOS) abrirHistorialEnTalleres=false
+                        if (destino==SeccionMyCar.INICIO) recargaInicio++
                         navegar(navegacion.abrir(destino))
                     },
                         icon={

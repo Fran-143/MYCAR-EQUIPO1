@@ -52,9 +52,23 @@ class RecordatorioPushElegibilidadTest {
     }
 
     @Test
-    void maxUnoPorDiaLocal() {
-        Control hoyYa = new Control(1L, "PENDIENTE", hoy, "ENTRADA_ESTADO", null);
-        assertNull(svc.evaluar(alerta("VENCIDA"), hoyYa, hoy));
+    void entradaAVencidaAunqueHuboPushProximaElMismoDia() {
+        Control proximaHoy = new Control(1L, "PROXIMA", hoy, "ENTRADA_ESTADO", null);
+        assertEquals(Motivo.ENTRADA_ESTADO, svc.evaluar(alerta("VENCIDA"), proximaHoy, hoy).motivo());
+        Control pendienteHoy = new Control(1L, "PENDIENTE", hoy, "ENTRADA_ESTADO", null);
+        assertEquals(Motivo.ENTRADA_ESTADO, svc.evaluar(alerta("VENCIDA"), pendienteHoy, hoy).motivo());
+        // Dentro del mismo estado VENCIDA: máx. 1 push/día (no re-entrada).
+        Control vencidaHoy = new Control(1L, "VENCIDA", hoy, "ENTRADA_ESTADO", null);
+        assertNull(svc.evaluar(alerta("VENCIDA"), vencidaHoy, hoy));
+    }
+
+    @Test
+    void claveEntradaDistingueEstadoMismoDia() {
+        String prox = RecordatorioPushService.claveIndividual(
+                "MANT", 1L, hoy, Motivo.ENTRADA_ESTADO, "PROXIMA");
+        String venc = RecordatorioPushService.claveIndividual(
+                "MANT", 1L, hoy, Motivo.ENTRADA_ESTADO, "VENCIDA");
+        assertEquals(false, prox.equals(venc));
     }
 
     @Test

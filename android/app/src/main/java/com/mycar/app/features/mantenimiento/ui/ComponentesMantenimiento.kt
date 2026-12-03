@@ -16,9 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.mycar.app.features.soat.domain.SoatFormulario
 import com.mycar.app.ui.theme.MyCarBlue
 import com.mycar.app.ui.theme.MyCarTile
 import java.time.LocalDate
@@ -178,38 +181,85 @@ internal fun FechaMantenimiento(
     minimo: String? = null
 ) {
     val context = LocalContext.current
+    val uiDesdeIso = remember(value) {
+        if (value.isBlank()) "" else SoatFormulario.fechaIsoAUi(value)
+    }
+    var field by remember(value) {
+        mutableStateOf(TextFieldValue(uiDesdeIso, TextRange(uiDesdeIso.length)))
+    }
+    LaunchedEffect(value) {
+        val esperado = if (value.isBlank()) "" else SoatFormulario.fechaIsoAUi(value)
+        val localIso = SoatFormulario.fechaUiAIso(field.text)
+        val valueIso = value.take(10).takeIf { it.isNotBlank() }
+        // Sincronizar desde el padre (calendario / reset) sin pisar escritura parcial.
+        if (esperado != field.text && localIso != valueIso) {
+            field = TextFieldValue(esperado, TextRange(esperado.length))
+        }
+    }
+    fun abrirCalendario() {
+        val minDate = minimo?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+        val maxDate = maximo?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+        val hoy = LocalDate.now(ZoneId.of("America/Lima"))
+        val inicial = runCatching { LocalDate.parse(value.take(10)) }.getOrElse {
+            SoatFormulario.parsearFecha(field.text) ?: minDate ?: maxDate ?: hoy
+        }.let { cand ->
+            var d = cand
+            if (minDate != null && d.isBefore(minDate)) d = minDate
+            if (maxDate != null && d.isAfter(maxDate)) d = maxDate
+            d
+        }
+        val dialog = DatePickerDialog(context, { _, y, m, d ->
+            onValue(LocalDate.of(y, m + 1, d).toString())
+        }, inicial.year, inicial.monthValue - 1, inicial.dayOfMonth)
+        minDate?.let {
+            dialog.datePicker.minDate = it.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }
+        maxDate?.let {
+            dialog.datePicker.maxDate = it.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }
+        dialog.show()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val minDate = minimo?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
-                val maxDate = maximo?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
-                val hoy = LocalDate.now(ZoneId.of("America/Lima"))
-                val inicial = runCatching { LocalDate.parse(value.take(10)) }.getOrElse {
-                    minDate ?: maxDate ?: hoy
-                }.let { cand ->
-                    var d = cand
-                    if (minDate != null && d.isBefore(minDate)) d = minDate
-                    if (maxDate != null && d.isAfter(maxDate)) d = maxDate
-                    d
+        OutlinedTextField(
+            value = field,
+            onValueChange = { nuevo ->
+                val digitosAntes = field.text.count { it.isDigit() }
+                val digitosNuevos = nuevo.text.count { it.isDigit() }
+                val enmascarado = SoatFormulario.aplicarMascaraFecha(nuevo.text)
+                val cursor = if (digitosNuevos < digitosAntes) {
+                    nuevo.selection.start.coerceIn(0, enmascarado.length)
+                } else {
+                    enmascarado.length
                 }
-                val dialog = DatePickerDialog(context, { _, y, m, d ->
-                    onValue(LocalDate.of(y, m + 1, d).toString())
-                }, inicial.year, inicial.monthValue - 1, inicial.dayOfMonth)
-                minDate?.let {
-                    dialog.datePicker.minDate = it.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                field = TextFieldValue(enmascarado, TextRange(cursor))
+                when {
+                    enmascarado.isEmpty() -> onValue("")
+                    else -> SoatFormulario.fechaUiAIso(enmascarado)?.let(onValue)
                 }
-                maxDate?.let {
-                    dialog.datePicker.maxDate = it.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            isError = error != null,
+            singleLine = true,
+            placeholder = { Text("DD/MM/AAAA") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            colors = coloresCampo(),
+            trailingIcon = {
+                Row {
+                    IconButton(onClick = { if (enabled) abrirCalendario() }, enabled = enabled) {
+                        Icon(Icons.Outlined.CalendarMonth, contentDescription = "Abrir calendario")
+                    }
+                    if (opcional && (value.isNotBlank() || field.text.isNotBlank())) {
+                        TextButton(onClick = {
+                            field = TextFieldValue("", TextRange(0))
+                            onValue("")
+                        }, enabled = enabled) { Text("Quitar") }
+                    }
                 }
-                dialog.show()
-            }, enabled = enabled, shape = RoundedCornerShape(12.dp)) {
-                Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (value.isBlank()) "Elegir fecha" else fechaServicioVisible(value))
             }
-            if (opcional && value.isNotBlank()) TextButton(onClick = { onValue("") }, enabled = enabled) { Text("Quitar") }
-        }
+        )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
