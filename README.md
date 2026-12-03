@@ -16,7 +16,7 @@ Su objetivo es contribuir a una mejor planificación del mantenimiento, reducien
 - VersionCode: 158
 - Plataforma: Android
 - Application ID: com.mycar.app
-- APK candidato: MyCar-1.0.56-vc158-release.apk
+- APK de entrega final: MyCar-1.0.56-vc158-release.apk
 
 [Consultar versiones disponibles y descargar APK](https://github.com/Fran-143/MYCAR-EQUIPO1/releases)
 
