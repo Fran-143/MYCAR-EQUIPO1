@@ -130,9 +130,14 @@ public final class DatosTaller {
 
     public record RetirarTallerRequest(int versionFila) { }
 
-    public record ListaTalleres(List<Taller> talleres) {
+    public record ListaTalleres(List<Taller> talleres, boolean sincronizacionCompleta) {
         public ListaTalleres {
             talleres = talleres == null ? List.of() : List.copyOf(talleres);
+        }
+
+        /** Compat: asume sync OK (call sites previos a BUG03). */
+        public ListaTalleres(List<Taller> talleres) {
+            this(talleres, true);
         }
     }
 

@@ -291,6 +291,7 @@ public class TallerJdbcDao implements TallerDao {
                   )
                 """, idUsuario);
         // 2) Admin ACTIVO (no demo) + vínculo previo → reactivar y copiar datos
+        // Solo escribe / bumpea version_fila si hay cambio real (NULL-safe vía IS DISTINCT FROM).
         jdbc.update("""
                 UPDATE mycar.taller t
                 SET estado = 'ACTIVO',
@@ -314,6 +315,24 @@ public class TallerJdbcDao implements TallerDao {
                   AND t.id_taller_global = g.id_taller_global
                   AND g.estado = 'ACTIVO'
                   AND COALESCE(g.es_demo, false) = false
+                  AND (
+                    t.estado IS DISTINCT FROM 'ACTIVO'
+                    OR t.telefono IS DISTINCT FROM g.telefono
+                    OR t.correo IS DISTINCT FROM g.correo
+                    OR t.direccion IS DISTINCT FROM g.direccion
+                    OR t.tiene_whatsapp IS DISTINCT FROM COALESCE(g.tiene_whatsapp, false)
+                    OR t.contacto_autorizado IS DISTINCT FROM COALESCE(g.contacto_autorizado, false)
+                    OR t.nombre IS DISTINCT FROM (
+                        CASE
+                            WHEN EXISTS (
+                                SELECT 1 FROM mycar.taller o
+                                WHERE o.id_usuario = t.id_usuario AND o.estado = 'ACTIVO'
+                                  AND o.nombre = g.nombre AND o.id_taller <> t.id_taller
+                            ) THEN left(g.nombre, 120) || ' #' || g.id_taller_global::text
+                            ELSE g.nombre
+                        END
+                    )
+                  )
                 """, idUsuario);
         // 3) Admin ACTIVO (no demo) sin vínculo → crear ASOCIADO
         jdbc.update("""

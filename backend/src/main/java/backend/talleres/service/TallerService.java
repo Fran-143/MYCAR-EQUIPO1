@@ -15,6 +15,7 @@ import backend.monitoreo.OperacionCriticaLogger;
 import backend.monitoreo.OperacionCriticaLogger.Resultado;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -65,15 +66,28 @@ public class TallerService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ListaTalleres listar(long idUsuario, String filtroOrigen) {
         exigirUsuario(idUsuario);
+        boolean syncCompleta = true;
         try {
             ejecutarEnTxNueva(() -> dao.sincronizarDesdeAdmin(idUsuario, idUsuarioPilotoDemo));
-        } catch (RuntimeException ignored) {
-            // Igual listamos lo que haya; no tumbar la pantalla Talleres.
+        } catch (DataAccessException ex) {
+            // Recuperable: timeout / integridad / acceso. Se lista lo local y se señala sync incompleta.
+            syncCompleta = false;
+            OperacionCriticaLogger.warn(
+                    "talleres", "RF34", "sincronizar talleres admin",
+                    "Sincronización admin no completada; se devuelve listado local",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+        } catch (RuntimeException ex) {
+            OperacionCriticaLogger.error(
+                    "talleres", "RF34", "sincronizar talleres admin",
+                    "Fallo crítico en sincronización admin",
+                    IdentificadorMonitoreo.deUsuario(idUsuario), Resultado.FALLO);
+            throw ex;
         }
         String f = normalizarFiltro(filtroOrigen);
         return new ListaTalleres(
                 dao.listarActivos(idUsuario, f, idUsuarioPilotoDemo).stream()
-                        .map(this::sanitizarTaller).toList());
+                        .map(this::sanitizarTaller).toList(),
+                syncCompleta);
     }
 
     @Transactional(readOnly = true)

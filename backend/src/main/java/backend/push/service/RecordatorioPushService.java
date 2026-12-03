@@ -85,34 +85,18 @@ public class RecordatorioPushService {
      * Fuera de ventana solo encola (el drain del worker enviará al abrir la ventana).
      */
     public ResultadoProgramado ejecutarVentanaProgramada() {
-        if (!enCurso.compareAndSet(false, true)) {
-            log.info("Recordatorios omitidos: ejecución en curso");
-            return new ResultadoProgramado(true, 0, 0, 0, 0);
+        boolean despachar = forzarVentana || ventana.enVentanaDespacho();
+        if (!despachar) {
+            log.info("Fuera de ventana 05:00-21:59 Lima; se encola y se difiere el despacho FCM");
         }
-        try {
-            boolean despachar = forzarVentana || ventana.enVentanaDespacho();
-            if (!despachar) {
-                log.info("Fuera de ventana 05:00-21:59 Lima; se encola y se difiere el despacho FCM");
-            }
-            return encolarYDespachar(despachar);
-        } finally {
-            enCurso.set(false);
-        }
+        return ejecutarConExclusion(false, despachar, "Recordatorios omitidos: ejecución en curso");
     }
 
     /**
      * Tras RF23 COMPLETO (cron): solo encola. El cron 05:00 / worker despachan en ventana.
      */
     public ResultadoProgramado encolarCandidatosTrasEvaluacion() {
-        if (!enCurso.compareAndSet(false, true)) {
-            log.info("Encolado push omitido: ejecución en curso");
-            return new ResultadoProgramado(true, 0, 0, 0, 0);
-        }
-        try {
-            return encolarYDespachar(false);
-        } finally {
-            enCurso.set(false);
-        }
+        return ejecutarConExclusion(false, false, "Encolado push omitido: ejecución en curso");
     }
 
     /**
@@ -120,21 +104,36 @@ public class RecordatorioPushService {
      * Criterio estable pre-cierre (512cfeb0): no esperar al lote 05:00.
      */
     public ResultadoProgramado encolarYDespacharTrasCambio() {
+        return ejecutarConExclusion(true, true, "Despacho push en curso: se reintentará al terminar");
+    }
+
+    /**
+     * Exclusión mutua compartida. Solo {@code marcarRerunSiOcupado=true} (tras cambio)
+     * solicita reintento; cron/evaluación consumen {@code rerunPendiente} al liberar.
+     */
+    private ResultadoProgramado ejecutarConExclusion(
+            boolean marcarRerunSiOcupado, boolean despacharFcm, String logOmitido) {
         if (!enCurso.compareAndSet(false, true)) {
-            rerunPendiente.set(true);
-            log.info("Despacho push en curso: se reintentará al terminar");
+            if (marcarRerunSiOcupado) {
+                rerunPendiente.set(true);
+            }
+            log.info(logOmitido);
             return new ResultadoProgramado(true, 0, 0, 0, 0);
         }
         ResultadoProgramado total = new ResultadoProgramado(false, 0, 0, 0, 0);
         try {
-            do {
-                rerunPendiente.set(false);
-                total = sumar(total, encolarYDespachar(true));
-            } while (rerunPendiente.get());
+            if (marcarRerunSiOcupado) {
+                do {
+                    rerunPendiente.set(false);
+                    total = sumar(total, encolarYDespachar(despacharFcm));
+                } while (rerunPendiente.get());
+            } else {
+                total = encolarYDespachar(despacharFcm);
+            }
         } finally {
             enCurso.set(false);
         }
-        // Carrera: otro hilo marcó rerun justo al soltar el lock → una pasada más.
+        // Carrera: otro hilo marcó rerun justo al soltar el lock → despacho inmediato solicitado.
         if (rerunPendiente.compareAndSet(true, false)) {
             total = sumar(total, encolarYDespacharTrasCambio());
         }
