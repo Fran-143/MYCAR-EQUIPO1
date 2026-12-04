@@ -1,0 +1,16 @@
+-------------------------------------------------------------------------------
+Test set: backend.alertas.service.AnularAlertaEa08LocalIT
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.032 s <<< FAILURE! -- in backend.alertas.service.AnularAlertaEa08LocalIT
+backend.alertas.service.AnularAlertaEa08LocalIT.anulaConMotivoEIdempotenciaPorIdOperacion -- Time elapsed: 0.030 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: Se requiere al menos una alerta anulable en mycar_mvp ==> expected: not <null>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:152)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertNotNull.failNull(AssertNotNull.java:49)
+	at org.junit.jupiter.api.AssertNotNull.assertNotNull(AssertNotNull.java:35)
+	at org.junit.jupiter.api.Assertions.assertNotNull(Assertions.java:312)
+	at backend.alertas.service.AnularAlertaEa08LocalIT.anulaConMotivoEIdempotenciaPorIdOperacion(AnularAlertaEa08LocalIT.java:46)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+

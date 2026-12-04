@@ -1,0 +1,37 @@
+-------------------------------------------------------------------------------
+Test set: backend.talleres.dao.Rf34TalleresPostgresTest
+-------------------------------------------------------------------------------
+Tests run: 2, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 0.188 s <<< FAILURE! -- in backend.talleres.dao.Rf34TalleresPostgresTest
+backend.talleres.dao.Rf34TalleresPostgresTest.crudSoftDeleteYFavoritoUnico -- Time elapsed: 0.088 s <<< ERROR!
+org.springframework.jdbc.UncategorizedSQLException: 
+PreparedStatementCallback; uncategorized SQLException for SQL [INSERT INTO mycar.mantenimiento (id_vehiculo,id_tipo_mantenimiento,fecha_servicio,km_servicio,
+    origen_km_servicio,estado,nombre_taller)
+VALUES (?,(SELECT id_tipo_mantenimiento FROM mycar.tipo_mantenimiento WHERE codigo='CAMBIO_ACEITE'),
+    CURRENT_DATE,10000,'HISTORICO_MANUAL','REALIZADO','Texto libre legacy')
+RETURNING id_mantenimiento
+]; SQL state [P0001]; error code [0]; ERROR: Fecha de mantenimiento no puede ser futura
+  Where: PL/pgSQL function tr_validar_mantenimiento() line 12 at RAISE
+	at org.springframework.jdbc.core.JdbcTemplate.translateException(JdbcTemplate.java:1557)
+	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:677)
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:723)
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:754)
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:767)
+	at org.springframework.jdbc.core.JdbcTemplate.queryForObject(JdbcTemplate.java:889)
+	at org.springframework.jdbc.core.JdbcTemplate.queryForObject(JdbcTemplate.java:918)
+	at backend.talleres.dao.Rf34TalleresPostgresTest.crudSoftDeleteYFavoritoUnico(Rf34TalleresPostgresTest.java:82)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+Caused by: org.postgresql.util.PSQLException: ERROR: Fecha de mantenimiento no puede ser futura
+  Where: PL/pgSQL function tr_validar_mantenimiento() line 12 at RAISE
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2904)
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2589)
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:431)
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:534)
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:437)
+	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:196)
+	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:139)
+	at org.springframework.jdbc.core.JdbcTemplate$1.doInPreparedStatement(JdbcTemplate.java:732)
+	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:658)
+	... 9 more
+

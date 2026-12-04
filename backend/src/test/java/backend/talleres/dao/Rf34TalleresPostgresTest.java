@@ -79,11 +79,12 @@ class Rf34TalleresPostgresTest {
                 VALUES (?,?,'M','M','PARTICULAR',2020,'Azul',
                     (SELECT id_tipo_motor FROM mycar.tipo_motor WHERE codigo='ELECTRICO')) RETURNING id_vehiculo
                 """, Long.class, usuario, placa);
+        // Hoy Lima: tr_validar_mantenimiento rechaza CURRENT_DATE de sesión UTC (CI madrugada).
         long mant = jdbc.queryForObject("""
                 INSERT INTO mycar.mantenimiento (id_vehiculo,id_tipo_mantenimiento,fecha_servicio,km_servicio,
                     origen_km_servicio,estado,nombre_taller)
                 VALUES (?,(SELECT id_tipo_mantenimiento FROM mycar.tipo_mantenimiento WHERE codigo='CAMBIO_ACEITE'),
-                    CURRENT_DATE,10000,'HISTORICO_MANUAL','REALIZADO','Texto libre legacy')
+                    (clock_timestamp() AT TIME ZONE 'America/Lima')::date,10000,'HISTORICO_MANUAL','REALIZADO','Texto libre legacy')
                 RETURNING id_mantenimiento
                 """, Long.class, vehiculo);
         String legacy = jdbc.queryForObject(

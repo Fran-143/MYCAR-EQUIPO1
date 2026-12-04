@@ -147,7 +147,8 @@ BEGIN
   INSERT INTO mycar.usuario(correo,password_hash,nombre,apellido,fecha_nacimiento,
       consentimiento_privacidad_fecha_utc,consentimiento_privacidad_version,estado_cuenta)
   VALUES ('ea08_seed_' || to_hex((extract(epoch from clock_timestamp())*1000)::bigint) || '@test.local',
-          repeat('x',60), 'EA08', 'Seed', CURRENT_DATE - interval '30 years',
+          repeat('x',60), 'EA08', 'Seed',
+          (clock_timestamp() AT TIME ZONE 'America/Lima')::date - interval '30 years',
           clock_timestamp(), '1.0', 'ACTIVA') RETURNING id_usuario INTO u;
   INSERT INTO mycar.vehiculo(id_usuario,placa,marca,modelo,uso_vehiculo_codigo,anio_fabricacion,color,
       id_tipo_motor,id_combustible)
@@ -158,7 +159,10 @@ BEGIN
   INSERT INTO mycar.alerta(id_vehiculo,id_tipo_mantenimiento,categoria,criterio,origen_calculo,
       unidad_tiempo,cantidad_tiempo,fecha_base,fecha_objetivo,estado,firma_equivalencia)
   SELECT v, id_tipo_mantenimiento, 'MANTENIMIENTO', 'POR_TIEMPO', 'DESDE_HOY',
-         'SEMANAS', 8, CURRENT_DATE, CURRENT_DATE + 56, 'PROGRAMADA', repeat('e',64)
+         'SEMANAS', 8,
+         (clock_timestamp() AT TIME ZONE 'America/Lima')::date,
+         (clock_timestamp() AT TIME ZONE 'America/Lima')::date + 56,
+         'PROGRAMADA', repeat('e',64)
   FROM mycar.tipo_mantenimiento WHERE codigo='MANTENIMIENTO_GENERAL';
 END $$;
 '@

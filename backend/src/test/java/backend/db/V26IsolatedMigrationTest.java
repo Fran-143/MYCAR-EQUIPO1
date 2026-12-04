@@ -129,12 +129,15 @@ class V26IsolatedMigrationTest {
     }
 
     static long insertVehicle(java.sql.Connection c, long u) throws SQLException {
+        // Placa única por ejecución (BD V26 puede reutilizarse en reintentos locales).
+        String placa = String.format("A1B%03d", (int) (System.nanoTime() % 1000));
         try (var ps = c.prepareStatement(
                 "INSERT INTO mycar.vehiculo(id_usuario,placa,marca,modelo,uso_vehiculo_codigo,anio_fabricacion,color,id_tipo_motor,id_combustible) " +
-                        "VALUES (?,'A1B234','Toyota','Yaris','PARTICULAR',2018,'Azul'," +
+                        "VALUES (?,?, 'Toyota','Yaris','PARTICULAR',2018,'Azul'," +
                         "(SELECT id_tipo_motor FROM mycar.tipo_motor WHERE codigo='COMBUSTION')," +
                         "(SELECT id_combustible FROM mycar.combustible WHERE codigo='GASOLINA')) RETURNING id_vehiculo")) {
             ps.setLong(1, u);
+            ps.setString(2, placa);
             try (var r = ps.executeQuery()) {
                 r.next();
                 return r.getLong(1);
@@ -144,8 +147,9 @@ class V26IsolatedMigrationTest {
 
     static long insertMant(java.sql.Connection c, long v, long t) throws SQLException {
         try (var ps = c.prepareStatement(
+                // fecha_servicio vs tr_validar_mantenimiento (hoy America/Lima); CURRENT_DATE UTC falla de madrugada.
                 "INSERT INTO mycar.mantenimiento(id_vehiculo,id_tipo_mantenimiento,km_servicio,fecha_servicio,origen_km_servicio,id_taller) " +
-                        "SELECT ?, id_tipo_mantenimiento, 10000, CURRENT_DATE, 'HISTORICO_MANUAL', ? " +
+                        "SELECT ?, id_tipo_mantenimiento, 10000, (clock_timestamp() AT TIME ZONE 'America/Lima')::date, 'HISTORICO_MANUAL', ? " +
                         "FROM mycar.tipo_mantenimiento WHERE activo LIMIT 1 RETURNING id_mantenimiento")) {
             ps.setLong(1, v);
             ps.setLong(2, t);

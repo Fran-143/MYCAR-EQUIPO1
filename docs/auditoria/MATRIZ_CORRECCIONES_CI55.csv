@@ -1,0 +1,5 @@
+ID,Clase,Tipo_CI,Mensaje,Causa_raiz,Correccion,Archivo,Estado,APK_1_0_56
+CI55-01,AnularAlertaEa08LocalIT,FAILURE,Se requiere al menos una alerta anulable,Seed/CURRENT_DATE UTC o mycar_mvp contaminada; sin alerta anulable,Autosembrado Lima-safe + MYCAR_EA08_JDBC_URL BD desechable,backend/src/test/java/backend/alertas/service/AnularAlertaEa08LocalIT.java,CORREGIDO,Sin impacto
+CI55-02,V26IsolatedMigrationTest,ERROR,Fecha de mantenimiento no puede ser futura,CURRENT_DATE UTC > hoy America/Lima en tr_validar_mantenimiento,fecha_servicio con hoy Lima; placa unica,backend/src/test/java/backend/db/V26IsolatedMigrationTest.java,CORREGIDO,Sin impacto
+CI55-03,Rf34TalleresPostgresTest,ERROR,Fecha de mantenimiento no puede ser futura,CURRENT_DATE UTC > hoy America/Lima en tr_validar_mantenimiento,fecha_servicio con hoy Lima,backend/src/test/java/backend/talleres/dao/Rf34TalleresPostgresTest.java,CORREGIDO,Sin impacto
+CI55-04,CI seed EA08 / workflow,CONFIG,Seed fallido o inconsistente de madrugada,CURRENT_DATE en seed vs triggers Lima,Seed Lima + BD mycar_ea08_test_*,.github/workflows/mycar-ci-tests.yml; scripts/ops/run_integration_tests_isolated.ps1,CORREGIDO,Sin impacto

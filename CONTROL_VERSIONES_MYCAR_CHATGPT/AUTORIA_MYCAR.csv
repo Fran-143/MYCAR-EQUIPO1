@@ -1,0 +1,8 @@
+Integrante,Usuario_GitHub,Alias_Git,Modulos_trabajados,RF_relacionados,Commits_en_main,Commits_unicos_todas_ramas,Observaciones
+Elsa,elsaraquelpv,elsaraquelpv,"android,backend,scripts","RF01,RF02,RF06",3,6,"Usuario GitHub/Git elsaraquelpv | Auth/cuenta (RF01–RF03, RF06) según docs de coordinación"
+Francesca,Fran-143,Fran-143;Francesca Leonor Urbina Santiago,"backend,android,docs,scripts,otro,db/flyway","RF23,RF08,RF22,RF14,RF01,RF17,RF50,RF43",189,349,"Misma persona con dos alias Git (Fran-143 y nombre completo) | Coordinación repo, vehículos/mantenimiento/cierre, mayor volumen de commits | tip main post-fix CI #55 Lima/EA08 (main Francesca 188→189; unicos 348→349)"
+Nayu,NayuValencia,NayuValencia,"backend,android,otro","RF17,RF18,RF27",6,12,Usuario GitHub NayuValencia | Modelo BD MVP / escenarios; usuario NayuValencia
+Sebastián,seBas1424,Chbazz;seBas1424,otro,,2,5,seBas1424 y Chbazz comparten identidad de correo en log (misma persona; correo no publicado aquí) | Planes/suscripciones (rama docs/readme-planes-sebastian y alias seBas1424)
+BOT/ASISTENTE,,Codex,"android,backend,docs,scripts,db/flyway",RF22,0,3,Codex (OpenAI) — no integrante
+SISTEMA,,MyCar Deploy,"backend,cloudflare,db/flyway","RF62,RF23",2,2,Cuenta operativa local de deploy — no integrante
+NO IDENTIFICADO,,Lorenzo;black,"docs,android,backend,otro,db/flyway,scripts","RF18,RF08,RF17,RF50,RF09",1,22,Alias 'Lorenzo' sin mapeo oficial a Elsa/Francesca/Nayu/Sebastián | Alias 'black' sin mapeo oficial a Elsa/Francesca/Nayu/Sebastián

@@ -1,0 +1,125 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------------------< com.mycar:backend >--------------------------
+[INFO] Building backend 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ backend ---
+[INFO] Copying 3 resources from src\main\resources to target\classes
+[INFO] Copying 58 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ backend ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ backend ---
+[INFO] Copying 3 resources from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ backend ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 127 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] /C:/Proyectos/MyCarEquipo1-talleres-apk/backend/src/test/java/backend/alertas/service/AnularAlertaEa08LocalIT.java: Some input files use or override a deprecated API.
+[INFO] /C:/Proyectos/MyCarEquipo1-talleres-apk/backend/src/test/java/backend/alertas/service/AnularAlertaEa08LocalIT.java: Recompile with -Xlint:deprecation for details.
+[INFO] /C:/Proyectos/MyCarEquipo1-talleres-apk/backend/src/test/java/backend/notificaciones/service/NotificacionInternaServiceTest.java: Some input files use unchecked or unsafe operations.
+[INFO] /C:/Proyectos/MyCarEquipo1-talleres-apk/backend/src/test/java/backend/notificaciones/service/NotificacionInternaServiceTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running backend.alertas.service.AnularAlertaEa08LocalIT
+mvn : Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases 
+of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: 
+https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+At ***USERHOME***\AppData\Local\Temp\ps-script-728fa34b-3e77-4ee3-a8d3-f922b7557864.ps1:704 char:1
++ mvn -B test "-Dtest=AnularAlertaEa08LocalIT,V26IsolatedMigrationTest, ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Mockito is curr...ockito.html#0.3:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+WARNING: A Java agent has been loaded dynamically 
+(***USERHOME***\.m2\repository\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has 
+been appended
+20:13:25.803 [main] INFO backend.monitoreo.operacion -- Alerta anulada manualmente
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.897 s -- in backend.alertas.service.AnularAlertaEa08LocalIT
+[INFO] Running backend.db.V26IsolatedMigrationTest
+20:13:27.095 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- 1 SQL migrations were detected but not run because they did not follow the filename convention.
+20:13:27.095 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+20:13:27.111 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_v26_a8b4cf96d5 (PostgreSQL 17.11)
+20:13:27.447 [main] INFO org.flywaydb.core.internal.database.base.Schema -- Creating schema "mycar" ...
+20:13:27.473 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "mycar"."flyway_schema_history" ...
+20:13:27.738 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "mycar": null
+20:13:27.764 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "1 - esquema mvp"
+20:13:27.782 [main] WARN org.flywaydb.core.internal.sqlscript.DefaultSqlScriptExecutor -- DB: schema "mycar" already exists, skipping (SQL State: 42P06 - Error Code: 0)
+20:13:27.910 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "2 - tablas mvp"
+20:13:28.214 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "3 - catalogos mvp"
+20:13:28.356 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "4 - funciones y triggers mvp"
+20:13:28.521 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "5 - validacion identificadores vehiculo"
+20:13:28.578 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "6 - rf22 tiempo sin lectura"
+20:13:28.648 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "7 - placa dos formatos"
+20:13:28.727 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "8 - rf01 verificacion correo"
+20:13:28.891 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "9 - rf22 origen calculo"
+20:13:28.965 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "10 - rf01 verificacion aislada"
+20:13:28.993 [main] WARN org.flywaydb.core.internal.sqlscript.DefaultSqlScriptExecutor -- DB: column "correo_verificado_utc" of relation "usuario" already exists, skipping (SQL State: 42701 - Error Code: 0)
+20:13:29.130 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "11 - rf23 sin anulacion 30 dias"
+20:13:29.168 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "12 - rf20 rf24 columnas"
+20:13:29.219 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "13 - rf03 codigo recuperacion"
+20:13:29.280 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "14 - plan premium temporal"
+20:13:29.350 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "15 - premium cupo temporal"
+20:13:29.408 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "16 - cupo ampliado temporal"
+20:13:29.452 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "17 - km decimal max"
+20:13:29.507 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "18 - rf16 corregir kilometraje"
+20:13:29.561 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "19 - rf21 anulado utc"
+20:13:29.570 [main] INFO org.flywaydb.core.internal.sqlscript.DefaultSqlScriptExecutor -- DB: trigger "tg_rf21_bloquear_anular_con_alerta_activa" for relation "mycar.mantenimiento" does not exist, skipping
+20:13:29.610 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "20 - rf34 talleres"
+20:13:29.685 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "21 - taller nombre unico activo"
+20:13:29.746 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "22 - rf24 anular operacion"
+20:13:29.807 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "23 - rf46 notificacion interna"
+20:13:29.890 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "24 - dispositivo push outbox"
+20:13:29.974 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "25 - alerta push recordatorios"
+20:13:30.072 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 25 migrations to schema "mycar", now at version v25 (execution time 00:01.132s)
+20:13:30.276 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- 1 SQL migrations were detected but not run because they did not follow the filename convention.
+20:13:30.276 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+20:13:30.277 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_v26_a8b4cf96d5 (PostgreSQL 17.11)
+20:13:30.492 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 57 migrations (execution time 00:00.166s)
+20:13:30.559 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "mycar": 25
+20:13:30.600 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "mycar" to version "26 - rf33 taller asociado contacto"
+20:13:30.736 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 1 migration to schema "mycar", now at version v26 (execution time 00:00.095s)
+20:13:30.804 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- 1 SQL migrations were detected but not run because they did not follow the filename convention.
+20:13:30.804 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.737 s -- in backend.db.V26IsolatedMigrationTest
+[INFO] Running backend.talleres.dao.Rf34TalleresPostgresTest
+20:13:31.328 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- 1 SQL migrations were detected but not run because they did not follow the filename convention.
+20:13:31.328 [main] INFO org.flywaydb.core.internal.resource.ResourceNameValidator -- Set 'validateMigrationNaming' to true to fail fast and see a list of the invalid file names.
+20:13:31.330 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://127.0.0.1:5432/mycar_mvp_test_rf17_b5e1d7cf (PostgreSQL 17.11)
+20:13:31.506 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 57 migrations (execution time 00:00.140s)
+20:13:31.579 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "mycar": 56
+20:13:31.582 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Schema "mycar" is up to date. No migration necessary.
+20:13:32.034 [main] INFO org.hibernate.validator.internal.util.Version -- HV000001: Hibernate Validator 8.0.3.Final
+20:13:32.835 [main] INFO backend.monitoreo.operacion -- Taller registrado
+20:13:32.942 [main] INFO backend.monitoreo.operacion -- Taller registrado
+20:13:33.070 [fav-1] INFO backend.monitoreo.operacion -- Taller marcado como favorito
+20:13:33.109 [fav-2] INFO backend.monitoreo.operacion -- Taller marcado como favorito
+20:13:33.236 [main] INFO backend.monitoreo.operacion -- Taller registrado
+20:13:33.519 [main] INFO backend.monitoreo.operacion -- Taller registrado
+20:13:33.589 [main] INFO backend.monitoreo.operacion -- Taller marcado como favorito
+20:13:33.655 [main] INFO backend.monitoreo.operacion -- Taller marcado como favorito
+20:13:33.790 [main] INFO backend.monitoreo.operacion -- Taller retirado
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.990 s -- in backend.talleres.dao.Rf34TalleresPostgresTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  40.956 s
+[INFO] Finished at: 2026-12-03T20:13:34-05:00
+[INFO] ------------------------------------------------------------------------

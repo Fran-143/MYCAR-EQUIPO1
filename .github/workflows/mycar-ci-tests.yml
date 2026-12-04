@@ -99,7 +99,8 @@ jobs:
           DB_V27="mycar_mvp_test_v27_${SUFFIX}"
           # Rf31Ea13 comparte env MYCAR_V27_JDBC_URL pero exige esquema FULL (V28+), no target=27
           DB_RF31="mycar_mvp_test_rf31_${SUFFIX}"
-          for db in mycar_mvp "$DB_MVP_TEST" "$DB_CATALOGO" "$DB_RF01" "$DB_RF02" "$DB_RF06" "$DB_V26" "$DB_V27" "$DB_RF31"; do
+          DB_EA08="mycar_ea08_test_${SUFFIX}"
+          for db in mycar_mvp "$DB_MVP_TEST" "$DB_CATALOGO" "$DB_RF01" "$DB_RF02" "$DB_RF06" "$DB_V26" "$DB_V27" "$DB_RF31" "$DB_EA08"; do
             psql -h 127.0.0.1 -U mycar -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 \
               || psql -h 127.0.0.1 -U mycar -d postgres -c "CREATE DATABASE $db OWNER mycar;"
           done
@@ -112,10 +113,12 @@ jobs:
             echo "MYCAR_V26_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/${DB_V26}"
             echo "MYCAR_V27_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/${DB_V27}"
             echo "MYCAR_RF31_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/${DB_RF31}"
+            echo "MYCAR_EA08_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/${DB_EA08}"
             echo "MYCAR_DB_MVP_TEST=${DB_MVP_TEST}"
             echo "MYCAR_DB_CATALOGO=${DB_CATALOGO}"
             echo "MYCAR_DB_V27=${DB_V27}"
             echo "MYCAR_DB_RF31=${DB_RF31}"
+            echo "MYCAR_DB_EA08=${DB_EA08}"
           } >> "$GITHUB_ENV"
           echo "max_connections=$(psql -h 127.0.0.1 -U mycar -d postgres -Atc 'SHOW max_connections;')"
           echo "BD vacía MvpDatabaseTest/RF08: $DB_MVP_TEST"
@@ -142,7 +145,8 @@ jobs:
             "${MYCAR_RF01_TEST_URL}" \
             "${MYCAR_RF02_TEST_URL}" \
             "${MYCAR_RF06_TEST_URL}" \
-            "${MYCAR_RF31_JDBC_URL}"
+            "${MYCAR_RF31_JDBC_URL}" \
+            "${MYCAR_EA08_JDBC_URL}"
           do
             migrate "$url"
           done
@@ -158,6 +162,7 @@ jobs:
           PGPASSWORD=root verify_table "$MYCAR_DB_CATALOGO" mycar.tipo_motor
           PGPASSWORD=root verify_table "$MYCAR_DB_RF31" mycar.soat
           PGPASSWORD=root verify_table "$MYCAR_DB_RF31" mycar.usuario
+          PGPASSWORD=root verify_table "$MYCAR_DB_EA08" mycar.alerta
           # numero_poliza_blind es V28; Rf31 lo exige
           col=$(PGPASSWORD=root psql -h 127.0.0.1 -U mycar -d "$MYCAR_DB_RF31" -Atc \
             "SELECT 1 FROM information_schema.columns WHERE table_schema='mycar' AND table_name='soat' AND column_name='numero_poliza_blind'")
@@ -205,10 +210,12 @@ jobs:
              WHERE a.estado IN ('PROGRAMADA','PROXIMA','PENDIENTE','VENCIDA')
                AND coalesce(a.categoria,'MANTENIMIENTO') = 'MANTENIMIENTO';
             IF n > 0 THEN RAISE NOTICE 'ea08 seed skip n=%', n; RETURN; END IF;
+            -- Fechas en America/Lima: CURRENT_DATE UTC rompe tr_validar_alerta de madrugada.
             INSERT INTO mycar.usuario(correo,password_hash,nombre,apellido,fecha_nacimiento,
                 consentimiento_privacidad_fecha_utc,consentimiento_privacidad_version,estado_cuenta)
             VALUES ('ea08_seed_' || to_hex((extract(epoch from clock_timestamp())*1000)::bigint) || '@test.local',
-                    repeat('x',60), 'EA08', 'Seed', CURRENT_DATE - interval '30 years',
+                    repeat('x',60), 'EA08', 'Seed',
+                    (clock_timestamp() AT TIME ZONE 'America/Lima')::date - interval '30 years',
                     clock_timestamp(), '1.0', 'ACTIVA') RETURNING id_usuario INTO u;
             INSERT INTO mycar.vehiculo(id_usuario,placa,marca,modelo,uso_vehiculo_codigo,anio_fabricacion,color,
                 id_tipo_motor,id_combustible)
@@ -219,7 +226,10 @@ jobs:
             INSERT INTO mycar.alerta(id_vehiculo,id_tipo_mantenimiento,categoria,criterio,origen_calculo,
                 unidad_tiempo,cantidad_tiempo,fecha_base,fecha_objetivo,estado,firma_equivalencia)
             SELECT v, id_tipo_mantenimiento, 'MANTENIMIENTO', 'POR_TIEMPO', 'DESDE_HOY',
-                   'SEMANAS', 8, CURRENT_DATE, CURRENT_DATE + 56, 'PROGRAMADA', repeat('e',64)
+                   'SEMANAS', 8,
+                   (clock_timestamp() AT TIME ZONE 'America/Lima')::date,
+                   (clock_timestamp() AT TIME ZONE 'America/Lima')::date + 56,
+                   'PROGRAMADA', repeat('e',64)
             FROM mycar.tipo_mantenimiento WHERE codigo='MANTENIMIENTO_GENERAL';
           END $$;
           SELECT

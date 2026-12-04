@@ -1,6 +1,6 @@
 # Resumen — Control de versiones MyCar (5.7 + release)
 
-Fecha: 2026-12-02 (recolección local)
+Fecha: 2026-12-03 (actualizado tras fix CI #55 Lima/EA08)
 
 ## Repositorio
 
@@ -9,24 +9,24 @@ Fecha: 2026-12-02 (recolección local)
 | Nombre | MYCAR-EQUIPO1 |
 | URL | https://github.com/Fran-143/MYCAR-EQUIPO1 |
 | Default / actual | `main` |
-| HEAD | `9203762681608e354614a14c3eed56aeb468811e` |
-| Workspace | **dirty** (cambios locales sin commit/push) |
+| HEAD | *(actualizar tras push del fix CI)* |
+| Workspace | fix tests/CI Lima + EA08 aislado; APK 1.0.56 sin cambios |
 
 ## Conteos Git
 
 | Métrica | Valor |
 |---------|-------|
 | Ramas únicas (nombre) | **57** |
-| Commits únicos (todas las ramas) | **394** |
-| Commits en `main` | **198** |
-| Tags remotos | `v1.0.8`, `v1.0.27`, `v1.0.52`, `v1.1.0-mfa-admins` |
-| Releases GitHub verificados | **v1.0.52** (tag=`92037626`), **v1.0.8** |
+| Commits únicos (todas las ramas) | **399** (pre-push 398 + 1 fix CI) |
+| Commits en `main` | **203** (pre-push 202 + 1) |
+| Tags remotos | `v1.0.8`, `v1.0.27`, `v1.0.52`, `v1.0.56`, `v1.0.56-src`, `v1.1.0-mfa-admins` |
+| Releases GitHub verificados | **v1.0.52**, **v1.0.56** (tags no modificados en esta tarea) |
 
 ### Commits por integrante (hashes únicos, todas las ramas)
 
 | Integrante | Commits | Criterio de alias |
 |------------|---------|-------------------|
-| Francesca | **344** | `Fran-143` + `Francesca Leonor Urbina Santiago` |
+| Francesca | **349** | `Fran-143` + `Francesca Leonor Urbina Santiago` (pre 348 + fix CI) |
 | Nayu | **12** | `NayuValencia` |
 | Elsa | **6** | `elsaraquelpv` |
 | Sebastián | **5** | `seBas1424` + `Chbazz` (misma identidad de correo en log; correo no publicado) |
@@ -43,9 +43,9 @@ Prefijos empíricos: `main`, `feat/*`, `fix/*`/`hotfix/*`, `deploy/*`, `cierre/*
 |------------|-------------|-------------|-----------|
 | Tag/Release **v1.0.52** | Asset APK **1.0.52** | **154** | GitHub Release + `dist/MyCar-1.0.52-vc154-release.apk` |
 | Árbol Git del tag `92037626` | **1.0.36** | **138** | `git show HEAD:android/app/build.gradle.kts` |
-| Workspace / APK actual | **1.0.56** | **158** | `build.gradle.kts` local + aapt2 badging |
+| Workspace / APK actual | **1.0.56** | **158** | `build.gradle.kts` + `dist/MyCar-1.0.56-vc158-release.apk` |
 
-**Correspondencia APK ↔ código:** el APK 1.0.56 refleja el working tree (incl. `PRIVACY_SOURCE` local-académica). Aún **no** hay tag `v1.0.56`. El tip de `main` versionado sigue en 1.0.36 hasta commit.
+**Correspondencia APK ↔ código:** APK **1.0.56 / vc158** vigente; tip `main` incluye BUG01–03 (`127fb861`) + fix CI tests Lima/EA08 **sin cambiar Android**. Tags Android **no** se movieron.
 
 ## Backend desplegado
 
